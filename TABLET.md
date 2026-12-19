@@ -11,9 +11,4 @@ This fork of openDAW (AGPL-3.0) is being shaped into a Logic/Cubasis-style DAW f
 
 ## Status
 - Fork created 2026-12-19. Design reference prototype lives in luke8558548/Tablet-daw.
-- Large tablets allowed to run the full studio; coarse-pointer touch targets added.
-- PWA manifest, COOP/COEP headers and SPA fallback added for Cloudflare Pages.
-- 2026-12-19: Cloudflare Pages build failed (no Rust/WASM toolchain there, as expected).
-  Backup plan: GitHub Actions builds, Cloudflare Pages hosts. See
-  luke8558548/Tablet-daw docs/NEXT-STEPS.md. The tablet-build workflow has
-  already run several times on GitHub (~5 min each).
+- 2026-12-19: Cloudflare deploy secrets added; triggering build and deploy to tablet-daw.pages.dev.
