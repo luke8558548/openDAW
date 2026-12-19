@@ -22,6 +22,8 @@ jobs:
         env:
           CI: "false"
         run: npm run build
+      - name: Trim oversized assets
+        run: rm -f packages/app/studio/dist/assets/ort-*.wasm && ls -la packages/app/studio/dist/assets | head -50
       - name: Create Pages project
         continue-on-error: true
         uses: cloudflare/wrangler-action@v3
