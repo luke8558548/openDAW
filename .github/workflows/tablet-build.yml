@@ -22,9 +22,16 @@ jobs:
         env:
           CI: "false"
         run: npm run build
+      - name: Create Pages project
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages project create tablet-daw --production-branch=main
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy packages/app/studio/dist --project-name=tablet-daw --branch=main
+          command: pages deploy packages/app/studio/dist --project-name=tablet-daw --branch=main --commit-dirty=true
