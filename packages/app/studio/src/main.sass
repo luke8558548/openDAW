@@ -176,3 +176,16 @@ input[type="range"]
 @keyframes spinner_STY6
   100%
     transform: rotate(360deg)
+// Tablet DAW fork: touch-first adjustments for large tablets (Tab Ultra class).
+// Coarse pointers get bigger targets and no double-tap zoom delay, without
+// changing the desktop layout.
+@media (pointer: coarse)
+  html, body
+    touch-action: manipulation
+    -webkit-tap-highlight-color: transparent
+
+  button, [role="button"], select, input[type="range"]
+    min-height: 2.5rem
+
+  input[type="range"]
+    min-width: 6rem
