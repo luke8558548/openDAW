@@ -1,0 +1,14 @@
+{
+  "name": "Tablet DAW",
+  "short_name": "Tablet DAW",
+  "description": "Logic/Cubasis-style DAW for large tablets, built on openDAW",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#15181b",
+  "theme_color": "#15181b",
+  "icons": [
+    { "src": "/logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
