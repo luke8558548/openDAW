@@ -15,7 +15,7 @@ DisplayPaint.initialize(document.documentElement)
 const mobileContest = /^\/contests\/([^/]+)\/?$/.exec(location.pathname)
 if (Browser.isMobile() && mobileContest !== null) {
     mountMobileContestPage(document.body, mobileContest[1])
-} else if (Browser.isMobile()) {
+} else if (Browser.isMobile() && Math.min(window.innerWidth, window.innerHeight) < 768) { // Tablet DAW fork: large tablets (Tab Ultra class) run the full studio
     const className = Html.adoptStyleSheet(mobileCss, "Mobile")
     document.body.innerHTML = `<div class="${className}">
         <div>
