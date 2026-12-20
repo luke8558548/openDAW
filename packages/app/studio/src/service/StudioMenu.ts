@@ -16,6 +16,8 @@ import {openManual} from "@/ui/manuals"
 import {ScreenRecorder} from "@/service/ScreenRecorder"
 import {LogicImport} from "@/ui/dashboard/LogicImport"
 
+const coarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches
+
 export const populateStudioMenu = (service: StudioService) => {
     const Global = GlobalShortcuts
     const recentProjects: Array<ProjectStorage.ListEntry> = []
@@ -53,19 +55,19 @@ export const populateStudioMenu = (service: StudioService) => {
                         selectable: service.hasProfile
                     }).setTriggerProcedure(() => service.projectProfileService.save()),
                     MenuItem.default({
-                        label: "Save As...",
+                        label: "Save As...", hidden: coarsePointer,
                         shortcut: Global["project-save-as"].shortcut.format(),
                         selectable: service.hasProfile
                     }).setTriggerProcedure(() => service.projectProfileService.saveAs()),
                     MenuItem.default({
-                        label: "Save as Template...",
+                        label: "Save as Template...", hidden: coarsePointer,
                         selectable: service.hasProfile
                     }).setTriggerProcedure(() => service.projectProfileService.saveAsTemplate()),
                     MenuItem.default({
-                        label: "Save Bundle File to Disk...",
+                        label: "Save Bundle File to Disk...", hidden: coarsePointer,
                         selectable: service.hasProfile
                     }).setTriggerProcedure(() => service.exportBundle()),
-                    MenuItem.default({label: "Open Bundle File from Disk..."})
+                    MenuItem.default({label: "Open Bundle File from Disk...", hidden: coarsePointer})
                         .setTriggerProcedure(() => service.importBundle()),
                     MenuItem.default({
                         label: "Bounce...",
@@ -87,7 +89,7 @@ export const populateStudioMenu = (service: StudioService) => {
                         const recording = service.engine.preferences.settings.recording
                         recording.countInBars = recording.countInBars >= 2 ? 1 : 2
                     }),
-                    MenuItem.default({label: "Import", separatorBefore: true})
+                    MenuItem.default({label: "Import", hidden: coarsePointer, separatorBefore: true})
                         .setRuntimeChildrenProcedure(parent => parent.addMenuItem(
                             MenuItem.default({label: "Audio Files..."})
                                 .setTriggerProcedure(() => service.sampleService.browse(true)),
@@ -102,7 +104,7 @@ export const populateStudioMenu = (service: StudioService) => {
                             MenuItem.default({label: "DAWproject..."})
                                 .setTriggerProcedure(() => service.importDawproject().then(EmptyExec, EmptyExec))
                         )),
-                    MenuItem.default({label: "Export", selectable: service.hasProfile})
+                    MenuItem.default({label: "Export", hidden: coarsePointer, selectable: service.hasProfile})
                         .setRuntimeChildrenProcedure(parent => parent.addMenuItem(
                             MenuItem.default({label: "Mixdown...", selectable: service.hasProfile})
                                 .setTriggerProcedure(() => service.exportMixdown()),
@@ -129,24 +131,24 @@ export const populateStudioMenu = (service: StudioService) => {
                                 service.project, service.profile.meta.name, service.project.engine.sampleRate)))
                         )),
                     MenuItem.default({
-                        label: "Join Live Room...",
+                        label: "Join Live Room...", hidden: coarsePointer,
                         icon: IconSymbol.Connected,
                         separatorBefore: true
                     }).setTriggerProcedure(() => connectRoom(service)),
                     service.agentConnection.state.getValue() === "off"
-                        ? MenuItem.default({label: "Connect Agent...", icon: IconSymbol.Robot})
+                        ? MenuItem.default({label: "Connect Agent...", icon: IconSymbol.Robot, hidden: coarsePointer})
                             .setTriggerProcedure(() => AgentConnectDialog.show(service.agentConnection))
-                        : MenuItem.default({label: "Disconnect Agent", icon: IconSymbol.Robot})
+                        : MenuItem.default({label: "Disconnect Agent", icon: IconSymbol.Robot, hidden: coarsePointer})
                             .setTriggerProcedure(() => service.agentConnection.disconnect()),
                     MenuItem.default({
-                        label: "Show MIDI-Keyboard",
+                        label: "Show MIDI-Keyboard", hidden: coarsePointer,
                         icon: IconSymbol.Piano,
                         separatorBefore: true,
                         shortcut: GlobalShortcuts["toggle-software-keyboard"].shortcut.format(),
                         checked: service.isSoftwareKeyboardVisible()
                     }).setTriggerProcedure(() => service.toggleSoftwareKeyboard()),
                     MenuItem.default({
-                        label: "Backup",
+                        label: "Backup", hidden: coarsePointer,
                         icon: IconSymbol.CloudFolder,
                         separatorBefore: true
                     }).setRuntimeChildrenProcedure(parent => {
@@ -171,7 +173,7 @@ export const populateStudioMenu = (service: StudioService) => {
                         )
                     }),
                     MenuItem.default({
-                        label: "Nextcloud",
+                        label: "Nextcloud", hidden: coarsePointer,
                         icon: IconSymbol.Nextcloud
                     }).setRuntimeChildrenProcedure(parent => {
                         parent.addMenuItem(
@@ -184,12 +186,12 @@ export const populateStudioMenu = (service: StudioService) => {
                         )
                     }),
                     MenuItem.default({
-                        label: "Script Editor",
+                        label: "Script Editor", hidden: coarsePointer,
                         separatorBefore: true,
                         icon: IconSymbol.Code
                     }).setTriggerProcedure(() => RouteLocation.get().navigateTo("/scripting")),
                     MenuItem.default({
-                        label: "Sample Editor",
+                        label: "Sample Editor", hidden: coarsePointer,
                         icon: IconSymbol.Waveform
                     }).setTriggerProcedure(() => service.sampleEditor.navigate()),
                     MenuItem.default({
@@ -199,7 +201,7 @@ export const populateStudioMenu = (service: StudioService) => {
                         icon: IconSymbol.System
                     }).setTriggerProcedure(() => RouteLocation.get().navigateTo("/preferences")),
                     MenuItem.default({
-                        label: "Storage",
+                        label: "Storage", hidden: coarsePointer,
                         icon: IconSymbol.Folder
                     }).setTriggerProcedure(() => RouteLocation.get().navigateTo("/storage")),
                     createDebugMenu(service),
@@ -208,7 +210,7 @@ export const populateStudioMenu = (service: StudioService) => {
                         icon: IconSymbol.RecordStudio,
                         shortcut: Global["toggle-studio-recording"].shortcut.format(),
                         separatorBefore: true,
-                        hidden: !ScreenRecorder.isSupported(),
+                        hidden: coarsePointer || !ScreenRecorder.isSupported(),
                         selectable: !service.screenRecorder.recording.getValue()
                     }).setTriggerProcedure(() => service.screenRecorder.start())
                 )

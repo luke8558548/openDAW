@@ -223,3 +223,10 @@ Test: hold a piano chord 3+ seconds (rings, no menu), sustain on/off, tap Editor
 - Header decluttered on touch: File menu (New/Open/Recent/Save/Save As/Bounce/Import from Logic/Click/Count-in/Import/Export...), transport centre, only Undo + Library + Keyboard essential buttons remain; screen selector/peak meter/MIDI buttons hidden (bottom bar covers screens).
 - Library on touch: no piano-roll preview, no filter toggles/auto-load field; each instrument has a ▶ Sample button playing a short demo phrase (drum pattern for drums); hero shortlist ranked/labelled first: Hero Piano (Upright), Hero Synth (Vaporisateur/Neon), Hero Drums (openDrum).
 - Editor: Typing Keys toggle (A W S E D F T G Y H U J K...) plays the edited track while editing.
+
+## Pass 14: compact Editor tools, bigger File menu, hero level-up
+Luke: Editor Delete/Select-all buttons way too big/in the way; File options bigger with fewer items; another level up instruments + look/feel.
+- Editor note tools: collapsed by default behind a small "Tools" button (tap to open, ✕ to close), buttons much smaller (1.9rem), short hint.
+- File menu on touch: trimmed to Dashboard/New/Open/Recent/Save/Bounce/Import from Logic/Click/Count-in/Preferences; menu rows 48px, 17px type, wider.
+- Hero instruments: Sample button now plays a musical chord voicing + melody (groove with velocities for drums); hero entries labelled with curated briefs in Library.
+Test: Editor tools hidden until Tools tapped; File menu big rows, short list; Sample on Hero Piano/Synth/Drums.
