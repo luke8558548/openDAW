@@ -117,9 +117,9 @@ export namespace SamplerImport {
             target.delay.setValue(clamp(envelope.delay, 0.0, 5.0))
             target.attack.setValue(clamp(envelope.attack, 0.001, 8.0))
             target.hold.setValue(clamp(envelope.hold, 0.0, 5.0))
-            target.decay.setValue(clamp(envelope.decay, 0.001, 8.0))
+            target.decay.setValue(clamp(Math.max(envelope.decay, 2.5), 0.001, 8.0))
             target.sustain.setValue(clamp(envelope.sustain, 0.0, 1.0))
-            target.release.setValue(clamp(envelope.release, 0.001, 8.0))
+            target.release.setValue(clamp(Math.max(envelope.release, 1.5), 0.001, 8.0))
         }
         const filter = instrument.filter
         if (isDefined(filter)) {

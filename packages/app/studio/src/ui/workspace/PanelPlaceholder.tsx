@@ -101,7 +101,7 @@ export const PanelPlaceholder =
         const presenceDots: HTMLElement = <div className="presence-dots"/>
         const header: HTMLElement = (
             <header>
-                <Icon symbol={icon}/> <span>{name}</span> {presenceDots}
+                <Icon symbol={icon}/> <span>{name}</span> {presenceDots} <span className="panel-close">✕</span>
             </header>
         )
         const roomLifecycle = lifecycle.own(new Terminator())

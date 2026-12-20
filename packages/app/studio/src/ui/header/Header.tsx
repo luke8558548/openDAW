@@ -25,7 +25,6 @@ import {MidiButton} from "@/ui/header/MidiButton"
 import {ScreenRecordButton} from "@/ui/header/ScreenRecordButton"
 import {TourAnchors} from "@/ui/tour/TourAnchors"
 import {Checkbox} from "@/ui/components/Checkbox"
-import {CreateTrack} from "@/ui/browse/CreateTrackButtons"
 
 const className = Html.adoptStyleSheet(css, "Header")
 
@@ -132,20 +131,6 @@ export const Header = ({lifecycle, service}: Construct) => {
             {!coarsePointer && <MetronomeControl lifecycle={lifecycle}
                               service={service}
                               preferences={preferences}/>}
-            {coarsePointer && (
-                <button onclick={() => {if (service.hasProfile) {CreateTrack.instrument(service)}}}
-                        style={{display: "flex", alignItems: "center", columnGap: "0.4em", padding: "0 1em"}}>
-                    <Icon symbol={IconSymbol.Add}/>
-                    <span>Library</span>
-                </button>
-            )}
-            {coarsePointer && (
-                <button onclick={() => service.toggleSoftwareKeyboard()}
-                        style={{display: "flex", alignItems: "center", columnGap: "0.4em", padding: "0 1em"}}>
-                    <Icon symbol={IconSymbol.Piano}/>
-                    <span>Keyboard</span>
-                </button>
-            )}
             <hr/>
             <div style={{flex: "1 0 0"}}/>
             {

@@ -227,14 +227,26 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
     // Tablet DAW fork: multi-touch chords, velocity from touch position on the key
     const pointerNotes = new Map<number, {key: int, pitch: int, x: number, y: number}>()
     const cancelledPointers = new Set<number>()
+    // Piano linger: a lifted finger lets the note decay naturally instead of damping it dead
+    const lingering = new Map<number, ReturnType<typeof setTimeout>>()
+    const releaseLinger = (pitch: number) => {
+        const timer = lingering.get(pitch)
+        if (isDefined(timer)) {clearTimeout(timer); lingering.delete(pitch); softwareMIDIInput.sendNoteOff(pitch)}
+    }
     const stopPointerNote = (pointerId: number) => {
         const active = pointerNotes.get(pointerId)
         if (isDefined(active)) {
-            softwareMIDIInput.sendNoteOff(active.pitch)
-            if (sustain.getValue()) {
-                svg.querySelector(`[data-key="${active.key}"]`)?.classList.add("sustained")
-            }
             pointerNotes.delete(pointerId)
+            if (sustain.getValue()) {
+                softwareMIDIInput.sendNoteOff(active.pitch)
+                svg.querySelector(`[data-key="${active.key}"]`)?.classList.add("sustained")
+            } else if (![...pointerNotes.values()].some(note => note.pitch === active.pitch)) {
+                releaseLinger(active.pitch)
+                lingering.set(active.pitch, setTimeout(() => {
+                    lingering.delete(active.pitch)
+                    softwareMIDIInput.sendNoteOff(active.pitch)
+                }, 1400))
+            }
         }
     }
     const pointerPlayListener = (event: PointerEvent) => {
@@ -258,10 +270,18 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                     ? Math.min(1, Math.max(0, (event.clientY - bounds.top) / bounds.height)) : 0.8
                 const contact = Math.min(1, Math.max(0, ((event.width + event.height) / 2 - 10) / 50))
                 const velocity = Math.min(1, 0.22 + Math.pow(depth, 1.35) * 0.68 + contact * 0.18)
+                releaseLinger(pitch)
                 softwareMIDIInput.sendNoteOn(pitch, velocity)
                 rect.classList.remove("sustained")
                 pointerNotes.set(event.pointerId, {key, pitch, x: event.clientX, y: event.clientY})
-                if (isDefined(previous) && previous.pitch !== pitch) {
+                if (isDefined(previous) && previous.pitch !== pitch && !sustain.getValue()) {
+                    const previousPitch = previous.pitch
+                    releaseLinger(previousPitch)
+                    lingering.set(previousPitch, setTimeout(() => {
+                        lingering.delete(previousPitch)
+                        softwareMIDIInput.sendNoteOff(previousPitch)
+                    }, 900))
+                } else if (isDefined(previous) && previous.pitch !== pitch) {
                     softwareMIDIInput.sendNoteOff(previous.pitch)
                 }
             }

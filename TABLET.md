@@ -350,3 +350,19 @@ MIDI (save the .mid, check the message counts your tracks), then Stems
 (zip downloads after rendering). Reload once online, then turn Wi-Fi off
 and reload - the studio should still open and play a saved song. Back
 online, reload again to confirm you are on the latest version.
+
+
+## Pass 22 (2026-12-21, Luke feedback)
+- Piano linger: lifting a finger no longer damps the note dead; it decays
+  naturally for ~1.4s (glissando notes ~0.9s), retriggering the same pitch
+  releases the old ring first. Sampler imports get release/decay floors
+  (1.5s/2.5s) so imported pianos ring like a piano.
+- Top bar cleaned: Library/Keyboard header buttons removed (bottom view
+  bar owns them), record-state sentence hidden, dividers gone, smaller
+  buttons/header. LCD/bar counter shrunk (17px digits). Autosave
+  indicator tiny and faint.
+- Browser/panels: panel headers are big touch targets with a visible ✕
+  (tap header to close), Browser panel narrower. No more getting stuck.
+Test: play piano notes one after another - each should linger/decay;
+chords ring; top bar fits with room to spare; open Browser, tap its
+header/✕ to close it.

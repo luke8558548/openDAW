@@ -388,3 +388,54 @@ input[type="range"]
       white-space: nowrap
       font-size: 0.9em
       opacity: 0.9
+
+@media (pointer: coarse)
+  [data-app-header]
+    min-height: 3.6rem
+    column-gap: 0.45em
+    padding: 0 0.5em
+    button, [role="button"]
+      min-height: 2.6rem
+      min-width: 2.6rem
+    hr
+      display: none
+    .save-state
+      font-size: 0.62em
+      opacity: 0.65
+      white-space: nowrap
+  [data-transport]
+    column-gap: 0.35em
+    button
+      min-height: 2.7rem
+      min-width: 2.7rem
+    .record-state
+      display: none
+    .record-toggle
+      min-height: 2.7rem
+      padding: 0 0.6em
+  [data-undo-redo] .undo-redo-labelled
+    min-height: 2.6rem
+    padding: 0 0.55em
+  [data-lcd]
+    padding: 0.18em 0.6em
+    column-gap: 0.6em
+    border-radius: 0.45em
+    .number-display > div:nth-child(1)
+      font-size: 17px
+    .number-display > div:nth-child(2)
+      font-size: 8px
+  [data-panel-type] > header
+    min-height: 2.3rem
+    max-height: 2.3rem
+    font-size: 0.95em
+    padding: 0 0.6em
+    .panel-close
+      margin-left: auto
+      font-size: 1.1em
+      padding: 0.2em 0.45em
+      opacity: 0.85
+  [data-panel-type].closed > header
+    min-width: 2.3rem
+    max-width: 2.3rem
+    .panel-close
+      display: none
