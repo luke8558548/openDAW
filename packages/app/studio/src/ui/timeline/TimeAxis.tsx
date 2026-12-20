@@ -113,6 +113,7 @@ export const TimeAxis = ({lifecycle, service, snapping, range, mapper}: Construc
             })
         }),
         WheelScaling.install(canvas, range),
+        WheelScaling.installPinch(canvas, range),
         Html.watchResize(canvas, onResize),
         range.subscribe(painter.requestUpdate),
         playbackTimestamp.subscribe(painter.requestUpdate),

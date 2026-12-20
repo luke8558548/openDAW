@@ -139,3 +139,14 @@ This fork of openDAW (AGPL-3.0) is being shaped into a Logic/Cubasis-style DAW f
   true one-bottom-panel drawer.
 - Luke to test pass 6: open Editor on a piano region, tap empty grid to add notes,
   drag them, long-press to delete, Quantize button; Library hint clarity.
+
+- 2026-12-20 pass 7 (autonomous, Luke out): default tasteful Room Reverb
+  (wet -20 dB) on every new note/instrument track created through the Library,
+  so piano/synths sit in a space like Logic defaults; pinch-to-zoom on the
+  timeline ruler (two fingers, anchored at midpoint); Import from Logic front
+  door on the start screen (replaces Neural Demux, whose engine is trimmed):
+  pick Logic-exported stems, each becomes its own track at bar 1 in a new
+  project, with plain instructions and a tempo reminder. MIDI-file import,
+  inspector, true bottom drawer still roadmap.
+- Luke to test pass 7: add a piano (hear the room), pinch the ruler to zoom,
+  Import from Logic with a few exported stems.

@@ -39,4 +39,39 @@ export namespace WheelScaling {
             event.preventDefault()
             apply(element, range, event)
         }, {passive: false})
+
+    export const installPinch = (element: Element, range: TimelineRange) => {
+        const pointers = new Map<number, PointerEvent>()
+        const state = {distance: 0.0}
+        const subscriptions = [
+            Events.subscribe(element, "pointerdown", (event: PointerEvent) => {
+                pointers.set(event.pointerId, event)
+                state.distance = 0.0
+            }),
+            Events.subscribe(element, "pointermove", (event: PointerEvent) => {
+                if (!pointers.has(event.pointerId)) {return}
+                pointers.set(event.pointerId, event)
+                if (pointers.size !== 2) {return}
+                const [first, second] = [...pointers.values()]
+                const distance = Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY)
+                if (state.distance > 0.0 && distance > 0.0) {
+                    const rect = element.getBoundingClientRect()
+                    const anchor = clamp(range.xToValue((first.clientX + second.clientX) / 2.0 - rect.left),
+                        range.min, range.max)
+                    range.scaleBy(-Math.log2(distance / state.distance), anchor)
+                }
+                state.distance = distance
+                event.preventDefault()
+            }, {passive: false}),
+            Events.subscribe(element, "pointerup", (event: PointerEvent) => {
+                pointers.delete(event.pointerId)
+                state.distance = 0.0
+            }),
+            Events.subscribe(element, "pointercancel", (event: PointerEvent) => {
+                pointers.delete(event.pointerId)
+                state.distance = 0.0
+            })
+        ]
+        return {terminate: () => subscriptions.forEach(subscription => subscription.terminate())}
+    }
 }

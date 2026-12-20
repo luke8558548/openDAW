@@ -6,7 +6,7 @@ import {IconSymbol} from "@opendaw/studio-enums"
 import {Icon} from "@/ui/components/Icon"
 import {StudioService} from "@/service/StudioService"
 import {connectRoom} from "@/service/StudioLiveRoomConnect"
-import {NeuralDemux} from "@/service/NeuralDemux.tsx"
+import {LogicImport} from "@/ui/dashboard/LogicImport"
 
 const className = Html.adoptStyleSheet(css, "ActionButtons")
 
@@ -29,9 +29,9 @@ export const ActionButtons = ({service}: Construct) => (
                 onclick={() => service.importBundle()}>
             <Icon symbol={IconSymbol.Folder}/><span>Open Bundle</span>
         </button>
-        <button className="action" title="Split a music file into drums, bass, vocals and other."
-                onclick={() => NeuralDemux.run(service).catch(EmptyExec)}>
-            <Icon symbol={IconSymbol.Robot}/><span>Neural Demux</span>
+        <button className="action" title="Bring a Logic song in: export all tracks as audio files in Logic, then pick the stems."
+                onclick={() => LogicImport.run(service).catch(EmptyExec)}>
+            <Icon symbol={IconSymbol.Folder}/><span>Import from Logic</span>
         </button>
     </div>
 )

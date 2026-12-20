@@ -37,6 +37,7 @@ import {
     NoteEventCollectionBox,
     NoteRegionBox,
     PlayfieldDeviceBox,
+    ReverbDeviceBox,
     TrackBox,
     ValueClipBox,
     ValueEventBox,
@@ -221,6 +222,13 @@ export class ProjectApi {
             .flatMap(unit => AudioUnitGroups.isGroup(unit) ? Option.wrap(unit) : Option.None)
         const destination = parent.flatMap(AudioUnitGroups.bus).unwrapOrUndefined()
         const product = this.createInstrument(factory, {destination})
+        if (factory.trackType === TrackType.Notes) {
+            const reverb = asInstanceOf(this.insertEffect(product.audioUnitBox.audioEffects,
+                EffectFactories.AudioNamed.Reverb), ReverbDeviceBox)
+            reverb.wet.setValue(-20.0)
+            reverb.decay.setValue(0.45)
+            reverb.label.setValue("Room Reverb")
+        }
         this.placeAudioUnitsAt([product.audioUnitBox], insertion)
         const {audioUnitSelection} = this.#project
         audioUnitSelection.deselectAll()
