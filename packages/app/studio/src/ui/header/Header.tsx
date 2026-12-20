@@ -126,6 +126,17 @@ export const Header = ({lifecycle, service}: Construct) => {
                               service={service}
                               preferences={preferences}/>
             {coarsePointer && (
+                <button onclick={event => {
+                            const recording = preferences.settings.recording
+                            recording.countInBars = recording.countInBars >= 2 ? 1 : 2
+                            const label = (event.currentTarget as HTMLButtonElement).querySelector("span")
+                            if (label !== null) {label.textContent = `Count-in ${recording.countInBars}`}
+                        }}
+                        style={{display: "flex", alignItems: "center", columnGap: "0.4em", padding: "0 1em"}}>
+                    <span>{`Count-in ${preferences.settings.recording.countInBars}`}</span>
+                </button>
+            )}
+            {coarsePointer && (
                 <button onclick={() => {if (service.hasProfile) {CreateTrack.instrument(service)}}}
                         style={{display: "flex", alignItems: "center", columnGap: "0.4em", padding: "0 1em"}}>
                     <Icon symbol={IconSymbol.Add}/>

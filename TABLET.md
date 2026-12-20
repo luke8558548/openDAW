@@ -150,3 +150,14 @@ This fork of openDAW (AGPL-3.0) is being shaped into a Logic/Cubasis-style DAW f
   inspector, true bottom drawer still roadmap.
 - Luke to test pass 7: add a piano (hear the room), pinch the ruler to zoom,
   Import from Logic with a few exported stems.
+
+- 2026-12-20 pass 8 (autonomous, Luke out): Import from Logic now accepts
+  MIDI files (.mid/.midi) alongside audio stems in one pick; each MIDI file
+  becomes its own editable note track (placeholder synth, swap in Library),
+  multi-channel files split per channel via existing MidiImport (now accepts
+  a provided file). Labelled Count-in button in touch header (tap toggles
+  1/2 bars; was hidden in metronome long-press menu). Pads button added to
+  bottom view bar (opens keyboard panel with chord pads). Still roadmap:
+  inspector, true bottom drawer, regions polish, drum pads surface.
+- Luke to test pass 8: Import from Logic with stems + a MIDI file together;
+  Count-in button; Pads in bottom bar.

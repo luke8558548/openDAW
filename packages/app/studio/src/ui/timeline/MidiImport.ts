@@ -25,14 +25,18 @@ import {ControlType, MidiFile} from "@opendaw/lib-midi"
 
 export namespace MidiImport {
     export const toTracks = async (project: Project, audioUnitBoxAdapter: AudioUnitBoxAdapter,
-                                   optStartTrack: Option<TrackBoxAdapter> = Option.None) => {
-        const browseResult = await Promises.tryCatch(Files.open())
-        if (browseResult.status === "rejected") {
-            if (Errors.isAbort(browseResult.error) || Errors.isNotAllowed(browseResult.error)) {return}
-            await Dialogs.info({headline: "File Access Error", message: String(browseResult.error)})
-            return
+                                   optStartTrack: Option<TrackBoxAdapter> = Option.None,
+                                   providedFile?: File) => {
+        let file = providedFile
+        if (!isDefined(file)) {
+            const browseResult = await Promises.tryCatch(Files.open())
+            if (browseResult.status === "rejected") {
+                if (Errors.isAbort(browseResult.error) || Errors.isNotAllowed(browseResult.error)) {return}
+                await Dialogs.info({headline: "File Access Error", message: String(browseResult.error)})
+                return
+            }
+            file = browseResult.value[0]
         }
-        const [file] = browseResult.value
         const readResult = await Promises.tryCatch(file.arrayBuffer())
         if (readResult.status === "rejected") {
             await Dialogs.info({
