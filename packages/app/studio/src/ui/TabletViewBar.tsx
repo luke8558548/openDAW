@@ -41,6 +41,11 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             {make("mixer", "Mixer", () => {if (service.hasProfile) {service.switchScreen("mixer")}})}
             {make("keyboard", "Keyboard", () => service.toggleSoftwareKeyboard())}
             {make("pads", "Pads", () => service.toggleSoftwareKeyboard())}
+            {make("inspector", "Inspector", () => {
+                if (!service.hasProfile) {return}
+                service.switchScreen("default")
+                setTimeout(() => service.panelLayout.showIfAvailable(PanelType.DevicePanel), 80)
+            })}
             {make("library", "Library", () => {if (service.hasProfile) {CreateTrack.instrument(service)}})}
         </nav>
     )

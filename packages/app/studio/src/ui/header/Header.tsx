@@ -155,6 +155,18 @@ export const Header = ({lifecycle, service}: Construct) => {
                 </button>
             )}
             {coarsePointer && (
+                <button onclick={() => {if (service.hasProfile) {service.projectProfileService.save()}}}
+                        style={{display: "flex", alignItems: "center", columnGap: "0.4em", padding: "0 1em"}}>
+                    <span>Save</span>
+                </button>
+            )}
+            {coarsePointer && (
+                <button onclick={() => {if (service.hasProfile) {service.exportMixdown()}}}
+                        style={{display: "flex", alignItems: "center", columnGap: "0.4em", padding: "0 1em"}}>
+                    <span>Bounce</span>
+                </button>
+            )}
+            {coarsePointer && (
                 <button onclick={() => service.toggleSoftwareKeyboard()}
                         style={{display: "flex", alignItems: "center", columnGap: "0.4em", padding: "0 1em"}}>
                     <Icon symbol={IconSymbol.Piano}/>

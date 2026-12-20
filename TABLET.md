@@ -174,3 +174,14 @@ This fork of openDAW (AGPL-3.0) is being shaped into a Logic/Cubasis-style DAW f
   semantics.
 - Luke to test pass 9: import a Logic MIDI file (piano plays), region look,
   Click button, drum pads on a drum track.
+
+- 2026-12-20 pass 10 (autonomous, Luke out; includes unpushed pass 9):
+  Save and Bounce buttons in the touch header (Save project; Bounce exports
+  the mixdown with format/section dialog, Logic-style). Inspector in the
+  bottom view bar opens the channel/instrument panel (renamed Inspector)
+  over Tracks - Logic inspector/smart-controls home. Mixer channel strips
+  wider on touch (118px) with larger names and mute/solo. Still roadmap:
+  true one-bottom-panel drawer, picker tap=audition semantics, inspector
+  region controls (quantize/transpose/velocity summary).
+- Luke to test pass 10: Save, Bounce a song, Inspector button, Mixer strip
+  size; plus pass 9 items (Logic MIDI piano, regions, Click, drum pads).

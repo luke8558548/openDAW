@@ -13,7 +13,7 @@ const BrowserPanel = PanelState.create({
 })
 const DevicesPanel = PanelState.create({
     type: "panel",
-    name: "Devices",
+    name: "Inspector",
     icon: IconSymbol.Flask,
     panelType: PanelType.DevicePanel,
     notPopoutable: true,
