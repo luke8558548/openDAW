@@ -67,7 +67,7 @@ export const TransportGroup = ({lifecycle, service}: Construct) => {
             recordLabel.textContent = engine.isRecording.getValue() || engine.isCountingIn.getValue() ? "Stop" : "Record"
         }
         projectProfileService.getValue().match({
-            none: () => recordState.textContent = "",
+            none: () => {recordState.textContent = ""},
             some: ({project}) => {
                 const target = targetCapture(project)
                 if (!isDefined(target)) {
