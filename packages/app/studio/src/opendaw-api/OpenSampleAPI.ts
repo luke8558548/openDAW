@@ -79,7 +79,7 @@ export class OpenSampleAPI implements SampleAPI {
                             } else {
                                 chunks.push(value)
                                 loaded += value.length
-                                progress(loaded / total)
+                                progress(total > 0 ? loaded / total : 0.5)
                                 reader.read().then(nextChunk, reject)
                             }
                         }

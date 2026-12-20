@@ -179,46 +179,64 @@ input[type="range"]
 
 @media (pointer: coarse)
   \:root
-    --track-min-height: 4.5rem
-    --timeline-header-width: 20rem
-    --color-background: hsl(0, 0%, 16%)
-    --color-panel-background: hsl(0, 0%, 20%)
+    --track-min-height: 5.75rem
+    --timeline-header-width: 23rem
+    --color-background: hsl(0, 0%, 15%)
+    --color-panel-background: hsl(0, 0%, 19%)
     --color-panel-background-bright: hsl(0, 0%, 24%)
-    --color-panel-background-dark: hsl(0, 0%, 17%)
-    --color-header-background: hsl(0, 0%, 23%)
-    --color-footer-background: hsl(0, 0%, 18%)
+    --color-panel-background-dark: hsl(0, 0%, 16%)
+    --color-header-background: hsl(0, 0%, 22%)
+    --color-footer-background: hsl(0, 0%, 17%)
 
   html, body
-    font-size: 19px
+    font-size: 22px
     touch-action: manipulation
     -webkit-tap-highlight-color: transparent
 
   button, [role="button"], select
-    min-height: 2.75rem
-    min-width: 2.75rem
-
-  input[type="range"]
-    min-height: 2.75rem
-    min-width: 7rem
-
-    &::-webkit-slider-thumb
-      width: 26px
-      height: 26px
-      margin-top: -11px
-
-    &::-moz-range-thumb
-      width: 26px
-      height: 26px
-
-  dialog button
-    padding: 0.6em 1.4em
+    min-height: 3.25rem
+    min-width: 3.25rem
     font-size: 1.05em
 
+  input[type="range"]
+    min-height: 3.25rem
+    min-width: 8rem
+
+    &::-webkit-slider-thumb
+      width: 34px
+      height: 34px
+      margin-top: -15px
+
+    &::-moz-range-thumb
+      width: 34px
+      height: 34px
+
+  dialog button
+    padding: 0.75em 1.6em
+    font-size: 1.1em
+
   [data-app-header]
-    min-height: 4rem
-    background-image: linear-gradient(hsl(0, 0%, 27%), hsl(0, 0%, 21%))
-    border-bottom: 1px solid hsl(0, 0%, 10%)
-    box-shadow: 0 1px 0 rgba(white, 0.06) inset
+    min-height: 5rem
+    background-image: linear-gradient(hsl(0, 0%, 27%), hsl(0, 0%, 20%))
+    border-bottom: 1px solid hsl(0, 0%, 8%)
+    box-shadow: 0 1px 0 rgba(white, 0.07) inset
+    column-gap: 0.75em
+
+    h5
+      font-size: 1.05rem
 
   [data-device-panel]
-    border-top: 1px solid hsl(0, 0%, 10%)
+    border-top: 1px solid hsl(0, 0%, 8%)
+
+  footer
+    font-size: 1.05em
+    min-height: 2.75rem
+
+  dialog .entry
+    min-height: 3.5rem
+    font-size: 1.1em
+    align-items: center
+
+  dialog .tag-list button, dialog .tags button
+    min-height: 3rem
+    padding: 0.4em 1em

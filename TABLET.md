@@ -26,3 +26,18 @@ This fork of openDAW (AGPL-3.0) is being shaped into a Logic/Cubasis-style DAW f
 - Luke to test: open tablet-daw.pages.dev, Add Instrument - list should appear (no endless
   spinner), pick Vaporisateur/Neon and play; try a soundfont/preset (cloud, via proxy);
   check tap sizes and grey look. Note: _headers/_redirects are ignored while _worker.js exists.
+- 2026-12-20 pass 2 (Luke: instruments load but seem to load only one sample; still too small
+  and scary to navigate on 14.6" Tab Ultra; wants simple Logic-like navigation):
+  Verified live proxy downloads full multi-sample content (soundfont files 1.1-57MB intact,
+  sampler-preset sample WAVs and preset files 200, api get.php fallback works). Likely culprits
+  addressed: auto-load limit was 10MB so proper instruments (tens of MB) waited behind a Load
+  button - raised to 64MB on touch; proxy now forwards Range/conditional headers and edge-caches
+  cloud assets for a day; sample progress no longer divides by a missing Content-Length;
+  soundfont downloads verify completeness. Much bigger coarse UI: 22px base, 3.25rem targets,
+  34px slider thumbs, 5.75rem track headers, 23rem track column, 5rem transport header, larger
+  instrument-picker rows. Simpler Logic-style header on touch: Tablet DAW label, transport
+  centred, manuals/spotlight/base-frequency/CPU/screen-record hidden, screens reduced to
+  Timeline (Default), Mixer, Piano. Desktop unchanged.
+- Luke to test pass 2: reopen app, Add Instrument, pick Upright Piano (Soundfont) or a Sampler
+  preset (e.g. Vibraphone) and play across the keyboard - all notes should sound, not one sample;
+  check size/navigation; create a song: add track, record MIDI, edit in piano roll.

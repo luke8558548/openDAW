@@ -28,6 +28,10 @@ import {Checkbox} from "@/ui/components/Checkbox"
 
 const className = Html.adoptStyleSheet(css, "Header")
 
+// Tablet DAW fork: touch devices get a simple Logic-style header, transport centred, clutter hidden
+const coarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches
+const tabletScreens: ReadonlyArray<string> = ["default", "mixer", "piano"]
+
 type Construct = {
     lifecycle: Lifecycle
     service: StudioService
@@ -90,13 +94,15 @@ export const Header = ({lifecycle, service}: Construct) => {
             <MenuButton root={service.menu}
                         onInit={element => TourAnchors.register(lifecycle, element, "menu")}
                         appearance={{color: Colors.gray, activeColor: Colors.bright, tinyTriangle: true}}>
-                <h5>openDAW</h5>
+                <h5>{coarsePointer ? "Tablet DAW" : "openDAW"}</h5>
             </MenuButton>
-            <hr/>
-            <div style={{display: "flex", alignItems: "center", columnGap: "4px"}}>
-                {manuals}
-                {spotlight}
-            </div>
+            {!coarsePointer && <hr/>}
+            {!coarsePointer && (
+                <div style={{display: "flex", alignItems: "center", columnGap: "4px"}}>
+                    {manuals}
+                    {spotlight}
+                </div>
+            )}
             <hr/>
             <Group onInit={element => StudioPreferences.catchupAndSubscribe(enabled =>
                 element.classList.toggle("hidden", !enabled), "visibility", "enable-history-buttons")}>
@@ -109,10 +115,11 @@ export const Header = ({lifecycle, service}: Construct) => {
                 <CaptureMidiButton lifecycle={lifecycle} service={service}/>
             </div>
             <hr/>
+            {coarsePointer && <div style={{flex: "1 0 0"}}/>}
             {transport}
             <hr/>
             {timecodes}
-            <BaseFrequencyControl lifecycle={lifecycle} service={service}/>
+            {!coarsePointer && <BaseFrequencyControl lifecycle={lifecycle} service={service}/>}
             <hr/>
             <MetronomeControl lifecycle={lifecycle}
                               service={service}
@@ -143,7 +150,8 @@ export const Header = ({lifecycle, service}: Construct) => {
                                 }
                             }}
                             elements={Object.entries(Workspace.Default)
-                                .filter(([_, {hidden}]: [string, Workspace.Screen]) => hidden !== true)
+                                .filter(([key, {hidden}]: [string, Workspace.Screen]) =>
+                                    hidden !== true && (!coarsePointer || tabletScreens.includes(key)))
                                 .map(([key, {icon: iconSymbol, name}]) => ({
                                     value: key,
                                     element: <Icon symbol={iconSymbol}/>,
@@ -152,9 +160,9 @@ export const Header = ({lifecycle, service}: Construct) => {
                                 }))}
                             appearance={{framed: true, landscape: true}}/>
             </div>
-            <hr/>
-            <PerformanceStats lifecycle={lifecycle} service={service}/>
-            <ScreenRecordButton lifecycle={lifecycle} recorder={service.screenRecorder}/>
+            {!coarsePointer && <hr/>}
+            {!coarsePointer && <PerformanceStats lifecycle={lifecycle} service={service}/>}
+            {!coarsePointer && <ScreenRecordButton lifecycle={lifecycle} recorder={service.screenRecorder}/>}
         </header>
     )
 }

@@ -34,6 +34,9 @@ export class OpenSoundfontAPI {
             const url = `${OpenSoundfontAPI.FileRoot}/${soundfont.uuid}`
             return fetch(url, OpenDAWHeaders)
                 .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`Failed to fetch soundfont ${soundfont.uuid}: ${response.status}`)
+                    }
                     let loaded = 0
                     return new Promise<ArrayBuffer>((resolve, reject) => {
                         const reader = asDefined(response.body, "No body in response").getReader()
@@ -51,7 +54,12 @@ export class OpenSoundfontAPI {
                         reader.read().then(nextChunk, reject)
                     })
                 })
-                .then(buffer => [buffer, soundfont])
+                .then(buffer => {
+                    if (buffer.byteLength < soundfont.size) {
+                        throw new Error(`Soundfont download incomplete: ${buffer.byteLength} of ${soundfont.size} bytes`)
+                    }
+                    return [buffer, soundfont] as [ArrayBuffer, SoundfontMetaData]
+                })
         })
     }
 }

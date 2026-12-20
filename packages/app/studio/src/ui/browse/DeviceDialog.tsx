@@ -202,6 +202,10 @@ export namespace DeviceDialog {
         const cancelledKeys = new Set<string>()
         const currentKey = DeviceSlot.currentDeviceKey(slot)
         const autoLoadLimit = lifecycle.own(StudioPreferences.createMutableObservableValue("device-browser", "auto-load-limit"))
+        // Tablet DAW fork: proper multi-sample instruments are tens of MB, load them fully on tap
+        if (coarsePointer && autoLoadLimit.getValue() > 0 && autoLoadLimit.getValue() < 64) {
+            autoLoadLimit.setValue(64)
+        }
         const storedKeys = new Set<string>()
         const requestedKeys = new Set<string>()
         const loadingKeys = new Set<string>()

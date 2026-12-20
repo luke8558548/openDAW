@@ -40,11 +40,14 @@ export default {
             if (url.pathname.startsWith(prefix)) {
                 const upstream = target + url.pathname.slice(prefix.length) + url.search
                 const headers = new Headers()
-                const authorization = request.headers.get("Authorization")
-                if (authorization) headers.set("Authorization", authorization)
+                for (const name of ["Authorization", "Range", "If-Range", "If-None-Match", "If-Modified-Since"]) {
+                    const value = request.headers.get(name)
+                    if (value) headers.set(name, value)
+                }
                 const response = await fetch(upstream, {
                     method: request.method === "HEAD" ? "HEAD" : "GET",
-                    headers
+                    headers,
+                    cf: {cacheEverything: true, cacheTtl: 86400}
                 })
                 return withIsolation(response)
             }
