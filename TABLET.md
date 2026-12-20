@@ -67,3 +67,7 @@ This fork of openDAW (AGPL-3.0) is being shaped into a Logic/Cubasis-style DAW f
   the selected piano immediately; try Octave +/- and Sustain; check LCD/transport and
   track M/S/R buttons; Add Instrument should list pianos first. Report what still feels
   clunky vs Logic.
+- Pass 3b tablet essentials: labelled Library button in header (opens instrument
+  picker, piano first), big red Record button in transport, docked keyboard with
+  chord pads (upstream) + sustain/octave. Piano-roll canvas scale and inspector
+  panel remain deeper work, pending tablet-DAW research items.

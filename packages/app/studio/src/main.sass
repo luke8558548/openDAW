@@ -282,3 +282,11 @@ input[type="range"]
   // Inspector feel: selected/focused track header lifts from the column
   .focused
     box-shadow: inset 3px 0 0 hsl(210, 80%, 60%)
+
+@media (pointer: coarse)
+  // Simple record workflow: big red record button, Logic-style
+  [data-transport] .record-button
+    color: hsl(0, 85%, 62%)
+    &.active, &:active
+      background: hsl(0, 75%, 45%)
+      color: white

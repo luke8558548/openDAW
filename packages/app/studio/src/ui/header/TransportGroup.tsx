@@ -25,7 +25,7 @@ export const TransportGroup = ({lifecycle, service}: Construct) => {
     const {preferences: {settings: {playback}}} = engine
     const loop = new DefaultObservableValue(false)
     const recordButton: HTMLElement = (
-        <Button lifecycle={lifecycle}
+        <Button lifecycle={lifecycle} className="record-button"
                 appearance={{
                     color: Colors.shadow,
                     activeColor: Colors.red,
