@@ -1,0 +1,19 @@
+component
+  display: flex
+  column-gap: 0.6em
+  padding: 0.5em 0.8em
+  background: linear-gradient(hsl(0, 0%, 24%), hsl(0, 0%, 17%))
+  border-top: 1px solid hsl(0, 0%, 8%)
+
+  > button
+    flex: 1 0 0
+    min-height: 3.5rem
+    font-size: 1.05em
+    border-radius: 0.7em
+    border: 1px solid hsl(0, 0%, 10%)
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1) inset
+    background: linear-gradient(hsl(0, 0%, 30%), hsl(0, 0%, 21%))
+
+    &.active
+      background: linear-gradient(hsl(210, 70%, 45%), hsl(210, 70%, 35%))
+      color: white

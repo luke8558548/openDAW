@@ -75,7 +75,7 @@ export const boot = async ({workersUrl, workletsUrl, wasmProcessorUrl, wasmOffli
     AudioWorklets.install(workletsUrl)
     const testFeaturesResult = await Promises.tryCatch(testFeatures())
     if (testFeaturesResult.status === "rejected") {
-        document.querySelector("#preloader")?.remove()
+        document.querySelector("#preloader-wrap")?.remove()
         replaceChildren(document.body, MissingFeature({error: testFeaturesResult.error}))
         return
     }
@@ -87,7 +87,7 @@ export const boot = async ({workersUrl, workletsUrl, wasmProcessorUrl, wasmOffli
     console.debug(`AudioContext state: ${context.state}, sampleRate: ${context.sampleRate}`)
     if (context.sampleRate < 44100) {
         context.close().catch(EmptyExec)
-        document.querySelector("#preloader")?.remove()
+        document.querySelector("#preloader-wrap")?.remove()
         Dialogs.show({
             headline: "Unsupported Sample Rate",
             content: `Your browser runs audio at ${context.sampleRate} Hz. openDAW does not support sample rates below 44100 Hz.`,
@@ -112,7 +112,7 @@ export const boot = async ({workersUrl, workletsUrl, wasmProcessorUrl, wasmOffli
         extraDevices: [{url: MasteringDeviceUrl, boxType: MasteringDeviceBoxType}]
     })
     if (!await WasmEngine.ensureReady(context)) {
-        document.querySelector("#preloader")?.remove()
+        document.querySelector("#preloader-wrap")?.remove()
         Dialogs.info({
             headline: "Engine Unavailable",
             message: "openDAW could not load its audio engine. This is usually a temporary network issue, please reload the page."
@@ -185,7 +185,7 @@ export const boot = async ({workersUrl, workletsUrl, wasmProcessorUrl, wasmOffli
         setColorScheme(scheme)
         Surface.forEach(surface => initializeColors(surface.owner.document.documentElement))
     }, "appearance")
-    document.querySelector("#preloader")?.remove()
+    document.querySelector("#preloader-wrap")?.remove()
     RuntimeNotifier.install({
         info: (request) => Dialogs.info(request),
         approve: (request) => Dialogs.approve({...request, reverse: true}),

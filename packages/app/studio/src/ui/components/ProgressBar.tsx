@@ -11,12 +11,18 @@ type Construct = {
 }
 
 export const ProgressBar = ({lifecycle, progress}: Construct) => {
+    const label: HTMLElement = <span/>
     const element: HTMLElement = (
         <div className={className}>
             <div/>
+            {label}
         </div>
     )
-    const update = () => element.style.setProperty("--progress", progress.getValue().toFixed(3))
+    const update = () => {
+        const value = Math.min(1, Math.max(0, progress.getValue()))
+        element.style.setProperty("--progress", value.toFixed(3))
+        label.textContent = `${Math.round(value * 100)}%`
+    }
     lifecycle.own(progress.subscribe(update))
     update()
     return element

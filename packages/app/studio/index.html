@@ -37,7 +37,7 @@
     <meta property="twitter:image:alt" content="The openDAW Studio timeline, devices and mixer running in a web browser."/>
     <link rel="icon" type="image/x-icon" href="/favicon.svg">
     <link rel="canonical" href="https://opendaw.studio">
-    <title>🎧 openDAW Studio | Web-Based DAW for Music Education</title>
+    <title>Tablet DAW</title>
     <style>
         html, body {
             width: 100%;
@@ -49,11 +49,21 @@
             display: flex
         }
 
-        #preloader {
-            top: calc(50% - 0.5em);
-            left: calc(50% - 0.5em);
-            scale: 0.25;
+        #preloader-wrap {
             position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2.5em;
+            background: linear-gradient(hsl(0, 0%, 20%), hsl(0, 0%, 12%));
+            color: hsl(0, 0%, 92%);
+        }
+        #preloader-title { font-size: 2.2em; font-weight: 600; letter-spacing: 0.02em; }
+        #preloader-text { font-size: 1.05em; color: hsl(0, 0%, 70%); }
+        #preloader {
+            scale: 0.25;
             font-size: 10px;
             width: 1em;
             height: 1em;
@@ -94,7 +104,7 @@
     <script type="module" src="/src/main.ts"></script>
 </head>
 <body>
-<span id="preloader"></span>
+<div id="preloader-wrap"><div id="preloader-title">Tablet DAW</div><span id="preloader"></span><div id="preloader-text">Loading your studio…</div></div>
 <div itemscope itemtype="https://schema.org/SoftwareApplication https://schema.org/LearningResource">
     <meta itemprop="name" content="openDAW Studio"/>
     <link itemprop="url" href="https://opendaw.studio"/>

@@ -109,3 +109,16 @@ This fork of openDAW (AGPL-3.0) is being shaped into a Logic/Cubasis-style DAW f
   - notes should ring on, keys amber; tap Sustain again - notes release. Play multi-finger
   chords and slide across keys. Soft tap near top of key vs firm low tap = quiet vs loud.
   Check Library categories/rows, LCD, and that panels close and nothing runs off-screen.
+- 2026-12-20 pass 5 (autonomous, Luke: test/refine without him, surface when worth
+  testing): labelled bottom view bar on touch (Tracks / Editor / Mixer / Keyboard /
+  Library, active state, safe-area padding) - the Logic iPad/Cubasis one-panel
+  navigation pattern, always thumb-reachable; Editor opens the content editor panel
+  over Tracks. Download progress bars now show a percentage (soundfont/sample loads
+  no longer look stuck). Branded loading screen (Tablet DAW, "Loading your studio")
+  instead of a black screen with a tiny spinner; page title is Tablet DAW.
+- Luke to test pass 5: bottom bar switches Tracks/Editor/Mixer, Keyboard toggles,
+  Library opens picker; load a big piano and watch the % climb; cold start shows
+  branded loading. Still roadmap: true one-bottom-panel swap (Editor/Mixer/Keyboard/
+  Pads in one drawer), picker tap=audition/Add=create, piano-roll tap/long-press
+  editing + quantize buttons, track colour/volume-slider-meter, default reverb send,
+  pinch zoom, inspector, Logic import front door.

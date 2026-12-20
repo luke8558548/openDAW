@@ -1,7 +1,9 @@
 component
   display: flex
   min-width: 10rem
-  height: 0.5rem
+  height: 1.6rem
+  align-items: center
+  position: relative
   margin: 0.25rem 0 0 0
   border-radius: 0.5rem
   background-color: var(--color-black)
@@ -9,7 +11,18 @@ component
   --progress: 0.0
 
   > div
+    height: 100%
     border-radius: 0.5rem
     width: calc(100% * var(--progress))
     min-width: 1px
     background-color: var(--color-blue)
+  > span
+    position: absolute
+    inset: 0
+    display: flex
+    align-items: center
+    justify-content: center
+    font-size: 0.85em
+    font-variant-numeric: tabular-nums
+    color: white
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8)
