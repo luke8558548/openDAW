@@ -196,7 +196,14 @@ export const NoteEditor =
         const pitchBody: HTMLElement = (
             <div className="pitch-body">
                 {true && (
-                    <div className="touch-note-tools">
+                    <div className="touch-note-tools collapsed" ref={element => {
+                        const toggle: HTMLButtonElement = element.querySelector("button.tools-toggle") as HTMLButtonElement
+                        toggle.onclick = () => {
+                            const collapsed = element.classList.toggle("collapsed")
+                            toggle.textContent = collapsed ? "Tools" : "✕"
+                        }
+                    }}>
+                        <button className="tools-toggle">Tools</button>
                         <button onclick={() => {
                             const selected = selection.selected()
                             const targets = selected.length > 0 ? selected : [...reader.content.events.asArray()]
@@ -213,7 +220,7 @@ export const NoteEditor =
                             }
                         }}>Delete</button>
                         <button className="typing-keys" onclick={(event: MouseEvent) => toggleTypingKeys(event.currentTarget as HTMLButtonElement)}>Typing Keys: Off</button>
-                        <span>Tap empty space to add a note. Drag notes to move. Long-press a note to delete. Typing Keys: A W S E D F T G Y H U J K plays notes.</span>
+                        <span className="tools-hint">Tap: add · Drag: move · Long-press: delete</span>
                     </div>
                 )}
                 <PitchEditor lifecycle={lifecycle}
