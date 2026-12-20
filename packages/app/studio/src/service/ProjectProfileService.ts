@@ -1,6 +1,7 @@
 import {
     DefaultObservableValue,
     Errors,
+    isAbsent,
     MutableObservableOption,
     Observer,
     Option,
@@ -32,8 +33,17 @@ import {BoxGraph} from "@opendaw/lib-box"
 import {BoxIO} from "@opendaw/studio-boxes"
 import {WclapMissing} from "@/service/WclapMissing"
 
+// Tablet DAW fork: touch autosaves the open song, desktop keeps manual save only
+const coarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches
+const AutosaveIntervalMs = 30_000
+const savedLabel = (date: Date): string => isNaN(date.getTime()) ? "Saved"
+    : `Saved ${date.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit", hour12: false})}`
+
 export class ProjectProfileService {
+    readonly saveState = new DefaultObservableValue<string>("")
     readonly #profile: MutableObservableOption<ProjectProfile>
+    #saving: boolean = false
+    #saveAgain: boolean = false
 
     readonly #env: ProjectEnv
     readonly #sampleService: SampleService
@@ -54,6 +64,17 @@ export class ProjectProfileService {
         this.#soundfontService = soundfontService
         this.#soundfontManager = soundfontManager
         this.#profile = new MutableObservableOption<ProjectProfile>()
+        this.#profile.subscribe(optProfile => optProfile.match({
+            none: () => this.saveState.setValue(""),
+            some: profile => this.saveState.setValue(profile.saved() ? savedLabel(new Date(profile.meta.modified)) : "")
+        }))
+        if (coarsePointer) {
+            setInterval(() => this.autosave().then(), AutosaveIntervalMs)
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState === "hidden") {this.autosave().then()}
+            })
+            window.addEventListener("pagehide", () => this.autosave().then())
+        }
     }
 
     getValue(): Option<ProjectProfile> {return this.#profile}
@@ -67,23 +88,53 @@ export class ProjectProfileService {
     }
 
     async save(): Promise<void> {
+        if (this.#saving) {this.#saveAgain = true; return}
         return this.#profile.ifSome(async profile => {
             if (!profile.saved()) {return this.saveAs()}
-            // OPFS can go unavailable AFTER a successful boot probe (Safari/Firefox flakiness, storage eviction),
-            // so the write can reject even though startup passed. Fail soft and retryable: the profile and its
-            // unsaved changes stay intact, the user can save again.
-            const {status, error} = await Promises.tryCatch(profile.save())
-            if (status === "rejected") {
-                console.warn(error)
+            await this.#write(profile, true)
+        })
+    }
+
+    async autosave(): Promise<void> {
+        if (!coarsePointer || this.#saving) {return}
+        const profile = this.#profile.unwrapOrNull()
+        if (isAbsent(profile) || !profile.hasUnsavedChanges()) {return}
+        await this.#write(profile, false)
+    }
+
+    // One write at a time, so autosave never fights a manual save; a first autosave stores
+    // the song under its current name instead of opening the save dialog mid-play.
+    async #write(profile: ProjectProfile, manual: boolean): Promise<void> {
+        this.#saving = true
+        this.saveState.setValue("Saving…")
+        // OPFS can go unavailable AFTER a successful boot probe (Safari/Firefox flakiness, storage eviction),
+        // so the write can reject even though startup passed. Fail soft and retryable: the profile and its
+        // unsaved changes stay intact, the user can save again.
+        const {status, error} = await Promises.tryCatch(profile.saved()
+            ? profile.save()
+            : profile.saveAs(profile.meta).then(() => undefined))
+        this.#saving = false
+        if (status === "rejected") {
+            console.warn(error)
+            this.saveState.setValue("Save failed — use File > Save")
+            if (manual) {
                 RuntimeNotifier.notify({
                     message: "Could not save project (storage temporarily unavailable). Please try again.",
                     icon: "Warning"
                 })
             }
-        })
+        } else {
+            this.saveState.setValue(savedLabel(new Date()))
+            RuntimeSignal.dispatch(ProjectSignals.StorageUpdated)
+        }
+        if (this.#saveAgain) {
+            this.#saveAgain = false
+            await this.save()
+        }
     }
 
     async approveLosingChanges(): Promise<boolean> {
+        await this.autosave()
         const hasChanges = this.#profile.mapOr(profile => profile.hasUnsavedChanges(), false)
         if (!hasChanges) {return true}
         return RuntimeNotifier.approve({
@@ -93,15 +144,19 @@ export class ProjectProfileService {
     }
 
     async saveAs(): Promise<void> {
+        if (this.#saving) {this.#saveAgain = true; return}
         return this.#profile.ifSome(async profile => {
+            this.#saving = true
             const {status, value: meta} = await Promises.tryCatch(ProjectDialogs.showSaveDialog({
                 headline: "Save Project",
                 meta: profile.meta
             }))
-            if (status === "rejected") {return}
+            if (status === "rejected") {this.#saving = false; this.#saveAgain = false; return}
             const {status: saveStatus, value: optProfile, error} = await Promises.tryCatch(profile.saveAs(meta))
+            this.#saving = false
             if (saveStatus === "rejected") {
                 console.warn(error)
+                this.saveState.setValue("Save failed — use File > Save")
                 RuntimeNotifier.notify({
                     message: "Could not save project (storage temporarily unavailable). Please try again.",
                     icon: "Warning"
@@ -109,6 +164,12 @@ export class ProjectProfileService {
                 return
             }
             optProfile.ifSome(profile => this.#profile.wrap(profile))
+            this.saveState.setValue(savedLabel(new Date()))
+            RuntimeSignal.dispatch(ProjectSignals.StorageUpdated)
+            if (this.#saveAgain) {
+                this.#saveAgain = false
+                await this.save()
+            }
         })
     }
 

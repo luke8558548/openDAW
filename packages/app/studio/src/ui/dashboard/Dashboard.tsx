@@ -6,6 +6,7 @@ import {Html} from "@opendaw/lib-dom"
 import {Resources} from "@/ui/dashboard/Resources"
 import {IntroTiles} from "@/ui/dashboard/IntroTiles"
 import {ActionButtons} from "@/ui/dashboard/ActionButtons"
+import {TemplateCards} from "@/ui/dashboard/TemplateCards"
 import {Backup} from "@/ui/dashboard/Backup"
 import {Sponsors} from "@/ui/dashboard/Sponsors"
 import {Contributors} from "@/ui/dashboard/Contributors"
@@ -33,6 +34,7 @@ export const Dashboard = ({lifecycle, service}: Construct) => (
                     <div className="tagline">{coarsePointer ? "Make music" : "Create Music Online"}</div>
                 </header>
                 <ActionButtons lifecycle={lifecycle} service={service}/>
+                {coarsePointer && <TemplateCards lifecycle={lifecycle} service={service}/>}
             </div>
             <div className="main">
                 <div className="panel">

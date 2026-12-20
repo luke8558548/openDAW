@@ -1,0 +1,50 @@
+component
+  display: flex
+  flex-direction: column
+  align-items: center
+  row-gap: 0.6em
+  width: 100%
+
+  > .heading
+    color: white
+    font-size: 1.05em
+    font-weight: 600
+
+  > .cards
+    display: flex
+    flex-wrap: wrap
+    justify-content: center
+    gap: 0.75em
+    width: 100%
+
+    > .card
+      display: flex
+      flex-direction: column
+      align-items: flex-start
+      row-gap: 0.25em
+      flex: 1 1 13em
+      max-width: 17em
+      min-height: 6.5rem
+      padding: 1em 1.1em
+      border-radius: 1em
+      border: 1px solid hsl(145, 35%, 34%)
+      background: linear-gradient(hsl(145, 28%, 20%), hsl(145, 30%, 14%))
+      color: white
+      cursor: pointer
+      font: inherit
+      text-align: left
+
+      &:active
+        background: linear-gradient(hsl(145, 38%, 27%), hsl(145, 36%, 19%))
+
+      > .name
+        font-size: 1.25em
+        font-weight: 700
+
+      > .brief
+        font-size: 0.92em
+        opacity: 0.9
+
+      > .meta
+        font-size: 0.82em
+        color: hsl(110, 55%, 76%)

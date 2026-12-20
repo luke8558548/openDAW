@@ -10,6 +10,9 @@ import {LogicImport} from "@/ui/dashboard/LogicImport"
 
 const className = Html.adoptStyleSheet(css, "ActionButtons")
 
+// Tablet DAW fork: touch start screen stays simple, live rooms and bundles are desktop clutter
+const coarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches
+
 type Construct = {
     lifecycle: Lifecycle
     service: StudioService
@@ -21,14 +24,18 @@ export const ActionButtons = ({service}: Construct) => (
                 onclick={() => service.newProject()}>
             <Icon symbol={IconSymbol.New}/><span>New Project</span>
         </button>
-        <button className="action" title="Jam with others in real time, share a link."
-                onclick={() => connectRoom(service)}>
-            <Icon symbol={IconSymbol.Connected}/><span>New Live Room</span>
-        </button>
-        <button className="action" title="Load a project bundle (.odb) from disk."
-                onclick={() => service.importBundle()}>
-            <Icon symbol={IconSymbol.Folder}/><span>Open Bundle</span>
-        </button>
+        {!coarsePointer && (
+            <button className="action" title="Jam with others in real time, share a link."
+                    onclick={() => connectRoom(service)}>
+                <Icon symbol={IconSymbol.Connected}/><span>New Live Room</span>
+            </button>
+        )}
+        {!coarsePointer && (
+            <button className="action" title="Load a project bundle (.odb) from disk."
+                    onclick={() => service.importBundle()}>
+                <Icon symbol={IconSymbol.Folder}/><span>Open Bundle</span>
+            </button>
+        )}
         <button className="action" title="Bring a Logic song in: export all tracks as audio files in Logic, then pick the stems."
                 onclick={() => LogicImport.run(service).catch(EmptyExec)}>
             <Icon symbol={IconSymbol.Folder}/><span>Import from Logic</span>

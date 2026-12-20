@@ -296,3 +296,25 @@ pan; drag Space (room grows), Tone right (brighter) then left (warmer),
 Echo and Punch up, Volume/Pan; switch tracks (sliders follow); Reset.
 Check the new Tone EQ/Echo/Punch devices appear in the chain only after
 their slider moves, and Undo after adding one.
+
+## Pass 20 (2026-12-21): song templates + autosave safety
+- Touch start screen gains "Start a song" forest-green template cards:
+  Piano Ballad (72 BPM, C major), Worship (74 BPM, G major) and Beat
+  (92 BPM, A minor, drums focused). Each creates a named project with
+  Piano (smallest Upright Piano soundfont, synth fallback offline) +
+  Room Reverb, Synth (Vaporisateur + reverb) and Drums (Playfield kit
+  of openDrum pads on the drum-pad notes, no download), key set for the
+  chord pads, and a 4-bar cycle on. One undo step; desktop unchanged.
+  Touch start screen also drops New Live Room / Open Bundle clutter.
+- Autosave on touch only: every 30 seconds, when the app is hidden or
+  closed, and before closing/switching projects, a dirty song is saved
+  to the existing project storage (a brand-new song is stored under its
+  current name, no dialog mid-play). One write at a time so it never
+  fights File > Save / Save As; failures keep changes intact and show
+  in the header instead of repeating toasts. Plain header indicator:
+  "Saving…" then "Saved HH:MM" (or "Save failed — use File > Save").
+Test: on the start screen tap Worship - Piano/Synth/Drums appear, cycle
+is on, header soon shows "Saved" with the time; play/record a few notes,
+wait ~30s (or switch apps and back), check the time updates; close to
+the Dashboard (no lose-changes prompt) and reopen it from Recent with
+your notes intact. Try Piano Ballad and Beat (drum pads play the kit).

@@ -122,6 +122,11 @@ export const Header = ({lifecycle, service}: Construct) => {
             {transport}
             <hr/>
             {timecodes}
+            {coarsePointer && (
+                <span className="save-state" onInit={element => lifecycle.own(
+                    service.projectProfileService.saveState.catchupAndSubscribe(
+                        state => element.textContent = state.getValue()))}/>
+            )}
             {!coarsePointer && <BaseFrequencyControl lifecycle={lifecycle} service={service}/>}
             <hr/>
             {!coarsePointer && <MetronomeControl lifecycle={lifecycle}
