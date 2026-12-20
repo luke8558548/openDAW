@@ -271,3 +271,5 @@ Test: select a piano track, check "Ready: …" beside transport, tap Click and
 Count-in to set them, tap Record (count-in, then play — notes land on that
 track), tap Stop. Repeat without arming anything first and after selecting a
 different track. Library: tap ★ Start here — only heroes, Sample each, Add one.
+
+- Pass 18 build retry: Rust toolchain install failed in CI (infra), retriggering.
