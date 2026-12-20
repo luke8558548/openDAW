@@ -154,9 +154,48 @@ export const NoteEditor =
                            captureRef={captureRef}/>
             </div>
         )
+        const typingKeys = {enabled: false, held: new Map<string, int>()}
+        const typingMap: Record<string, int> = {KeyA: 60, KeyW: 61, KeyS: 62, KeyE: 63, KeyD: 64, KeyF: 65,
+            KeyT: 66, KeyG: 67, KeyY: 68, KeyH: 69, KeyU: 70, KeyJ: 71, KeyK: 72, KeyO: 73, KeyL: 74}
+        const onTypingKey = (event: KeyboardEvent): void => {
+            if (!typingKeys.enabled || event.repeat) {return}
+            const target = event.target
+            if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) {return}
+            const pitch = typingMap[event.code]
+            if (pitch === undefined) {return}
+            event.preventDefault()
+            event.stopPropagation()
+            const capture = captureRef.current
+            if (event.type === "keydown" && !typingKeys.held.has(event.code)) {
+                typingKeys.held.set(event.code, pitch)
+                capture.notify(NoteSignal.on(capture.uuid, pitch, 0.85))
+            } else if (event.type === "keyup" && typingKeys.held.delete(event.code)) {
+                capture.notify(NoteSignal.off(capture.uuid, pitch))
+            }
+        }
+        const toggleTypingKeys = (button: HTMLButtonElement): void => {
+            typingKeys.enabled = !typingKeys.enabled
+            button.textContent = typingKeys.enabled ? "Typing Keys: On" : "Typing Keys: Off"
+            button.classList.toggle("active", typingKeys.enabled)
+            if (!typingKeys.enabled) {
+                typingKeys.held.forEach(pitch =>
+                    captureRef.current.notify(NoteSignal.off(captureRef.current.uuid, pitch)))
+                typingKeys.held.clear()
+            }
+        }
+        lifecycle.ownAll(
+            (() => {
+                window.addEventListener("keydown", onTypingKey, true)
+                window.addEventListener("keyup", onTypingKey, true)
+                return Terminable.create(() => {
+                    window.removeEventListener("keydown", onTypingKey, true)
+                    window.removeEventListener("keyup", onTypingKey, true)
+                })
+            })()
+        )
         const pitchBody: HTMLElement = (
             <div className="pitch-body">
-                {typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches && (
+                {true && (
                     <div className="touch-note-tools">
                         <button onclick={() => {
                             const selected = selection.selected()
@@ -173,7 +212,8 @@ export const NoteEditor =
                                 editing.modify(() => selected.forEach(adapter => adapter.box.delete()))
                             }
                         }}>Delete</button>
-                        <span>Tap empty space to add a note. Drag notes to move. Long-press a note to delete.</span>
+                        <button className="typing-keys" onclick={(event: MouseEvent) => toggleTypingKeys(event.currentTarget as HTMLButtonElement)}>Typing Keys: Off</button>
+                        <span>Tap empty space to add a note. Drag notes to move. Long-press a note to delete. Typing Keys: A W S E D F T G Y H U J K plays notes.</span>
                     </div>
                 )}
                 <PitchEditor lifecycle={lifecycle}
