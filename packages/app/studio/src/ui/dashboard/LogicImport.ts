@@ -1,4 +1,6 @@
-import {Option, RuntimeNotifier} from "@opendaw/lib-std"
+import {Option, RuntimeNotifier, UUID} from "@opendaw/lib-std"
+import {SoundfontFileBox} from "@opendaw/studio-boxes"
+import {OpenSoundfontAPI} from "@/opendaw-api"
 import {AudioUnitBoxAdapter, InstrumentFactories} from "@opendaw/studio-adapters"
 import {AudioContentFactory} from "@opendaw/studio-core"
 import {StudioService} from "@/service/StudioService"
@@ -49,10 +51,21 @@ export namespace LogicImport {
             }))
             imported += resolved.length
         }
+        // Tablet DAW fork: MIDI tracks land on a real piano by default, not a placeholder synth
+        const piano = await OpenSoundfontAPI.get().all()
+            .then(all => all.filter(({name}) => /piano/i.test(name))
+                .sort((a, b) => Number(/upright/i.test(b.name)) - Number(/upright/i.test(a.name)) || a.size - b.size)[0])
+            .catch(() => undefined)
         for (const midiFile of midiFiles) {
             const name = midiFile.name.replace(/\.(mid|midi)$/i, "")
-            const product = project.editing.modify(() =>
-                project.api.createInstrument(InstrumentFactories.Vaporisateur, {name})).unwrap("createInstrument")
+            const product = project.editing.modify(() => piano === undefined
+                ? project.api.createInstrument(InstrumentFactories.Vaporisateur, {name})
+                : project.api.createInstrument(InstrumentFactories.Soundfont, {
+                    name,
+                    attachment: project.boxGraph.findBox<SoundfontFileBox>(UUID.parse(piano.uuid))
+                        .unwrapOrElse(() => SoundfontFileBox.create(project.boxGraph, UUID.parse(piano.uuid),
+                            box => box.fileName.setValue(piano.name)))
+                })).unwrap("createInstrument")
             const adapter = project.boxAdapters.adapterFor(product.audioUnitBox, AudioUnitBoxAdapter)
             await MidiImport.toTracks(project, adapter, Option.None, midiFile)
             imported++
@@ -60,7 +73,7 @@ export namespace LogicImport {
         RuntimeNotifier.notify({
             message: imported === 0
                 ? "Nothing could be imported from those files."
-                : `Imported ${imported} track${imported === 1 ? "" : "s"} from Logic. Set the tempo to match your Logic project, then swap MIDI tracks to any instrument in the Library.`,
+                : `Imported ${imported} track${imported === 1 ? "" : "s"} from Logic. Set the tempo to match your Logic project, MIDI tracks play on the piano; swap any track in the Library.`,
             icon: "Info"
         })
     }

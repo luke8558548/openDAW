@@ -127,6 +127,17 @@ export const Header = ({lifecycle, service}: Construct) => {
                               preferences={preferences}/>
             {coarsePointer && (
                 <button onclick={event => {
+                            const metronome = preferences.settings.metronome
+                            metronome.enabled = !metronome.enabled
+                            const label = (event.currentTarget as HTMLButtonElement).querySelector("span")
+                            if (label !== null) {label.textContent = metronome.enabled ? "Click On" : "Click"}
+                        }}
+                        style={{display: "flex", alignItems: "center", columnGap: "0.4em", padding: "0 1em"}}>
+                    <span>{preferences.settings.metronome.enabled ? "Click On" : "Click"}</span>
+                </button>
+            )}
+            {coarsePointer && (
+                <button onclick={event => {
                             const recording = preferences.settings.recording
                             recording.countInBars = recording.countInBars >= 2 ? 1 : 2
                             const label = (event.currentTarget as HTMLButtonElement).querySelector("span")

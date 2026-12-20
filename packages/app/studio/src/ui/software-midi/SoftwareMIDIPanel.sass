@@ -114,3 +114,23 @@ component
         &.active
           background: hsl(35, 90%, 45%)
           color: white
+
+@media (pointer: coarse)
+  component
+    > div.drum-pads
+      display: grid
+      grid-template-columns: repeat(4, 1fr)
+      gap: 0.6em
+      touch-action: none
+      .drum-pad
+        pointer-events: all
+        min-height: 4.2em
+        border-radius: 0.8em
+        border: 1px solid rgba(white, 0.18)
+        background: hsl(0, 0%, 26%)
+        color: hsl(0, 0%, 92%)
+        font-size: 1em
+        touch-action: none
+        &.active
+          background: hsl(35, 90%, 45%)
+          color: white

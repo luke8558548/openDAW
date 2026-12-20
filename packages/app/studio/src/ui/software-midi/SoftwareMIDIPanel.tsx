@@ -198,6 +198,30 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             {svg}
         </div>
         <ChordPads lifecycle={lifecycle} service={service} player={chordPlayer}/>
+        {coarsePointer && (
+            <div className="drum-pads">
+                {([["Kick", 36], ["Snare", 38], ["Clap", 39], ["Closed Hat", 42],
+                    ["Open Hat", 46], ["Tom", 45], ["Crash", 49], ["Ride", 51]] as ReadonlyArray<readonly [string, int]>)
+                    .map(([label, pitch]) => (
+                        <button className="drum-pad"
+                                onpointerdown={(event: PointerEvent) => {
+                                    event.preventDefault()
+                                    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+                                    const depth = clamp((event.clientY - rect.top) / rect.height, 0, 1)
+                                    softwareMIDIInput.sendNoteOn(pitch, 0.35 + depth * 0.65)
+                                    ;(event.currentTarget as HTMLElement).classList.add("active")
+                                }}
+                                onpointerup={(event: PointerEvent) => {
+                                    softwareMIDIInput.sendNoteOff(pitch)
+                                    ;(event.currentTarget as HTMLElement).classList.remove("active")
+                                }}
+                                onpointercancel={(event: PointerEvent) => {
+                                    softwareMIDIInput.sendNoteOff(pitch)
+                                    ;(event.currentTarget as HTMLElement).classList.remove("active")
+                                }}>{label}</button>
+                    ))}
+            </div>
+        )}
     </div>
     const activeKeys: Int8Array = new Int8Array(numKeys).fill(-1)
     // Tablet DAW fork: multi-touch chords, velocity from touch position on the key

@@ -161,3 +161,16 @@ This fork of openDAW (AGPL-3.0) is being shaped into a Logic/Cubasis-style DAW f
   inspector, true bottom drawer, regions polish, drum pads surface.
 - Luke to test pass 8: Import from Logic with stems + a MIDI file together;
   Count-in button; Pads in bottom bar.
+
+- 2026-12-20 pass 9 (autonomous, Luke out): Import from Logic MIDI tracks now
+  land on a real piano (smallest Upright Piano soundfont, downloads via proxy)
+  instead of a placeholder synth, falling back to the synth offline. Regions
+  are Logic-style: rounded corners, saturated track colour, soft border,
+  thicker border when selected. Labelled Click (metronome) button in the touch
+  header beside Count-in. Dedicated drum pads (Kick/Snare/Clap/Hats/Tom/Crash/
+  Ride, velocity by touch depth, multi-touch) under the chord pads in the
+  Keyboard/Pads panel; play a drum instrument track with them. Still roadmap:
+  inspector left panel, true one-bottom-panel drawer, picker tap=audition
+  semantics.
+- Luke to test pass 9: import a Logic MIDI file (piano plays), region look,
+  Click button, drum pads on a drum track.

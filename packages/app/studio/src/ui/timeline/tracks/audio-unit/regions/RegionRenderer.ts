@@ -84,11 +84,24 @@ export namespace RegionRenderer {
                 const selected = region.isSelected && !filterSelected
                 const {labelColor, labelBackground, contentColor, contentBackground, loopStrokeColor, handleColor} =
                     RegionPaintBucket.create(region, selected, trackDisabled)
+                // Tablet DAW fork: Logic-style rounded, saturated regions with a soft border
+                const inset = Math.min(2 * dpr, height / 8)
+                const radius = Math.min(7 * dpr, xnInt / 2, (height - inset * 2) / 2)
                 context.clearRect(x0Int, 0, xnInt, height)
-                context.fillStyle = labelBackground
-                context.fillRect(x0Int, 0, xnInt, labelHeight)
+                context.save()
+                context.beginPath()
+                context.roundRect(x0Int, inset, xnInt, height - inset * 2, radius)
+                context.clip()
                 context.fillStyle = contentBackground
-                context.fillRect(x0Int, labelHeight, xnInt, height - labelHeight)
+                context.fillRect(x0Int, inset, xnInt, height - inset * 2)
+                context.fillStyle = labelBackground
+                context.fillRect(x0Int, inset, xnInt, labelHeight)
+                context.restore()
+                context.beginPath()
+                context.roundRect(x0Int + dpr / 2, inset + dpr / 2, xnInt - dpr, height - inset * 2 - dpr, radius)
+                context.strokeStyle = handleColor
+                context.lineWidth = selected ? 2 * dpr : dpr
+                context.stroke()
                 const maxTextWidth = xnInt - 3 * dpr // subtract text-padding
                 context.fillStyle = labelColor
                 if (strategy.readMirror(region)) {
@@ -97,7 +110,7 @@ export namespace RegionRenderer {
                     context.font = `${fontSize}px ${fontFamily}`
                 }
                 const textX = x0Int + 3 * dpr
-                const textY = 1 + labelHeight / 2
+                const textY = inset + labelHeight / 2
                 const name = Context2d.truncateText(context, TimelineLabels.forRegion(region), maxTextWidth)
                 context.fillText(name.text, textX, textY)
                 TimelineLabels.grooveOf(region.box).ifSome(groove => {
@@ -122,7 +135,7 @@ export namespace RegionRenderer {
                     context.fillStyle = contentColor
                     context.save()
                     context.beginPath()
-                    context.rect(x0Int, labelHeight, xnInt, height - labelHeight)
+                    context.roundRect(x0Int, inset + labelHeight, xnInt, height - inset * 2 - labelHeight, radius)
                     context.clip()
                     region.accept({
                         visitNoteRegionBoxAdapter: (region: NoteRegionBoxAdapter): void =>
@@ -160,12 +173,7 @@ export namespace RegionRenderer {
                         AudioFadeAnchors.read(region.box))
                     context.restore()
                 }
-                if (selected) {
-                    context.fillStyle = labelBackground
-                    context.fillRect(x0Int, labelHeight, dpr, height - labelHeight)
-                    context.fillRect(x1Int - dpr, labelHeight, dpr, height - labelHeight)
-                    context.fillRect(x0Int, height - dpr, xnInt, dpr)
-                }
+
             }
         }
 
