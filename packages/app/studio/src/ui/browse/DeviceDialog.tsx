@@ -367,7 +367,7 @@ export namespace DeviceDialog {
                 ? <button className="load" onclick={(event: MouseEvent) => {
                     event.stopPropagation()
                     pick(entry)
-                }}>{entry.download.mapOr(({size}) => size > 0 ? `Load ${Bytes.toString(size)}` : "Load", "Load")}</button>
+                }}>{entry.download.mapOr(({size}) => size > 0 ? `Download ${Bytes.toString(size)}` : "Load", "Load")}</button>
                 : entry.brief.length > 0 ? entry.brief : "No description")
         }
         const markSelection = (): void => {
@@ -530,7 +530,7 @@ export namespace DeviceDialog {
                     style={{width: "min(78em, 90vw)", minWidth: "min-content", height: "min(30em, 70vh)"}}
                     buttons={[
                         {text: "Cancel", onClick: () => dialog.close()},
-                        {text: "Ok", primary: true, onClick: () => {approve().catch(console.warn)}}
+                        {text: "Add", primary: true, onClick: () => {approve().catch(console.warn)}}
                     ]}>
                 <div style={{height: "1em"}}/>
                 {content}

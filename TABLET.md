@@ -122,3 +122,9 @@ This fork of openDAW (AGPL-3.0) is being shaped into a Logic/Cubasis-style DAW f
   Pads in one drawer), picker tap=audition/Add=create, piano-roll tap/long-press
   editing + quantize buttons, track colour/volume-slider-meter, default reverb send,
   pinch zoom, inspector, Logic import front door.
+- Pass 5b (from desktop browser test): Piano Tutorial keyboard was display-only -
+  keys now playable (pointer/touch, auto-arms first instrument track) with C note
+  labels; Library entries distinguish duplicates in plain language (Sampled
+  instrument + download size vs Preset ready to play vs Instrument rack), Load
+  renamed Download, Ok renamed Add; transport Play button labels Play/Pause;
+  Devices panel is flexible so closing Editor/Devices lets Timeline reclaim space.

@@ -54,7 +54,7 @@ export const TransportGroup = ({lifecycle, service}: Construct) => {
                     } else {
                         engine.play()
                     }
-                }}><Icon symbol={IconSymbol.Play}/></Button>
+                }}><Icon symbol={IconSymbol.Play}/><span className="play-label">Play</span></Button>
     )
     const loopLifecycle = lifecycle.own(new Terminator())
     const countInLifecycle = lifecycle.own(new Terminator())
@@ -74,7 +74,11 @@ export const TransportGroup = ({lifecycle, service}: Construct) => {
     lifecycle.ownAll(
         engine.transportLocked.catchupAndSubscribe(owner => [recordButton, playButton, stopButton]
             .forEach(button => button.classList.toggle("locked", owner.getValue()))),
-        engine.isPlaying.subscribe(owner => playButton.classList.toggle("active", owner.getValue())),
+        engine.isPlaying.subscribe(owner => {
+            playButton.classList.toggle("active", owner.getValue())
+            const label = playButton.querySelector(".play-label")
+            if (label) {label.textContent = owner.getValue() ? "Pause" : "Play"}
+        }),
         engine.isCountingIn.subscribe(recordingObserver),
         engine.isRecording.subscribe(recordingObserver),
         engine.isCountingIn.subscribe(owner => {

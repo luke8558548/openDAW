@@ -207,7 +207,7 @@ export namespace DeviceCatalog {
 
     const presetEntry = (slot: DeviceSlot, entry: PresetEntry, stock: Stock): DeviceEntry =>
         presetEntryWith(slot, entry, {
-            caption: `preset for ${stock.name}`, icon: stock.icon, iconUrl: stock.iconUrl, deviceKey: stock.key,
+            caption: `Preset for ${stock.name} (ready to play)`, icon: stock.icon, iconUrl: stock.iconUrl, deviceKey: stock.key,
             facts: [{label: "Device", value: stock.name}], tags: Arrays.empty(), bundle: Option.None,
             apply: (project, slot, bytes, keepTimeline) =>
                 DeviceSlot.placePreset(project, slot, bytes, deviceKeyOf(entry), keepTimeline)
@@ -215,7 +215,7 @@ export namespace DeviceCatalog {
 
     const rackEntry = (slot: DeviceSlot, entry: PresetEntry, instrument: InstrumentFactory): DeviceEntry =>
         presetEntryWith(slot, entry, {
-            caption: `rack with ${instrument.defaultName}`, icon: instrument.defaultIcon, iconUrl: Option.None,
+            caption: `Instrument rack (${instrument.defaultName} + effects)`, icon: instrument.defaultIcon, iconUrl: Option.None,
             deviceKey: deviceKeyOf(entry), facts: [{label: "Instrument", value: instrument.defaultName}, timelineFact(entry)],
             tags: ["rack"], bundle: Option.wrap("rack"), apply: DeviceSlot.placeRack
         })
@@ -296,7 +296,7 @@ export namespace DeviceCatalog {
 
     const soundfontEntry = ({soundfont, local, stored}: SoundfontSource, player: Stock): DeviceEntry => ({
         key: `soundfont:${soundfont.uuid}`, kind: "soundfont", local, name: soundfont.name,
-        brief: local ? "Imported soundfont" : "Soundfont from openDAW", caption: `Soundfont for ${player.name}`,
+        brief: local ? "Sampled instrument, on this device" : `Sampled instrument, ${Bytes.toString(soundfont.size)} download`, caption: `Sampled instrument (plays in ${player.name})`,
         description: "", icon: player.icon, iconUrl: Option.None, deviceKey: player.key,
         facts: [
             {label: "Size", value: Bytes.toString(soundfont.size)},
