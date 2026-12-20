@@ -89,7 +89,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                 connectedLabel.textContent = "Add an instrument track to play"
                 return
             }
-            const focusedUuid = project.trackFocus.track.getValue()
+            const focusedUuid = project.trackFocus.track
                 .mapOr(track => track.optAudioUnit.mapOr(unit => unit.address.uuid, null), null)
             const target = midiCaptures.find(capture => focusedUuid !== null && capture.uuid.join() === focusedUuid.join())
                 ?? midiCaptures.find(capture => capture.armed.getValue())
