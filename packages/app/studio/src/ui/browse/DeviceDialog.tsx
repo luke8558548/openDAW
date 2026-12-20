@@ -17,6 +17,7 @@ import {Events, Html} from "@opendaw/lib-dom"
 import {Colors, IconSymbol} from "@opendaw/studio-enums"
 import {ContextMenu, MenuItem, PresetEntry, StudioPreferences} from "@opendaw/studio-core"
 import {Devices, NoteStreamReceiver} from "@opendaw/studio-adapters"
+import {MidiDevices} from "@opendaw/studio-core"
 import type {StudioService} from "@/service/StudioService"
 import {CommunityAPI} from "@/opendaw-api/CommunityAPI"
 import {Dialog} from "@/ui/components/Dialog"
@@ -145,17 +146,25 @@ const relevanceOf = (entry: DeviceEntry, query: string): int => {
 }
 
 // Tablet DAW fork: plain-language browsing order on touch - piano and keys first
+const heroOf = (entry: DeviceEntry): string => {
+    const text = [entry.name, ...entry.tags].join(" ").toLowerCase()
+    if (text.includes("upright piano")) {return "Hero Piano"}
+    if (/vaporisateur|neon/.test(text)) {return "Hero Synth"}
+    if (/opendrum|drum kit|e-kit/.test(text)) {return "Hero Drums"}
+    return ""
+}
 const touchRank = (entry: DeviceEntry): int => {
     const text = [entry.name, ...entry.tags].join(" ").toLowerCase()
     if (text.includes("upright piano")) {return 0}
-    if (text.includes("piano") && !/electric|toy/.test(text)) {return 1}
-    if (/electric piano|keys|organ|clav|harpsichord/.test(text)) {return 2}
-    if (/guitar/.test(text)) {return 3}
-    if (/bass/.test(text)) {return 4}
-    if (/drum|percussion/.test(text)) {return 5}
-    if (/string|violin|cello|harp/.test(text)) {return 6}
-    if (/synth/.test(text)) {return 7}
-    return 8
+    if (/vaporisateur|neon/.test(text)) {return 1}
+    if (/opendrum|drum kit|e-kit|drum|percussion/.test(text)) {return 2}
+    if (text.includes("piano") && !/electric|toy/.test(text)) {return 3}
+    if (/electric piano|keys|organ|clav|harpsichord/.test(text)) {return 4}
+    if (/synth/.test(text)) {return 5}
+    if (/guitar/.test(text)) {return 6}
+    if (/bass/.test(text)) {return 7}
+    if (/string|violin|cello|harp/.test(text)) {return 8}
+    return 9
 }
 const byTouchRank = (left: DeviceEntry, right: DeviceEntry): int =>
     touchRank(left) - touchRank(right) || DeviceCatalog.compare(left, right)
@@ -322,6 +331,19 @@ export namespace DeviceDialog {
                 </div>
             )
         }
+        const samplePhrase = (entry: DeviceEntry): void => {
+            choose(entry)
+            const text = [entry.name, ...entry.tags].join(" ").toLowerCase()
+            const drum = /drum|percussion|opendrum/.test(text)
+            const phrase: ReadonlyArray<readonly [number, number]> = drum
+                ? [[36, 0], [42, 180], [38, 360], [42, 540], [36, 720], [42, 900], [38, 1080], [49, 1260]]
+                : [[60, 0], [64, 220], [67, 440], [72, 660], [67, 990], [64, 1210], [60, 1430]]
+            const {softwareMIDIInput} = MidiDevices
+            phrase.forEach(([pitch, delay]) => {
+                setTimeout(() => softwareMIDIInput.sendNoteOn(pitch, 0.85), delay + 350)
+                setTimeout(() => softwareMIDIInput.sendNoteOff(pitch), delay + 950)
+            })
+        }
         const elementOf = (entry: DeviceEntry): HTMLElement => {
             const existing = elements.get(entry.key)
             if (isDefined(existing)) {return existing}
@@ -338,8 +360,15 @@ export namespace DeviceDialog {
                         none: () => <div className="icon"><Icon symbol={entry.icon}/></div>,
                         some: url => <div className="icon external"><img src={url} alt=""/></div>
                     })}
-                    <span className="name">{entry.name}</span>
+                    <span className="name">{coarsePointer && heroOf(entry).length > 0
+                        ? `${entry.name} · ${heroOf(entry)}` : entry.name}</span>
                     {brief}
+                    {coarsePointer && category === "instrument" && (
+                        <button className="sample-button" onclick={(event: MouseEvent) => {
+                            event.stopPropagation()
+                            samplePhrase(entry)
+                        }}>▶ Sample</button>
+                    )}
                     {bundle}
                     <span className="badge">{isDefined(badge) ? <Icon symbol={badge}/> : null}</span>
                 </div>
@@ -466,7 +495,7 @@ export namespace DeviceDialog {
             captureDevices.get(audioUnit.uuid)
                 .ifSome(target => captureDevices.allCaptures().forEach(capture => capture.armed.setValue(capture === target)))
         })
-        const piano: Nullable<SVGElement> = DeviceSlot.takesNotes(slot)
+        const piano: Nullable<SVGElement> = !coarsePointer && DeviceSlot.takesNotes(slot)
             ? <DevicePiano lifecycle={lifecycle} notes={notes} playedKey={DeviceSlot.padKey(slot)}/> : null
         const onKeyDown = (event: KeyboardEvent): void => {
             const typing = Events.isTextInput(event.target) && searchText.getValue().length > 0
@@ -489,7 +518,7 @@ export namespace DeviceDialog {
         const content: HTMLElement = (
             <div className={className} style={{"--color": color.toString()}}>
                 <div className="filter-bar">
-                    <div className="toggles">
+                    <div className={coarsePointer ? "toggles hidden" : "toggles"}>
                         {toggle(filter.showStock, "Show what comes from the openDAW cloud", IconSymbol.CloudFolder)}
                         {toggle(filter.showUser, "Show what is stored on this device", IconSymbol.UserFolder)}
                         <div className="separator"/>
@@ -524,7 +553,7 @@ export namespace DeviceDialog {
                     leading={
                         <div style={{display: "flex", alignItems: "center", columnGap: "1em"}}>
                             {isDefined(piano) && <MidiAccessButton lifecycle={lifecycle} style={{fontSize: "16px"}}/>}
-                            {autoLoadField}
+                            {!coarsePointer && autoLoadField}
                         </div>
                     }
                     style={{width: "min(78em, 90vw)", minWidth: "min-content", height: "min(30em, 70vh)"}}
@@ -532,7 +561,7 @@ export namespace DeviceDialog {
                         {text: "Cancel", onClick: () => dialog.close()},
                         {text: "Add", primary: true, onClick: () => {approve().catch(console.warn)}}
                     ]}>
-                {coarsePointer && <div style={{fontSize: "1.05rem", opacity: "0.85", padding: "0.25rem 0"}}>Tap an instrument to hear it on your track. Tap Add to keep it, or Cancel to remove it and go back.</div>}
+                {coarsePointer && <div style={{fontSize: "1.05rem", opacity: "0.85", padding: "0.25rem 0"}}>Tap ▶ Sample to hear an instrument, tap its name to put it on your track, Add to keep it, Cancel to remove it.</div>}
                 <div style={{height: "1em"}}/>
                 {content}
             </Dialog>

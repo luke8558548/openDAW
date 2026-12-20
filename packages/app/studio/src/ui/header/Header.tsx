@@ -95,7 +95,7 @@ export const Header = ({lifecycle, service}: Construct) => {
             <MenuButton root={service.menu}
                         onInit={element => TourAnchors.register(lifecycle, element, "menu")}
                         appearance={{color: Colors.gray, activeColor: Colors.bright, tinyTriangle: true}}>
-                <h5>{coarsePointer ? "Tablet DAW" : "openDAW"}</h5>
+                <h5>{coarsePointer ? "File" : "openDAW"}</h5>
             </MenuButton>
             {!coarsePointer && <hr/>}
             {!coarsePointer && (
@@ -110,11 +110,13 @@ export const Header = ({lifecycle, service}: Construct) => {
                 <UndoRedoButtons lifecycle={lifecycle} service={service}/>
                 <hr/>
             </Group>
-            <div style={{display: "flex", columnGap: "4px"}}
-                 onInit={element => TourAnchors.register(lifecycle, element, "midi")}>
-                <MidiButton lifecycle={lifecycle} service={service}/>
-                <CaptureMidiButton lifecycle={lifecycle} service={service}/>
-            </div>
+            {!coarsePointer && (
+                <div style={{display: "flex", columnGap: "4px"}}
+                     onInit={element => TourAnchors.register(lifecycle, element, "midi")}>
+                    <MidiButton lifecycle={lifecycle} service={service}/>
+                    <CaptureMidiButton lifecycle={lifecycle} service={service}/>
+                </div>
+            )}
             <hr/>
             {coarsePointer && <div style={{flex: "1 0 0"}}/>}
             {transport}
@@ -122,48 +124,14 @@ export const Header = ({lifecycle, service}: Construct) => {
             {timecodes}
             {!coarsePointer && <BaseFrequencyControl lifecycle={lifecycle} service={service}/>}
             <hr/>
-            <MetronomeControl lifecycle={lifecycle}
+            {!coarsePointer && <MetronomeControl lifecycle={lifecycle}
                               service={service}
-                              preferences={preferences}/>
-            {coarsePointer && (
-                <button onclick={event => {
-                            const metronome = preferences.settings.metronome
-                            metronome.enabled = !metronome.enabled
-                            const label = (event.currentTarget as HTMLButtonElement).querySelector("span")
-                            if (label !== null) {label.textContent = metronome.enabled ? "Click On" : "Click"}
-                        }}
-                        style={{display: "flex", alignItems: "center", columnGap: "0.4em", padding: "0 1em"}}>
-                    <span>{preferences.settings.metronome.enabled ? "Click On" : "Click"}</span>
-                </button>
-            )}
-            {coarsePointer && (
-                <button onclick={event => {
-                            const recording = preferences.settings.recording
-                            recording.countInBars = recording.countInBars >= 2 ? 1 : 2
-                            const label = (event.currentTarget as HTMLButtonElement).querySelector("span")
-                            if (label !== null) {label.textContent = `Count-in ${recording.countInBars}`}
-                        }}
-                        style={{display: "flex", alignItems: "center", columnGap: "0.4em", padding: "0 1em"}}>
-                    <span>{`Count-in ${preferences.settings.recording.countInBars}`}</span>
-                </button>
-            )}
+                              preferences={preferences}/>}
             {coarsePointer && (
                 <button onclick={() => {if (service.hasProfile) {CreateTrack.instrument(service)}}}
                         style={{display: "flex", alignItems: "center", columnGap: "0.4em", padding: "0 1em"}}>
                     <Icon symbol={IconSymbol.Add}/>
                     <span>Library</span>
-                </button>
-            )}
-            {coarsePointer && (
-                <button onclick={() => {if (service.hasProfile) {service.projectProfileService.save()}}}
-                        style={{display: "flex", alignItems: "center", columnGap: "0.4em", padding: "0 1em"}}>
-                    <span>Save</span>
-                </button>
-            )}
-            {coarsePointer && (
-                <button onclick={() => {if (service.hasProfile) {service.exportMixdown()}}}
-                        style={{display: "flex", alignItems: "center", columnGap: "0.4em", padding: "0 1em"}}>
-                    <span>Bounce</span>
                 </button>
             )}
             {coarsePointer && (
@@ -179,9 +147,9 @@ export const Header = ({lifecycle, service}: Construct) => {
                 location.origin.includes("dev.opendaw.studio")
                 && (<h5 style={{color: Colors.cream.toString()}}>DEV VERSION</h5>)}
             <div style={{flex: "2 0 0"}}/>
-            <HorizontalPeakMeter lifecycle={lifecycle} peaksInDb={peaksInDb} width="4em"/>
+            {!coarsePointer && <HorizontalPeakMeter lifecycle={lifecycle} peaksInDb={peaksInDb} width="4em"/>}
             <hr/>
-            <div className="panel-selector" onInit={element => TourAnchors.register(lifecycle, element, "screens")}>
+            <div className={coarsePointer ? "panel-selector hidden" : "panel-selector"} onInit={element => TourAnchors.register(lifecycle, element, "screens")}>
                 <RadioGroup lifecycle={lifecycle}
                             model={new class implements ObservableValue<Nullable<Workspace.ScreenKeys>> {
                                 setValue(value: Nullable<Workspace.ScreenKeys>): void {
