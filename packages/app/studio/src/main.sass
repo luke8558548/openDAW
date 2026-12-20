@@ -290,3 +290,30 @@ input[type="range"]
     &.active, &:active
       background: hsl(0, 75%, 45%)
       color: white
+
+@media (pointer: coarse)
+  [data-undo-redo]
+    display: flex
+    column-gap: 0.5em
+    .undo-redo-labelled
+      display: flex
+      align-items: center
+      column-gap: 0.35em
+      min-height: 3rem
+      padding: 0 0.8em
+      border-radius: 0.6em
+      background: linear-gradient(hsl(0, 0%, 30%), hsl(0, 0%, 21%))
+      border: 1px solid hsl(0, 0%, 10%)
+      opacity: 0.45
+      &.enabled
+        opacity: 1
+  // plain language: hide engineer footer readouts on touch
+  footer
+    display: none
+  // single clear add-track entry: big labelled buttons, no drop-hint clutter
+  .create-buttons button, .create-buttons [role="button"]
+    min-height: 3.25rem
+    padding: 0 1.2em
+    font-size: 1em
+  .help-section
+    display: none

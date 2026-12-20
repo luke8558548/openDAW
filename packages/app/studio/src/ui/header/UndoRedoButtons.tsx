@@ -17,8 +17,13 @@ type Construct = {
 }
 
 export const UndoRedoButtons = ({lifecycle, service: {projectProfileService}}: Construct) => {
-    const undoButton: DomElement = (<Icon symbol={IconSymbol.Undo}/>)
-    const redoButton: DomElement = (<Icon symbol={IconSymbol.Redo}/>)
+    const coarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches
+    const undoButton: DomElement = coarsePointer
+        ? <span className="undo-redo-labelled"><Icon symbol={IconSymbol.Undo}/><span>Undo</span></span>
+        : (<Icon symbol={IconSymbol.Undo}/>)
+    const redoButton: DomElement = coarsePointer
+        ? <span className="undo-redo-labelled"><Icon symbol={IconSymbol.Redo}/><span>Redo</span></span>
+        : (<Icon symbol={IconSymbol.Redo}/>)
     const runtime = lifecycle.own(new Terminator())
     lifecycle.ownAll(
         projectProfileService.catchupAndSubscribe(optProfile => {
@@ -42,7 +47,7 @@ export const UndoRedoButtons = ({lifecycle, service: {projectProfileService}}: C
         })
     )
     return (
-        <div className={className}>
+        <div className={className} data-undo-redo>
             {undoButton}
             {redoButton}
         </div>

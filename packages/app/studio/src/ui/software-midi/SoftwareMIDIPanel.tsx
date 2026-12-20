@@ -194,13 +194,13 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
         <ChordPads lifecycle={lifecycle} service={service} player={chordPlayer}/>
     </div>
     const activeKeys: Int8Array = new Int8Array(numKeys).fill(-1)
-    let lastPointerKey = -1
-    let lastPointerKeyPitch = -1
-    const stopPointerNote = () => {
-        if (lastPointerKeyPitch !== -1) {
-            softwareMIDIInput.sendNoteOff(lastPointerKeyPitch)
-            lastPointerKey = -1
-            lastPointerKeyPitch = -1
+    // Tablet DAW fork: multi-touch chords, velocity from touch position on the key
+    const pointerNotes = new Map<number, {key: int, pitch: int}>()
+    const stopPointerNote = (pointerId: number) => {
+        const active = pointerNotes.get(pointerId)
+        if (isDefined(active)) {
+            softwareMIDIInput.sendNoteOff(active.pitch)
+            pointerNotes.delete(pointerId)
         }
     }
     const pointerPlayListener = (event: PointerEvent) => {
@@ -210,13 +210,15 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             const dataKey = rect.dataset.key
             if (isUndefined(dataKey)) {return}
             const key = parseInt(dataKey)
-            if (lastPointerKey === key) {return}
-            stopPointerNote()
+            if (pointerNotes.get(event.pointerId)?.key === key) {return}
+            stopPointerNote(event.pointerId)
             const pitch = pitchOf(key)
             if (isDefined(pitch) && pitch >= 0 && pitch < 128) {
-                softwareMIDIInput.sendNoteOn(pitch)
-                lastPointerKey = key
-                lastPointerKeyPitch = pitch
+                const bounds = rect.getBoundingClientRect()
+                const depth = bounds.height > 0
+                    ? Math.min(1, Math.max(0, (event.clientY - bounds.top) / bounds.height)) : 0.8
+                softwareMIDIInput.sendNoteOn(pitch, 0.35 + depth * 0.65)
+                pointerNotes.set(event.pointerId, {key, pitch})
             }
         }
     }
@@ -283,10 +285,12 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             // we do not use setPointerCapture here because we do want a simple way to detect a drag onto a key.
             const subscription = Terminable.many(
                 Events.subscribe(window, "pointermove", pointerPlayListener, {capture: true}),
-                Events.subscribe(window, "pointerup", () => {
-                    subscription.terminate()
-                    stopPointerNote()
-                }, {capture: true})
+                Events.subscribe(window, "pointerup", (upEvent: PointerEvent) => {
+                    stopPointerNote(upEvent.pointerId)
+                    if (pointerNotes.size === 0) {subscription.terminate()}
+                }, {capture: true}),
+                Events.subscribe(window, "pointercancel", (upEvent: PointerEvent) =>
+                    stopPointerNote(upEvent.pointerId), {capture: true})
             )
         }, {capture: true}),
         Dragging.attach(element, ({clientX: startX, clientY: startY, target}: PointerEvent) => {

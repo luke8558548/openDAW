@@ -71,3 +71,16 @@ This fork of openDAW (AGPL-3.0) is being shaped into a Logic/Cubasis-style DAW f
   picker, piano first), big red Record button in transport, docked keyboard with
   chord pads (upstream) + sustain/octave. Piano-roll canvas scale and inspector
   panel remain deeper work, pending tablet-DAW research items.
+- Pass 3c from tablet-DAW UX research (Cubasis/Logic iPad/GarageBand patterns,
+  clean-room): labelled big Undo/Redo in control bar, keyboard multi-touch chords
+  with velocity by touch position on key, engineer footer hidden on touch, big
+  labelled Add instrument/audio buttons, drop-hint clutter hidden.
+- Roadmap (research doc: Tablet-daw/docs/tablet-daw-ux-research.md): one bottom
+  panel swapping Editor/Mixer/Keyboard/Pads/Instrument with labelled view bar +
+  drag resize + tracks escape; picker tap=audition/Add=create/download %;
+  piano-roll touch (taller rows, tap add, drag, long-press delete, quantize,
+  +MIDI region); track headers colour/volume-slider-meter/pan; rounded coloured
+  regions + yellow cycle + double-tap ruler; chord/drum pads auto-switch;
+  pinch zoom; inspector left panel; mixer drawer polish; smart-controls macros;
+  recording loop (auto-arm done for keyboard, count-in/metronome labels, takes);
+  branded loading + plain status; UI scale presets; Logic import front door.
