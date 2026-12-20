@@ -90,6 +90,7 @@ import {AudioUnitType} from "@opendaw/studio-enums"
 import {Surface} from "@/ui/surface/Surface"
 import {SoftwareMIDIPanel} from "@/ui/software-midi/SoftwareMIDIPanel"
 import {Mixdowns} from "@/service/Mixdowns"
+import {LogicExport} from "@/service/LogicExport"
 import {ShadertoyState} from "@/ui/shadertoy/ShadertoyState"
 import {CodeEditorState} from "@/ui/code-editor/CodeEditorState"
 import {CompositeOverviewState} from "@/ui/composite-overview/CompositeOverviewState"
@@ -307,6 +308,30 @@ export class StudioService implements ProjectEnv {
                     RuntimeNotifier.notify({message: "Export failed.", icon: "Warning"})
                 }
                 AudioContexts.resume(this.audioContext).then()
+            })
+    }
+
+    async exportStemsForLogic() {
+        return this.#projectProfileService.getValue()
+            .ifSome(async (profile) => {
+                await this.audioContext.suspend()
+                const {status, error} = await Promises.tryCatch(LogicExport.exportStems(profile))
+                if (status === "rejected" && !Errors.isAbort(error)) {
+                    console.warn(error)
+                    RuntimeNotifier.notify({message: "Export failed.", icon: "Warning"})
+                }
+                AudioContexts.resume(this.audioContext).then()
+            })
+    }
+
+    async exportMidiForLogic() {
+        return this.#projectProfileService.getValue()
+            .ifSome(async (profile) => {
+                const {status, error} = await Promises.tryCatch(LogicExport.exportMidi(profile))
+                if (status === "rejected" && !Errors.isAbort(error)) {
+                    console.warn(error)
+                    RuntimeNotifier.notify({message: "Export failed.", icon: "Warning"})
+                }
             })
     }
 

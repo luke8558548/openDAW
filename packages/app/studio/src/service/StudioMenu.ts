@@ -75,6 +75,13 @@ export const populateStudioMenu = (service: StudioService) => {
                     }).setTriggerProcedure(() => service.exportMixdown()),
                     MenuItem.default({label: "Import from Logic..."})
                         .setTriggerProcedure(() => LogicImport.run(service).catch(EmptyExec)),
+                    MenuItem.default({label: "Export to Logic", selectable: service.hasProfile})
+                        .setRuntimeChildrenProcedure(parent => parent.addMenuItem(
+                            MenuItem.default({label: "Stems for Logic (.zip of WAVs)", selectable: service.hasProfile})
+                                .setTriggerProcedure(() => service.exportStemsForLogic()),
+                            MenuItem.default({label: "MIDI for Logic (.mid, track per instrument)", selectable: service.hasProfile})
+                                .setTriggerProcedure(() => service.exportMidiForLogic())
+                        )),
                     MenuItem.default({
                         label: "Click (Metronome)",
                         checked: service.engine.preferences.settings.metronome.enabled

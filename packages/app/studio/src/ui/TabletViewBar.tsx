@@ -24,13 +24,16 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     const refresh = () => {
         const screen = service.layout.screen.getValue()
         const keyboardVisible = service.isSoftwareKeyboardVisible()
-        buttons.forEach((button, key) => button.classList.toggle("active",
-            (key === "tracks" && screen === "default" && !panelVisible(PanelType.ContentEditor)
-                && !panelVisible(PanelType.DevicePanel))
-            || (key === "editor" && panelVisible(PanelType.ContentEditor))
-            || (key === "inspector" && panelVisible(PanelType.DevicePanel))
-            || (key === "mixer" && screen === "mixer")
-            || (key === lastKeyboardKey && (key === "keyboard" || key === "pads") && keyboardVisible)))
+        buttons.forEach((button, key) => {
+            const isActive = (key === "tracks" && screen === "default" && !panelVisible(PanelType.ContentEditor)
+                    && !panelVisible(PanelType.DevicePanel))
+                || (key === "editor" && panelVisible(PanelType.ContentEditor))
+                || (key === "inspector" && panelVisible(PanelType.DevicePanel))
+                || (key === "mixer" && screen === "mixer")
+                || (key === lastKeyboardKey && (key === "keyboard" || key === "pads") && keyboardVisible)
+            button.classList.toggle("active", isActive)
+            button.setAttribute("aria-pressed", String(isActive))
+        })
     }
     lifecycle.own(service.layout.screen.subscribe(refresh))
     const make = (key: string, label: string, action: Exec): HTMLButtonElement => {

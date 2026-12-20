@@ -72,33 +72,61 @@ export class MidiTrack {
                 bytes.reverse().forEach(byte => output.writeByte(byte))
             }
         }
-        this.controlEvents.forEach((channel, events) => {
-            let ticks = 0
-            let lastEventTypeByte = -1
-            events.forEach((event: ControlEvent) => {
-                const deltaTime = event.ticks - ticks
-                writeVarInt(deltaTime)
-                if (event.type === ControlType.NOTE_ON) {
-                    const eventTypeByte = 0x90 | channel
-                    if (eventTypeByte !== lastEventTypeByte) {
-                        output.writeByte(eventTypeByte)
-                    }
-                    output.writeByte(event.param0)
-                    output.writeByte(event.param1)
-                } else if (event.type === ControlType.NOTE_OFF) {
-                    const eventTypeByte = 0x90 | channel
-                    if (eventTypeByte !== lastEventTypeByte) {
-                        output.writeByte(eventTypeByte)
-                    }
-                    output.writeByte(event.param0)
-                    output.writeByte(event.param1)
-                } else {
-                    console.warn("Unknown ControlType")
+        const writeMeta = (event: MetaEvent): void => {
+            output.writeByte(0xff)
+            output.writeByte(event.type)
+            if (event.type === MetaType.SEQUENCE_TRACK_NAME && typeof event.value === "string") {
+                const bytes = new TextEncoder().encode(event.value)
+                writeVarInt(bytes.length)
+                bytes.forEach(byte => output.writeByte(byte))
+            } else if (event.type === MetaType.SET_TEMPO && typeof event.value === "number" && event.value > 0) {
+                const microseconds = Math.round(60_000_000 / event.value)
+                writeVarInt(3)
+                output.writeByte((microseconds >> 16) & 0xff)
+                output.writeByte((microseconds >> 8) & 0xff)
+                output.writeByte(microseconds & 0xff)
+            } else {
+                writeVarInt(0)
+            }
+        }
+        const controls: Array<{channel: Channel, event: ControlEvent}> = []
+        this.controlEvents.forEach((channel, events) => events.forEach(event => controls.push({channel, event})))
+        controls.sort((a, b) => a.event.ticks - b.event.ticks)
+        const metas = this.metaEvents.filter(event => event.type !== MetaType.END_OF_TRACK)
+            .slice().sort((a, b) => a.ticks - b.ticks)
+        let ticks = 0
+        let lastEventTypeByte = -1
+        let metaIndex = 0
+        const flushMetas = (upTo: int): void => {
+            while (metaIndex < metas.length && metas[metaIndex].ticks <= upTo) {
+                writeVarInt(Math.max(0, metas[metaIndex].ticks - ticks))
+                ticks = Math.max(ticks, metas[metaIndex].ticks)
+                writeMeta(metas[metaIndex])
+                lastEventTypeByte = -1
+                metaIndex++
+            }
+        }
+        controls.forEach(({channel, event}) => {
+            flushMetas(event.ticks)
+            writeVarInt(event.ticks - ticks)
+            if (event.type === ControlType.NOTE_ON || event.type === ControlType.NOTE_OFF) {
+                const eventTypeByte = 0x90 | channel
+                if (eventTypeByte !== lastEventTypeByte) {
+                    output.writeByte(eventTypeByte)
                 }
-                ticks = event.ticks
-            })
+                output.writeByte(event.param0)
+                output.writeByte(event.param1)
+                lastEventTypeByte = eventTypeByte
+            } else {
+                console.warn("Unknown ControlType")
+            }
+            ticks = event.ticks
         })
-
+        flushMetas(Number.MAX_SAFE_INTEGER)
+        writeVarInt(0)
+        output.writeByte(0xff)
+        output.writeByte(MetaType.END_OF_TRACK)
+        writeVarInt(0)
         return output.toArrayBuffer()
     }
 }

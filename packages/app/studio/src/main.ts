@@ -10,6 +10,10 @@ import {DisplayPaint} from "@/ui/devices/DisplayPaint"
 import {Browser, Html} from "@opendaw/lib-dom"
 import {mountMobileContestPage} from "@/ui/pages/contest/MobileContestPage"
 
+// Tablet DAW fork: offline shell (see public/sw.js); failure must never block boot
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(error => console.warn("Offline shell unavailable", error))
+}
 initializeColors(document.documentElement)
 DisplayPaint.initialize(document.documentElement)
 const mobileContest = /^\/contests\/([^/]+)\/?$/.exec(location.pathname)

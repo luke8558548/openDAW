@@ -318,3 +318,35 @@ is on, header soon shows "Saved" with the time; play/record a few notes,
 wait ~30s (or switch apps and back), check the time updates; close to
 the Dashboard (no lose-changes prompt) and reopen it from Recent with
 your notes intact. Try Piano Ballad and Beat (drum pads play the kit).
+
+## Pass 21 (2026-12-21): Export to Logic + offline
+- File menu gains "Export to Logic" (right under Import from Logic):
+  "Stems for Logic (.zip of WAVs)" is one tap - every track rendered with
+  its effects/sends for the whole song, one WAV per track in a zip, all
+  starting at bar 1 (no desktop stem dialog). "MIDI for Logic (.mid, track
+  per instrument)" writes one multi-track MIDI file: each instrument's
+  notes (loops expanded, muted regions skipped, positions from bar 1) on
+  its own named track, song tempo on the first track, so Logic splits it
+  into separate tracks on import. Plain messages explain where to drop
+  the files in Logic; empty songs say so instead of exporting nothing.
+- MIDI encoder fixes underneath: multi-track files now declare format 1
+  (was format 0, which Logic may merge), track-name/tempo meta events are
+  actually written (they were silently dropped) and end-of-track is added.
+  Covered by a round-trip test in NoteMidiExport.test.ts.
+- Offline: a service worker (public/sw.js, cache tablet-daw-v21) caches
+  the app shell. HTML is network-first so a new deploy is picked up
+  straight away and only falls back to cache offline; hashed /assets/
+  files are cache-first; other same-origin files are stale-while-
+  revalidate. Cloud content (/cloud-*) and wclap plugin pages are never
+  cached, and cached responses keep their COOP/COEP headers so the audio
+  engine still gets cross-origin isolation offline. The Pages worker now
+  sends Cache-Control: no-cache for /, /index.html and /sw.js. Note:
+  instruments/samples/soundfonts still download from the cloud on first
+  use, so a track using a never-loaded soundfont needs one online load.
+- Bottom view bar: safe-area bottom padding, press feedback, and
+  aria-pressed follows the active tab.
+Test: open a song with notes on 2+ tracks, File > Export to Logic >
+MIDI (save the .mid, check the message counts your tracks), then Stems
+(zip downloads after rendering). Reload once online, then turn Wi-Fi off
+and reload - the studio should still open and play a saved song. Back
+online, reload again to confirm you are on the latest version.

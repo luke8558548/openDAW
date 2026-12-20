@@ -25,6 +25,9 @@ export class MetaEvent implements Event<MetaType> {
                         readonly type: MetaType,
                         readonly value: unknown) {}
 
+    static trackName(name: string): MetaEvent {return new MetaEvent(0, MetaType.SEQUENCE_TRACK_NAME, name)}
+    static tempo(bpm: number): MetaEvent {return new MetaEvent(0, MetaType.SET_TEMPO, bpm)}
+
     static decode(decoder: MidiFileDecoder, ticks: number): MetaEvent | null {
         const type = decoder.readByte() & 0xff
         const length = decoder.readVarLen()
@@ -35,9 +38,13 @@ export class MetaEvent implements Event<MetaType> {
                 return new MetaEvent(ticks, type, decoder.readSignature())
             case MetaType.END_OF_TRACK:
                 return new MetaEvent(ticks, type, null)
+            case MetaType.SEQUENCE_TRACK_NAME: {
+                const bytes = new Uint8Array(length)
+                for (let index = 0; index < length; index++) {bytes[index] = decoder.readByte() & 0xff}
+                return new MetaEvent(ticks, type, new TextDecoder().decode(bytes))
+            }
             case MetaType.TEXT_EVENT:
             case MetaType.COPYRIGHT_NOTICE:
-            case MetaType.SEQUENCE_TRACK_NAME:
             case MetaType.INSTRUMENT_NAME:
             case MetaType.LYRICS:
             case MetaType.MARKER:

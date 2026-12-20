@@ -57,6 +57,12 @@ export default {
             && (request.headers.get("Accept") || "").includes("text/html")) {
             response = await env.ASSETS.fetch(new URL("/index.html", url))
         }
-        return withIsolation(response)
+        response = withIsolation(response)
+        if (url.pathname === "/" || url.pathname === "/index.html" || url.pathname === "/sw.js") {
+            const headers = new Headers(response.headers)
+            headers.set("Cache-Control", "no-cache")
+            response = new Response(response.body, {status: response.status, statusText: response.statusText, headers})
+        }
+        return response
     }
 }
