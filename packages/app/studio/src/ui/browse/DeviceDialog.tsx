@@ -145,26 +145,41 @@ const relevanceOf = (entry: DeviceEntry, query: string): int => {
     return lowered.split(/\s+/).every(word => name.includes(word)) ? 1 : 2
 }
 
-// Tablet DAW fork: plain-language browsing order on touch - piano and keys first
+// Tablet DAW fork: hero shortlist on touch - a few great piano/synth/drums, labelled plainly
 const heroOf = (entry: DeviceEntry): string => {
-    const text = [entry.name, ...entry.tags].join(" ").toLowerCase()
-    if (text.includes("upright piano")) {return "Hero Piano"}
-    if (/vaporisateur|neon/.test(text)) {return "Hero Synth"}
-    if (/opendrum|drum kit|e-kit/.test(text)) {return "Hero Drums"}
+    const name = entry.name.toLowerCase()
+    if (entry.kind === "soundfont" && name.includes("upright piano")) {return "Hero Piano"}
+    if (entry.kind === "device" && /^(vaporisateur|neon)$/.test(name)) {return "Hero Synth"}
+    if (/drum kit|e-kit/.test(name)) {return "Hero Drums"}
     return ""
 }
+const heroBriefOf = (entry: DeviceEntry): string => {
+    switch (heroOf(entry)) {
+        case "Hero Piano":
+            return "Warm upright piano - start here, plays across the whole keyboard"
+        case "Hero Synth":
+            return "Lush synth pads and leads - ready to play, no download"
+        case "Hero Drums":
+            return "Full drum kit for the pads - ready to play, no download"
+        default:
+            return entry.brief.length > 0 ? entry.brief : "curated for Tablet DAW"
+    }
+}
+const HeroesTag = "__heroes"
 const touchRank = (entry: DeviceEntry): int => {
+    const hero = heroOf(entry)
+    if (hero === "Hero Piano") {return 0}
+    if (hero === "Hero Synth") {return 1}
+    if (hero === "Hero Drums") {return 2}
     const text = [entry.name, ...entry.tags].join(" ").toLowerCase()
-    if (text.includes("upright piano")) {return 0}
-    if (/vaporisateur|neon/.test(text)) {return 1}
-    if (/opendrum|drum kit|e-kit|drum|percussion/.test(text)) {return 2}
     if (text.includes("piano") && !/electric|toy/.test(text)) {return 3}
     if (/electric piano|keys|organ|clav|harpsichord/.test(text)) {return 4}
-    if (/synth/.test(text)) {return 5}
-    if (/guitar/.test(text)) {return 6}
-    if (/bass/.test(text)) {return 7}
-    if (/string|violin|cello|harp/.test(text)) {return 8}
-    return 9
+    if (/drum|percussion/.test(text)) {return 5}
+    if (/synth/.test(text)) {return 6}
+    if (/guitar/.test(text)) {return 7}
+    if (/bass/.test(text)) {return 8}
+    if (/string|violin|cello|harp/.test(text)) {return 9}
+    return 10
 }
 const byTouchRank = (left: DeviceEntry, right: DeviceEntry): int =>
     touchRank(left) - touchRank(right) || DeviceCatalog.compare(left, right)
@@ -262,11 +277,15 @@ export namespace DeviceDialog {
                 : names
             const tags = ordered.map(name => ({name, count: shown.filter(entry => DeviceTags.accepts(name, entry.tags)).length}))
             const labelOf = (name: string): string => !coarsePointer ? name
+                : name === HeroesTag ? "★ Start here"
                 : name === "Keys" ? "Piano & Keys"
                 : name === "Sampler" ? "Sampled Instruments"
                 : name === "Physical Modeling" ? "Acoustic Models"
                 : name === "Untagged" ? "More Instruments" : name
-            tagList.replaceChildren(...[{name: "", count: shown.length}, ...tags].map(({name, count}) => (
+            const heroCount = coarsePointer && category === "instrument"
+                ? shown.filter(entry => heroOf(entry).length > 0).length : 0
+            const heroTag = heroCount > 0 ? [{name: HeroesTag, count: heroCount}] : []
+            tagList.replaceChildren(...[...heroTag, {name: "", count: shown.length}, ...tags].map(({name, count}) => (
                 <button className={name === tagName.getValue() ? "selected" : ""} onclick={() => tagName.setValue(name)}>
                     <span>{name.length > 0 ? labelOf(name) : "All Instruments"}</span>
                     <span className="count">{count}</span>
@@ -400,7 +419,7 @@ export namespace DeviceDialog {
                     pick(entry)
                 }}>{entry.download.mapOr(({size}) => size > 0 ? `Download ${Bytes.toString(size)}` : "Load", "Load")}</button>
                 : coarsePointer && heroOf(entry).length > 0
-                    ? `${heroOf(entry)} - ${entry.brief.length > 0 ? entry.brief : "curated for Tablet DAW"}`
+                    ? `${heroOf(entry)} - ${heroBriefOf(entry)}`
                     : entry.brief.length > 0 ? entry.brief : "No description")
         }
         const markSelection = (): void => {
@@ -417,7 +436,10 @@ export namespace DeviceDialog {
             const query = searchText.getValue().trim()
             const entries = DeviceCatalog.entriesFor(slot, sources.getValue())
             visible.splice(0, visible.length, ...entries
-                .filter(entry => isVisible(entry) && matches(entry, query) && DeviceTags.accepts(tagName.getValue(), entry.tags))
+                .filter(entry => isVisible(entry) && matches(entry, query)
+                    && (tagName.getValue() === HeroesTag
+                        ? heroOf(entry).length > 0
+                        : DeviceTags.accepts(tagName.getValue(), entry.tags)))
                 .toSorted(query.length > 0 ? byRelevance(query) : coarsePointer ? byTouchRank : () => 0))
             count.textContent = `${visible.length} / ${entries.length}`
             rows.replaceChildren(...visible.map(elementOf))
@@ -565,7 +587,7 @@ export namespace DeviceDialog {
                         {text: "Cancel", onClick: () => dialog.close()},
                         {text: "Add", primary: true, onClick: () => {approve().catch(console.warn)}}
                     ]}>
-                {coarsePointer && <div style={{fontSize: "1.05rem", opacity: "0.85", padding: "0.25rem 0"}}>Tap ▶ Sample to hear an instrument, tap its name to put it on your track, Add to keep it, Cancel to remove it.</div>}
+                {coarsePointer && <div style={{fontSize: "1.05rem", opacity: "0.85", padding: "0.25rem 0"}}>★ Start here is the shortlist. Tap ▶ Sample to hear an instrument, tap its name to put it on your track, Add to keep it, Cancel to remove it.</div>}
                 <div style={{height: "1em"}}/>
                 {content}
             </Dialog>

@@ -366,3 +366,25 @@ input[type="range"]
   div.touch-note-tools > button
     min-height: 1.9rem
     min-width: auto
+
+@media (pointer: coarse)
+  [data-transport]
+    align-items: center
+    .record-label
+      padding: 0 0.5em 0 0.25em
+      font-size: 1em
+    .record-toggle
+      min-height: 3.25rem
+      padding: 0 0.8em
+      border-radius: 0.6em
+      white-space: nowrap
+      &.active
+        background: hsl(145, 48%, 34%)
+        color: white
+    .record-state
+      max-width: 24em
+      overflow: hidden
+      text-overflow: ellipsis
+      white-space: nowrap
+      font-size: 0.9em
+      opacity: 0.9

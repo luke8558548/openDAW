@@ -250,3 +250,24 @@ Test: open a piano region, Tools, Humanise (notes loosen slightly, Undo restores
 - One undo step per key change; desktop layout unchanged.
 Test: open Pads, tap Key + a few times and Major/Minor - pad names change (e.g.
 G, Am, Bm, C...), tap pads to hear the progression; Undo restores the old key.
+
+## Pass 18 (2026-12-21): one-tap recording + hero shortlist
+- Record on touch now auto-arms the selected/focused track before starting
+  (fallback: already-armed, then first instrument, then first track), so tapping
+  Record never rolls silently with nothing armed. With no track it does not start
+  and the state label says "Add a track to record". Desktop recording unchanged.
+- Plain record state beside the transport on touch: "Ready: <track> · 1 bar
+  count-in · Click on/off", "Counting in… get ready", "● Recording <track> — tap
+  Stop to finish"; the Record button is labelled and becomes Stop while recording.
+  Visible Click On/Off and Count-in 1/2 toggle buttons in the transport (were
+  only in the File menu); they stay in sync with the File-menu settings.
+- Library hero shortlist tightened to a few great ones, labelled with plain
+  briefs: Hero Piano (Upright Piano soundfont, "warm upright — start here"),
+  Hero Synth (Vaporisateur/Neon devices, no download), Hero Drums (drum-kit
+  entries only, no longer every openDrum single). New "★ Start here" category
+  at the top of the Library list filters to just the heroes, ranked
+  piano/synth/drums first in All Instruments too.
+Test: select a piano track, check "Ready: …" beside transport, tap Click and
+Count-in to set them, tap Record (count-in, then play — notes land on that
+track), tap Stop. Repeat without arming anything first and after selecting a
+different track. Library: tap ★ Start here — only heroes, Sample each, Add one.
