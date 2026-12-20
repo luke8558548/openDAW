@@ -185,3 +185,29 @@ This fork of openDAW (AGPL-3.0) is being shaped into a Logic/Cubasis-style DAW f
   region controls (quantize/transpose/velocity summary).
 - Luke to test pass 10: Save, Bounce a song, Inspector button, Mixer strip
   size; plus pass 9 items (Logic MIDI piano, regions, Click, drum pads).
+
+- 2026-12-20 pass 11 (autonomous final for today, Luke out): polish/stability.
+  Touch overflow guards (no horizontal page scroll, dialogs capped/scrollable,
+  bottom view bar scrolls sideways if needed, header buttons shrink instead of
+  pushing off-screen). Library hint clearer: tap to hear it on your track,
+  Add keeps it, Cancel removes it. Smart-controls macros assessed and left as
+  roadmap (needs device-chain design, too risky blind). Duplicate capital-T
+  workflow `Tablet-build.yml` still doubles every build; deleting it needs
+  Luke or a browser session in GitHub (Muse cannot edit workflow files).
+- CONSOLIDATED TEST LIST for Luke (passes 4-11, ~10 min on Tab Ultra):
+  1. Cold start: branded loading, clean start screen, Import from Logic visible.
+  2. New Project, Library: tap Upright Piano (hear it, % download), Add keeps
+     it; reopen Library, Cancel removes the audition.
+  3. Keyboard: Sustain On, chord, lift fingers (notes ring, amber keys),
+     Sustain off releases; multi-finger chords, slide/glissando, soft top-of-key
+     vs firm low tap; chord pads and drum pads (on a drum track).
+  4. Bottom bar: Tracks / Editor / Mixer / Keyboard / Pads / Inspector /
+     Library all switch; nothing runs off-screen; panels close properly.
+  5. Editor: tap empty grid adds a note, drag moves, long-press deletes,
+     Quantize button.
+  6. Transport: LCD, Play/Pause label, red Record, Click and Count-in buttons,
+     pinch ruler to zoom.
+  7. Import from Logic: pick exported stems + a .mid file together; stems land
+     as tracks, MIDI lands on a piano you can edit.
+  8. Save, then Bounce the mixdown; Mixer strips wide enough to tap.
+  Report anything small, clunky, silent, or off-screen - that is the next pass.
