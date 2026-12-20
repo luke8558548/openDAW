@@ -156,6 +156,26 @@ export const NoteEditor =
         )
         const pitchBody: HTMLElement = (
             <div className="pitch-body">
+                {typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches && (
+                    <div className="touch-note-tools">
+                        <button onclick={() => {
+                            const selected = selection.selected()
+                            const targets = selected.length > 0 ? selected : [...reader.content.events.asArray()]
+                            if (targets.length > 0) {
+                                editing.modify(() => targets.forEach(({box, position}) =>
+                                    box.position.setValue(snapping.round(position))))
+                            }
+                        }}>Quantize</button>
+                        <button onclick={() => selection.select(...reader.content.events.asArray())}>Select all</button>
+                        <button onclick={() => {
+                            const selected = selection.selected()
+                            if (selected.length > 0) {
+                                editing.modify(() => selected.forEach(adapter => adapter.box.delete()))
+                            }
+                        }}>Delete</button>
+                        <span>Tap empty space to add a note. Drag notes to move. Long-press a note to delete.</span>
+                    </div>
+                )}
                 <PitchEditor lifecycle={lifecycle}
                              project={project}
                              boxAdapters={boxAdapters}

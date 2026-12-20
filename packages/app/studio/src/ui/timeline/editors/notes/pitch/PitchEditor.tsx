@@ -251,6 +251,56 @@ export const PitchEditor = ({
                 editing.modify(() => target.event.box.delete())
             }
         }),
+        Events.subscribe(canvas, "pointerdown", (event: PointerEvent) => {
+            if (event.pointerType === "mouse") {return}
+            const startX = event.clientX
+            const startY = event.clientY
+            const started = performance.now()
+            const target = capturing.captureEvent(event)
+            const longPress = {fired: false}
+            const timer = window.setTimeout(() => {
+                longPress.fired = true
+                if (isNotNull(target) && target.type !== "loop-duration") {
+                    editing.modify(() => target.event.box.delete())
+                }
+            }, 550)
+            const cleanup = (): void => {
+                window.clearTimeout(timer)
+                canvas.removeEventListener("pointerup", onUp)
+                canvas.removeEventListener("pointercancel", cleanup)
+            }
+            const onUp = (up: PointerEvent): void => {
+                cleanup()
+                if (longPress.fired || performance.now() - started > 400) {return}
+                if (Math.hypot(up.clientX - startX, up.clientY - startY) > 12) {return}
+                if (isNull(target)) {
+                    const rect = canvas.getBoundingClientRect()
+                    const pulse = snapping.floor(range.xToUnit(up.clientX - rect.left)) - reader.offset
+                    const pitch = positioner.yToPitch(up.clientY - rect.top)
+                    const duration = NoteDrawDefaults.durationOr(snapping.value(reader.position + pulse))
+                    const velocity = NoteDrawDefaults.velocity
+                    editing.modify(() => {
+                        const box = NoteEventBox.create(project.boxGraph, UUID.generate(), box => {
+                            box.position.setValue(pulse)
+                            box.pitch.setValue(pitch)
+                            box.duration.setValue(duration)
+                            box.velocity.setValue(velocity)
+                            box.events.refer(reader.content.box.events)
+                        })
+                        const adapter = boxAdapters.adapterFor(box, NoteEventBoxAdapter)
+                        selection.deselectAll()
+                        selection.select(adapter)
+                    })
+                    auditionNote(pitch, duration, velocity)
+                } else if (target.type !== "loop-duration") {
+                    selection.deselectAll()
+                    selection.select(target.event)
+                    auditionNote(target.event.pitch, target.event.duration, target.event.velocity)
+                }
+            }
+            canvas.addEventListener("pointerup", onUp)
+            canvas.addEventListener("pointercancel", cleanup)
+        }),
         Dragging.attach(canvas, (event: PointerEvent) => {
             const target: Nullable<PitchCaptureTarget> = capturing.captureEvent(event)
             if (target === null || selection.isEmpty()) {return Option.None}

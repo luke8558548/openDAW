@@ -128,3 +128,14 @@ This fork of openDAW (AGPL-3.0) is being shaped into a Logic/Cubasis-style DAW f
   instrument + download size vs Preset ready to play vs Instrument rack), Load
   renamed Download, Ok renamed Add; transport Play button labels Play/Pause;
   Devices panel is flexible so closing Editor/Devices lets Timeline reclaim space.
+
+- 2026-12-20 pass 6 (autonomous while Luke out): touch piano-roll editing - tap empty
+  space adds a note (auditions, selects), tap a note selects/auditions, drag moves
+  (existing), long-press deletes; labelled Quantize / Select all / Delete toolbar on
+  touch with plain-language hint. Library hint on touch: tap to hear it, Add keeps it,
+  Cancel removes it (audition already rolled back on Cancel). Cycle strip already
+  yellow upstream. Still roadmap: picker track-created-on-tap semantics are audition
+  by design; default reverb send, inspector, Logic import front door, pinch zoom,
+  true one-bottom-panel drawer.
+- Luke to test pass 6: open Editor on a piano region, tap empty grid to add notes,
+  drag them, long-press to delete, Quantize button; Library hint clarity.
