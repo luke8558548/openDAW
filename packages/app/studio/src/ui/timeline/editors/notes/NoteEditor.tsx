@@ -196,14 +196,12 @@ export const NoteEditor =
         const pitchBody: HTMLElement = (
             <div className="pitch-body">
                 {true && (
-                    <div className="touch-note-tools collapsed" ref={element => {
-                        const toggle: HTMLButtonElement = element.querySelector("button.tools-toggle") as HTMLButtonElement
-                        toggle.onclick = () => {
-                            const collapsed = element.classList.toggle("collapsed")
-                            toggle.textContent = collapsed ? "Tools" : "✕"
-                        }
-                    }}>
-                        <button className="tools-toggle">Tools</button>
+                    <div className="touch-note-tools collapsed">
+                        <button className="tools-toggle" onclick={(event: MouseEvent) => {
+                            const button = event.currentTarget as HTMLButtonElement
+                            const collapsed = button.parentElement?.classList.toggle("collapsed") ?? true
+                            button.textContent = collapsed ? "Tools" : "✕"
+                        }}>Tools</button>
                         <button onclick={() => {
                             const selected = selection.selected()
                             const targets = selected.length > 0 ? selected : [...reader.content.events.asArray()]
