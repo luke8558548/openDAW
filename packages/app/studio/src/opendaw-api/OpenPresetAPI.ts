@@ -7,6 +7,7 @@ import {InstrumentFactories} from "@opendaw/studio-adapters"
 import {EffectFactories, PresetMeta} from "@opendaw/studio-core"
 import {OpenDAWHeaders} from "./OpenDAWHeaders"
 import {CommunityIndex, PresetDevices} from "./CommunityIndex"
+import {assetRoot} from "./AssetRoot"
 
 const Devices: PresetDevices = {
     isInstrument: (key: string): key is InstrumentFactories.Keys => Object.hasOwn(InstrumentFactories.Named, key),
@@ -15,7 +16,7 @@ const Devices: PresetDevices = {
 }
 
 export class OpenPresetAPI {
-    static readonly FileRoot = "https://assets.opendaw.studio/community"
+    static readonly FileRoot = `${assetRoot()}/community`
 
     @Lazy
     static get(): OpenPresetAPI {return new OpenPresetAPI()}

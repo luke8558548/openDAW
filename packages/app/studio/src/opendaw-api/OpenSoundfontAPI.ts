@@ -3,11 +3,12 @@ import {Soundfont, SoundfontMetaData} from "@opendaw/studio-adapters"
 import {OpenDAWHeaders} from "./OpenDAWHeaders"
 import {SoundfontIndex} from "./SoundfontIndex"
 import {fetchIndex} from "./IndexFetch"
+import {apiRoot, assetRoot} from "./AssetRoot"
 import {Promises} from "@opendaw/lib-runtime"
 
 export class OpenSoundfontAPI {
-    static readonly ApiRoot = "https://api.opendaw.studio/soundfonts"
-    static readonly FileRoot = "https://assets.opendaw.studio/soundfonts"
+    static readonly ApiRoot = `${apiRoot()}/soundfonts`
+    static readonly FileRoot = `${assetRoot()}/soundfonts`
     static readonly IndexFile = `${OpenSoundfontAPI.FileRoot}/index.json`
 
     @Lazy

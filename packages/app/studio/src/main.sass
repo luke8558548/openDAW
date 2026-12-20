@@ -176,16 +176,49 @@ input[type="range"]
 @keyframes spinner_STY6
   100%
     transform: rotate(360deg)
-// Tablet DAW fork: touch-first adjustments for large tablets (Tab Ultra class).
-// Coarse pointers get bigger targets and no double-tap zoom delay, without
-// changing the desktop layout.
+
 @media (pointer: coarse)
+  \:root
+    --track-min-height: 4.5rem
+    --timeline-header-width: 20rem
+    --color-background: hsl(0, 0%, 16%)
+    --color-panel-background: hsl(0, 0%, 20%)
+    --color-panel-background-bright: hsl(0, 0%, 24%)
+    --color-panel-background-dark: hsl(0, 0%, 17%)
+    --color-header-background: hsl(0, 0%, 23%)
+    --color-footer-background: hsl(0, 0%, 18%)
+
   html, body
+    font-size: 19px
     touch-action: manipulation
     -webkit-tap-highlight-color: transparent
 
-  button, [role="button"], select, input[type="range"]
-    min-height: 2.5rem
+  button, [role="button"], select
+    min-height: 2.75rem
+    min-width: 2.75rem
 
   input[type="range"]
-    min-width: 6rem
+    min-height: 2.75rem
+    min-width: 7rem
+
+    &::-webkit-slider-thumb
+      width: 26px
+      height: 26px
+      margin-top: -11px
+
+    &::-moz-range-thumb
+      width: 26px
+      height: 26px
+
+  dialog button
+    padding: 0.6em 1.4em
+    font-size: 1.05em
+
+  [data-app-header]
+    min-height: 4rem
+    background-image: linear-gradient(hsl(0, 0%, 27%), hsl(0, 0%, 21%))
+    border-bottom: 1px solid hsl(0, 0%, 10%)
+    box-shadow: 0 1px 0 rgba(white, 0.06) inset
+
+  [data-device-panel]
+    border-top: 1px solid hsl(0, 0%, 10%)

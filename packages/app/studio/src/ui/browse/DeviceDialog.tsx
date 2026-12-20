@@ -61,12 +61,14 @@ const tagOf: Record<PresetCategoryKey, DefaultObservableValue<string>> = {
     "midi-effect": new DefaultObservableValue("")
 }
 
+// Tablet DAW fork: touch devices start simple, scripts/WebCLAP are one toggle away
+const coarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches
 const filter = {
     showStock: new DefaultObservableValue(true),
     showUser: new DefaultObservableValue(true),
     showPresets: new DefaultObservableValue(true),
-    showScripts: new DefaultObservableValue(true),
-    showWclaps: new DefaultObservableValue(true),
+    showScripts: new DefaultObservableValue(!coarsePointer),
+    showWclaps: new DefaultObservableValue(!coarsePointer),
     showSoundfonts: new DefaultObservableValue(true)
 }
 
@@ -541,14 +543,23 @@ export namespace DeviceDialog {
         render()
         renderTags()
         renderCard()
+        // Tablet DAW fork: every source falls back to empty, the dialog must always become ready
         Promise.all([
-            service.presets.cloudReady,
+            service.presets.cloudReady.catch((reason: unknown) => console.warn(reason)),
             CommunityAPI.get().scripts().then(index => index.scripts, (reason: unknown) => {
                 console.warn(reason)
                 return []
             }),
-            SpotlightCreate.wclaps(),
-            category === "instrument" ? DeviceCatalog.loadSoundfonts() : Promise.resolve([])
+            SpotlightCreate.wclaps().catch((reason: unknown) => {
+                console.warn(reason)
+                return []
+            }),
+            category === "instrument"
+                ? DeviceCatalog.loadSoundfonts().catch((reason: unknown) => {
+                    console.warn(reason)
+                    return []
+                })
+                : Promise.resolve([])
         ]).then(([_, scripts, wclaps, soundfonts]) => {
             if (!dialog.open) {return}
             ready.value = true
