@@ -335,13 +335,15 @@ export namespace DeviceDialog {
             choose(entry)
             const text = [entry.name, ...entry.tags].join(" ").toLowerCase()
             const drum = /drum|percussion|opendrum/.test(text)
-            const phrase: ReadonlyArray<readonly [number, number]> = drum
-                ? [[36, 0], [42, 180], [38, 360], [42, 540], [36, 720], [42, 900], [38, 1080], [49, 1260]]
-                : [[60, 0], [64, 220], [67, 440], [72, 660], [67, 990], [64, 1210], [60, 1430]]
+            const phrase: ReadonlyArray<readonly [number, number, number, number]> = drum
+                ? [[36, 0, 1, 300], [42, 240, 0.55, 120], [38, 480, 0.95, 250], [42, 720, 0.5, 120],
+                    [36, 960, 0.9, 300], [42, 1200, 0.55, 120], [38, 1440, 0.95, 250], [49, 1680, 0.8, 900]]
+                : [[48, 0, 0.7, 2400], [55, 0, 0.55, 2400], [60, 0, 0.75, 2400], [64, 0, 0.7, 2400],
+                    [67, 480, 0.85, 700], [72, 960, 0.9, 900], [71, 1440, 0.8, 700], [67, 1920, 0.75, 1200]]
             const {softwareMIDIInput} = MidiDevices
-            phrase.forEach(([pitch, delay]) => {
-                setTimeout(() => softwareMIDIInput.sendNoteOn(pitch, 0.85), delay + 350)
-                setTimeout(() => softwareMIDIInput.sendNoteOff(pitch), delay + 950)
+            phrase.forEach(([pitch, delay, velocity, hold]) => {
+                setTimeout(() => softwareMIDIInput.sendNoteOn(pitch, velocity), delay + 350)
+                setTimeout(() => softwareMIDIInput.sendNoteOff(pitch), delay + 350 + hold)
             })
         }
         const elementOf = (entry: DeviceEntry): HTMLElement => {
@@ -397,7 +399,9 @@ export namespace DeviceDialog {
                     event.stopPropagation()
                     pick(entry)
                 }}>{entry.download.mapOr(({size}) => size > 0 ? `Download ${Bytes.toString(size)}` : "Load", "Load")}</button>
-                : entry.brief.length > 0 ? entry.brief : "No description")
+                : coarsePointer && heroOf(entry).length > 0
+                    ? `${heroOf(entry)} - ${entry.brief.length > 0 ? entry.brief : "curated for Tablet DAW"}`
+                    : entry.brief.length > 0 ? entry.brief : "No description")
         }
         const markSelection = (): void => {
             elements.forEach((element, key) =>
