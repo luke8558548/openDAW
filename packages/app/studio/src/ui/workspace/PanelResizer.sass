@@ -26,3 +26,24 @@ component
       width: 6px
       height: 100%
       position: absolute
+
+@media (pointer: coarse)
+  component
+    touch-action: none
+    &:after
+      background: hsl(0, 0%, 38%)
+      border-radius: 3px
+    &.vertical
+      &:after
+        top: -14px
+        height: 28px
+        left: 50%
+        width: 180px
+        margin-left: -90px
+    &.horizontal
+      &:after
+        left: -14px
+        width: 28px
+        top: 50%
+        height: 180px
+        margin-top: -90px

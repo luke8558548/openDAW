@@ -211,3 +211,10 @@ This fork of openDAW (AGPL-3.0) is being shaped into a Logic/Cubasis-style DAW f
      as tracks, MIDI lands on a piano you can edit.
   8. Save, then Bounce the mixdown; Mixer strips wide enough to tap.
   Report anything small, clunky, silent, or off-screen - that is the next pass.
+
+## Pass 12: polyphonic piano, editor resize, view-bar toggles (2026-12-20 night)
+Luke: piano only monophonic, notes don't hold; Editor needs work, resizable; view-bar buttons only open, highlight stuck.
+- Root cause candidates fixed: 500ms long-press context menu fired while holding keys (now exempt on play surfaces); Android pointercancel of first finger mid-chord cut its note (now rings until all fingers lift); imported sampler instruments set to 64 voices, legato/glide off.
+- Bottom view bar: Editor/Inspector/Mixer/Keyboard/Pads toggle open AND close; Tracks closes panels; highlight reflects actual panel/screen/keyboard state.
+- Panel resize handle is a visible 28px grip on touch (drag editor height); editor min height lowered.
+Test: hold a piano chord 3+ seconds (rings, no menu), sustain on/off, tap Editor twice (opens/closes, highlight follows), drag the grey grip above Editor to resize.

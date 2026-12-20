@@ -120,7 +120,7 @@ export const DefaultWorkspace = Object.freeze({
                             name: "Editor",
                             icon: IconSymbol.Pencil,
                             panelType: PanelType.ContentEditor,
-                            constrains: {type: "flex", minSize: 248, flex: 1},
+                            constrains: {type: "flex", minSize: 180, flex: 1},
                             minimized: true
                         }),
                         DevicesPanel

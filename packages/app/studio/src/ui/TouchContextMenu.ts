@@ -36,6 +36,8 @@ export namespace TouchContextMenu {
                 cancel()
                 suppressCompat = false
                 if (event.pointerType !== "touch" || isNull(event.target) || Events.isTextInput(event.target)) {return}
+                // Tablet DAW fork: holding piano keys/pads is playing, never a long-press menu
+                if (event.target instanceof Element && event.target.closest("[data-play-surface]") !== null) {return}
                 const target = event.target
                 originX = event.clientX
                 originY = event.clientY

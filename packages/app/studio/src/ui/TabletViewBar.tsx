@@ -17,35 +17,65 @@ type Construct = {
 export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     if (!coarsePointer) {return <div className="hidden"/>}
     const buttons = new Map<string, HTMLButtonElement>()
+    let lastKeyboardKey = "keyboard"
+    const panelVisible = (type: PanelType): boolean =>
+        service.hasProfile && service.layout.screen.getValue() === "default"
+        && service.panelLayout.getByType(type).isVisible
     const refresh = () => {
         const screen = service.layout.screen.getValue()
+        const keyboardVisible = service.isSoftwareKeyboardVisible()
         buttons.forEach((button, key) => button.classList.toggle("active",
-            (key === "tracks" && screen === "default")
+            (key === "tracks" && screen === "default" && !panelVisible(PanelType.ContentEditor)
+                && !panelVisible(PanelType.DevicePanel))
+            || (key === "editor" && panelVisible(PanelType.ContentEditor))
+            || (key === "inspector" && panelVisible(PanelType.DevicePanel))
             || (key === "mixer" && screen === "mixer")
-            || (key === "keyboard" && service.isSoftwareKeyboardVisible())))
+            || (key === lastKeyboardKey && (key === "keyboard" || key === "pads") && keyboardVisible)))
     }
     lifecycle.own(service.layout.screen.subscribe(refresh))
     const make = (key: string, label: string, action: Exec): HTMLButtonElement => {
-        const button: HTMLButtonElement = <button onclick={() => {action(); setTimeout(refresh, 60)}}>{label}</button>
+        const button: HTMLButtonElement = <button onclick={() => {
+            action()
+            setTimeout(refresh, 60)
+            setTimeout(refresh, 220)
+        }}>{label}</button>
         buttons.set(key, button)
         return button
     }
+    const togglePanel = (type: PanelType) => {
+        if (!service.hasProfile) {return}
+        if (service.layout.screen.getValue() !== "default") {
+            service.switchScreen("default")
+            setTimeout(() => service.panelLayout.showIfAvailable(type), 80)
+            return
+        }
+        service.panelLayout.getByType(type).toggleMinimize()
+    }
     const bar: HTMLElement = (
         <nav className={className} data-tablet-view-bar>
-            {make("tracks", "Tracks", () => {if (service.hasProfile) {service.switchScreen("default")}})}
-            {make("editor", "Editor", () => {
+            {make("tracks", "Tracks", () => {
                 if (!service.hasProfile) {return}
-                service.switchScreen("default")
-                setTimeout(() => service.panelLayout.showIfAvailable(PanelType.ContentEditor), 80)
+                if (service.layout.screen.getValue() !== "default") {service.switchScreen("default")}
+                // Tracks is the plain view: close Editor/Inspector panels if they are open
+                ;[PanelType.ContentEditor, PanelType.DevicePanel].forEach(type => {
+                    const panel = service.panelLayout.getByType(type)
+                    if (panel.isVisible) {panel.toggleMinimize()}
+                })
             })}
-            {make("mixer", "Mixer", () => {if (service.hasProfile) {service.switchScreen("mixer")}})}
-            {make("keyboard", "Keyboard", () => service.toggleSoftwareKeyboard())}
-            {make("pads", "Pads", () => service.toggleSoftwareKeyboard())}
-            {make("inspector", "Inspector", () => {
+            {make("editor", "Editor", () => togglePanel(PanelType.ContentEditor))}
+            {make("mixer", "Mixer", () => {
                 if (!service.hasProfile) {return}
-                service.switchScreen("default")
-                setTimeout(() => service.panelLayout.showIfAvailable(PanelType.DevicePanel), 80)
+                service.switchScreen(service.layout.screen.getValue() === "mixer" ? "default" : "mixer")
             })}
+            {make("keyboard", "Keyboard", () => {
+                lastKeyboardKey = "keyboard"
+                service.toggleSoftwareKeyboard()
+            })}
+            {make("pads", "Pads", () => {
+                lastKeyboardKey = "pads"
+                service.toggleSoftwareKeyboard()
+            })}
+            {make("inspector", "Inspector", () => togglePanel(PanelType.DevicePanel))}
             {make("library", "Library", () => {if (service.hasProfile) {CreateTrack.instrument(service)}})}
         </nav>
     )

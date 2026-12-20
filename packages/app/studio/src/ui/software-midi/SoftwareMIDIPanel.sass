@@ -134,3 +134,9 @@ component
         &.active
           background: hsl(35, 90%, 45%)
           color: white
+
+@media (pointer: coarse)
+  component
+    -webkit-touch-callout: none
+    > div.piano svg rect, > div.piano svg text
+      touch-action: none

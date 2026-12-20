@@ -26,7 +26,7 @@ export const PianoRoll = ({lifecycle, service, updateNotifier}: Construct) => {
         const pianoLayout = getPianoLayout()
         const {sizes: {whiteKeys, blackKeys}} = pianoLayout
         return (
-            <svg classList={className}
+            <svg classList={className} data-play-surface
                  viewBox={`0.5 0 ${pianoLayout.whiteKeys.length * whiteKeys.width - 1} ${(whiteKeys.height)}`}
                  width="100%">
                 {pianoLayout.whiteKeys.map(({key, x}) => (

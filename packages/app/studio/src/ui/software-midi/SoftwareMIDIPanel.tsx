@@ -105,7 +105,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
     lifecycle.own(sustain.subscribe(owner =>
         softwareMIDIInput.sendControlChange(64, owner.getValue() ? 127 : 0)))
     const midiIndicator: DomElement = <Icon symbol={IconSymbol.Connected}/>
-    const element: HTMLElement = <div className={className}>
+    const element: HTMLElement = <div className={className} data-play-surface>
         <header>
             <span>{coarsePointer ? "Keyboard" : "MIDI Keyboard"}</span>
             {connectedLabel}
@@ -226,6 +226,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
     const activeKeys: Int8Array = new Int8Array(numKeys).fill(-1)
     // Tablet DAW fork: multi-touch chords, velocity from touch position on the key
     const pointerNotes = new Map<number, {key: int, pitch: int}>()
+    const cancelledPointers = new Set<number>()
     const stopPointerNote = (pointerId: number) => {
         const active = pointerNotes.get(pointerId)
         if (isDefined(active)) {
@@ -330,10 +331,21 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                 Events.subscribe(window, "pointermove", pointerPlayListener, {capture: true}),
                 Events.subscribe(window, "pointerup", (upEvent: PointerEvent) => {
                     stopPointerNote(upEvent.pointerId)
+                    // Tablet DAW fork: notes whose pointer was cancelled mid-chord ring until every finger lifts
+                    if ([...pointerNotes.keys()].every(id => cancelledPointers.has(id))) {
+                        [...pointerNotes.keys()].forEach(id => stopPointerNote(id))
+                        cancelledPointers.clear()
+                    }
                     if (pointerNotes.size === 0) {subscription.terminate()}
                 }, {capture: true}),
-                Events.subscribe(window, "pointercancel", (upEvent: PointerEvent) =>
-                    stopPointerNote(upEvent.pointerId), {capture: true})
+                Events.subscribe(window, "pointercancel", (upEvent: PointerEvent) => {
+                    // Android may cancel the first finger when a second touches; keep its note in the chord
+                    if (pointerNotes.size > 1 && pointerNotes.has(upEvent.pointerId)) {
+                        cancelledPointers.add(upEvent.pointerId)
+                    } else {
+                        stopPointerNote(upEvent.pointerId)
+                    }
+                }, {capture: true})
             )
         }, {capture: true}),
         Dragging.attach(element, ({clientX: startX, clientY: startY, target}: PointerEvent) => {

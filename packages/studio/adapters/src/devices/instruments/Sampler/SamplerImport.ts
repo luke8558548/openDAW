@@ -106,6 +106,10 @@ export namespace SamplerImport {
         })
         SamplerZones.remove(oldZones)
         oldGroups.forEach(box => box.delete())
+        // Tablet DAW fork: imported instruments (piano soundfonts) are fully polyphonic, never legato-mono
+        device.voices.setValue(64)
+        device.legato.setValue(false)
+        device.glide.setValue(0.0)
         if (instrument.name.length > 0) {device.label.setValue(instrument.name)}
         const envelope = instrument.envelope
         if (isDefined(envelope)) {
