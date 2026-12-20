@@ -532,7 +532,7 @@ export namespace DeviceDialog {
                         {text: "Cancel", onClick: () => dialog.close()},
                         {text: "Add", primary: true, onClick: () => {approve().catch(console.warn)}}
                     ]}>
-                {coarsePointer && <div style={{fontSize: "1.05rem", opacity: 0.85, padding: "0.25rem 0"}}>Tap an instrument to hear it. Add keeps it on your track. Cancel removes it.</div>}
+                {coarsePointer && <div style={{fontSize: "1.05rem", opacity: "0.85", padding: "0.25rem 0"}}>Tap an instrument to hear it. Add keeps it on your track. Cancel removes it.</div>}
                 <div style={{height: "1em"}}/>
                 {content}
             </Dialog>
