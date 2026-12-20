@@ -1,0 +1,71 @@
+@use "@/colors"
+
+component
+  flex: 0 0 24rem
+  display: flex
+  flex-direction: column
+  row-gap: 0.3em
+  padding: 0.5em 0.7em
+  overflow: hidden
+  background: linear-gradient(hsl(140, 16%, 22%), hsl(140, 18%, 15%))
+  border-right: 1px solid hsl(0, 0%, 8%)
+
+  > div.head
+    display: flex
+    align-items: center
+    column-gap: 0.6em
+
+    > span.title
+      font-weight: 600
+      white-space: nowrap
+
+    > span.summary
+      flex: 1 0 0
+      min-width: 0
+      overflow: hidden
+      text-overflow: ellipsis
+      white-space: nowrap
+      font-size: 0.85em
+      opacity: 0.85
+
+    > button.reset
+      min-height: 2.2em
+      min-width: auto
+      padding: 0 0.8em
+      border-radius: 0.6em
+      border: 1px solid rgba(white, 0.18)
+      background: hsl(145, 35%, 28%)
+      color: white
+      font-size: 0.9em
+
+  > div.grid
+    display: grid
+    grid-template-columns: repeat(3, 1fr)
+    column-gap: 0.9em
+    row-gap: 0.1em
+
+    > label.macro
+      display: flex
+      flex-direction: column
+      min-width: 0
+
+      > span.name
+        font-weight: 600
+
+      > input
+        width: 100%
+        min-height: 2.4em
+        min-width: 0
+        accent-color: hsl(145, 55%, 45%)
+        touch-action: pan-y
+
+      > span.foot
+        display: flex
+        justify-content: space-between
+        column-gap: 0.4em
+        font-size: 0.75em
+        opacity: 0.85
+
+        > span.value
+          font-weight: 600
+          white-space: nowrap

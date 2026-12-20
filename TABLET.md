@@ -273,3 +273,26 @@ track), tap Stop. Repeat without arming anything first and after selecting a
 different track. Library: tap ★ Start here — only heroes, Sample each, Add one.
 
 - Pass 18 build retry: Rust toolchain install failed in CI (infra), retriggering.
+
+## Pass 19 (2026-12-21): Inspector smart controls
+- Inspector on touch gains a forest-green Smart Controls panel on the left of
+  the device chain: plain Tone (Warm-Bright), Space (Dry-Roomy), Echo,
+  Punch, Volume and Pan sliders, with the selected track name and its
+  volume/pan in the header and a Reset button. Desktop unchanged.
+- Tone drives the first Revamp EQ (high shelf/bell up, lows down), Space the
+  first Reverb (wet + decay; the default Room Reverb on new instrument
+  tracks), Echo the first Delay (wet + feedback), Punch the first
+  Compressor (threshold/ratio/makeup). A missing device is created neutral
+  and plainly labelled (Tone EQ / Echo / Punch) only when its slider first
+  moves - opening the Inspector changes nothing. Space/Echo/Punch at Off
+  disable their device; Reset returns Tone/Space/Echo/Punch/Pan to neutral
+  without creating devices or touching Volume.
+- Sliders follow track selection and stay in sync when the underlying
+  device knobs or channel strip change. Limits: macros drive the first
+  matching device only, Tone reads back from the high-shelf gain, and
+  composite-cell hosts show no smart panel.
+Test: select a piano track, open Inspector - header shows its name/volume/
+pan; drag Space (room grows), Tone right (brighter) then left (warmer),
+Echo and Punch up, Volume/Pan; switch tracks (sliders follow); Reset.
+Check the new Tone EQ/Echo/Punch devices appear in the chain only after
+their slider moves, and Undo after adding one.

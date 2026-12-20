@@ -51,8 +51,11 @@ import {WheelScaling} from "@/ui/timeline/WheelScaling"
 import {InsertButton} from "@/ui/devices/panel/InsertButton"
 import {DeviceDialog} from "@/ui/browse/DeviceDialog"
 import {DeviceSlot} from "@/ui/browse/DeviceSlot"
+import {SmartControls} from "@/ui/devices/panel/SmartControls"
 
 const className = Html.adoptStyleSheet(css, "DevicePanel")
+
+const coarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches
 
 type Construct = {
     lifecycle: Lifecycle
@@ -326,6 +329,7 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
     )
     const element: HTMLElement = (
         <div className={className} data-device-panel>
+            {coarsePointer && <SmartControls lifecycle={lifecycle} service={service}/>}
             <div className="devices">
                 {devices}
                 <Scroller lifecycle={lifecycle} model={scrollModel} floating={true}

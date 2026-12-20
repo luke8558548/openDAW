@@ -1,0 +1,302 @@
+import css from "./SmartControls.sass?inline"
+import {asInstanceOf, Class, isDefined, Lifecycle, Nullable, ObservableValue, Option, Optional, Terminator} from "@opendaw/lib-std"
+import {createElement} from "@opendaw/lib-jsx"
+import {Events, Html} from "@opendaw/lib-dom"
+import {StudioService} from "@/service/StudioService"
+import {DeviceHost, Devices} from "@opendaw/studio-adapters"
+import {
+    CompressorDeviceBox,
+    DelayDeviceBox,
+    ReverbDeviceBox,
+    RevampDeviceBox
+} from "@opendaw/studio-boxes"
+import {EffectFactories, Project, ProjectProfile} from "@opendaw/studio-core"
+
+const className = Html.adoptStyleSheet(css, "SmartControls")
+
+type Construct = {
+    lifecycle: Lifecycle
+    service: StudioService
+}
+
+type MacroKey = "tone" | "space" | "echo" | "punch" | "volume" | "pan"
+
+type Macro = {
+    key: MacroKey
+    label: string
+    hint: string
+    min: number
+    max: number
+    input: HTMLInputElement
+    value: HTMLElement
+}
+
+const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value))
+
+// Tablet DAW fork: Logic-style smart controls for the selected track, touch only.
+// Each macro drives the first matching device in the chain, creating it (neutral
+// and plainly labelled) the first time the slider moves, so opening the
+// Inspector never changes a project by itself.
+export const SmartControls = ({lifecycle, service}: Construct) => {
+    const title: HTMLElement = <span className="title">Smart Controls</span>
+    const summary: HTMLElement = <span className="summary"/>
+    const resetButton: HTMLButtonElement = <button className="reset">Reset</button>
+    const makeMacro = (key: MacroKey, label: string, hint: string, min: number, max: number): Macro => {
+        const input: HTMLInputElement = <input type="range" min={String(min)} max={String(max)} step="any"/>
+        const value: HTMLElement = <span className="value"/>
+        return {key, label, hint, min, max, input, value}
+    }
+    const macros: ReadonlyArray<Macro> = [
+        makeMacro("tone", "Tone", "Warm–Bright", -1, 1),
+        makeMacro("space", "Space", "Dry–Roomy", 0, 1),
+        makeMacro("echo", "Echo", "Repeats", 0, 1),
+        makeMacro("punch", "Punch", "Squash", 0, 1),
+        makeMacro("volume", "Volume", "Level", -36, 6),
+        makeMacro("pan", "Pan", "L–R", -1, 1)
+    ]
+    const macroOf = (key: MacroKey): Macro => macros.find(macro => macro.key === key) ?? macros[0]
+    const element: HTMLElement = (
+        <div className={className}>
+            <div className="head">
+                {title}
+                {summary}
+                {resetButton}
+            </div>
+            <div className="grid">
+                {macros.map(macro => (
+                    <label className="macro">
+                        <span className="name">{macro.label}</span>
+                        {macro.input}
+                        <span className="foot">
+                            <span className="hint">{macro.hint}</span>
+                            {macro.value}
+                        </span>
+                    </label>
+                ))}
+            </div>
+        </div>
+    )
+    const context = (): Optional<{project: Project, host: DeviceHost}> => {
+        const profile = service.projectProfileService.getValue()
+        if (profile.isEmpty()) {return undefined}
+        const {project} = profile.unwrap()
+        const editing = project.userEditingManager.audioUnit.get()
+        if (editing.isEmpty()) {return undefined}
+        const host = project.boxAdapters.adapterFor(editing.unwrap().box, Devices.isHost)
+        return host.isAudioUnit ? {project, host} : undefined
+    }
+    const findBox = <T,>(clazz: Class<T>): Optional<T> => {
+        const current = context()
+        if (!isDefined(current)) {return undefined}
+        const adapters = current.host.audioEffects.mapOr(chain => chain.adapters(), [])
+        const found = adapters.map(adapter => adapter.box).find(box => box instanceof clazz)
+        return isDefined(found) ? asInstanceOf(found, clazz) : undefined
+    }
+    const ensureBox = <T,>(clazz: Class<T>,
+                          factory: EffectFactories.AudioEffectKeys,
+                          prepare: (box: T) => void): Optional<T> => {
+        const existing = findBox(clazz)
+        if (isDefined(existing)) {return existing}
+        const current = context()
+        if (!isDefined(current)) {return undefined}
+        const field = current.host.audioEffectsField
+        if (field.isEmpty()) {return undefined}
+        const created: {box: Optional<T>} = {box: undefined}
+        current.project.editing.modify(() => {
+            const box = asInstanceOf(
+                current.project.api.insertEffect(field.unwrap(), EffectFactories.AudioNamed[factory]), clazz)
+            prepare(box)
+            created.box = box
+        })
+        return created.box
+    }
+    const applyMacro = (key: MacroKey, amount: number, create: boolean = true): void => {
+        const current = context()
+        if (!isDefined(current)) {return}
+        const unit = current.host.audioUnitBoxAdapter().box
+        switch (key) {
+            case "tone": {
+                const eq = create ? ensureBox<RevampDeviceBox>(RevampDeviceBox, "Revamp", box => {
+                    box.label.setValue("Tone EQ")
+                    box.lowShelf.gain.setValue(0)
+                    box.lowBell.gain.setValue(0)
+                    box.midBell.gain.setValue(0)
+                    box.highBell.gain.setValue(0)
+                    box.highShelf.gain.setValue(0)
+                }) : findBox<RevampDeviceBox>(RevampDeviceBox)
+                if (isDefined(eq)) {
+                    eq.enabled.setValue(true)
+                    eq.highShelf.gain.setValue(amount * 6)
+                    eq.highBell.gain.setValue(amount * 3)
+                    eq.lowShelf.gain.setValue(amount * -4)
+                    eq.lowBell.gain.setValue(amount * -2)
+                }
+                break
+            }
+            case "space": {
+                const reverb = create ? ensureBox<ReverbDeviceBox>(ReverbDeviceBox, "Reverb", box => {
+                    box.label.setValue("Room Reverb")
+                    box.decay.setValue(0.45)
+                }) : findBox<ReverbDeviceBox>(ReverbDeviceBox)
+                if (isDefined(reverb)) {
+                    reverb.enabled.setValue(amount > 0.01)
+                    reverb.wet.setValue(amount <= 0.01 ? -60 : -36 + amount * 24)
+                    reverb.decay.setValue(0.3 + amount * 0.45)
+                }
+                break
+            }
+            case "echo": {
+                const delay = create ? ensureBox<DelayDeviceBox>(DelayDeviceBox, "Delay", box => {
+                    box.label.setValue("Echo")
+                    box.dry.setValue(0)
+                }) : findBox<DelayDeviceBox>(DelayDeviceBox)
+                if (isDefined(delay)) {
+                    delay.enabled.setValue(amount > 0.01)
+                    delay.wet.setValue(amount <= 0.01 ? -60 : -32 + amount * 20)
+                    delay.feedback.setValue(0.2 + amount * 0.45)
+                }
+                break
+            }
+            case "punch": {
+                const compressor = create ? ensureBox<CompressorDeviceBox>(CompressorDeviceBox, "Compressor", box => {
+                    box.label.setValue("Punch")
+                    box.mix.setValue(1)
+                }) : findBox<CompressorDeviceBox>(CompressorDeviceBox)
+                if (isDefined(compressor)) {
+                    compressor.enabled.setValue(amount > 0.01)
+                    compressor.threshold.setValue(-6 - amount * 24)
+                    compressor.ratio.setValue(1 + amount * 5)
+                    compressor.makeup.setValue(amount * 4)
+                }
+                break
+            }
+            case "volume":
+                unit.volume.setValue(amount)
+                break
+            case "pan":
+                unit.panning.setValue(amount)
+                break
+        }
+    }
+    const readMacro = (key: MacroKey): number => {
+        const current = context()
+        if (!isDefined(current)) {return 0}
+        const unit = current.host.audioUnitBoxAdapter().box
+        switch (key) {
+            case "tone": {
+                const eq = findBox<RevampDeviceBox>(RevampDeviceBox)
+                return isDefined(eq) && eq.enabled.getValue() ? clamp(eq.highShelf.gain.getValue() / 6, -1, 1) : 0
+            }
+            case "space": {
+                const reverb = findBox<ReverbDeviceBox>(ReverbDeviceBox)
+                return isDefined(reverb) && reverb.enabled.getValue()
+                    ? clamp((reverb.wet.getValue() + 36) / 24, 0, 1) : 0
+            }
+            case "echo": {
+                const delay = findBox<DelayDeviceBox>(DelayDeviceBox)
+                return isDefined(delay) && delay.enabled.getValue()
+                    ? clamp((delay.wet.getValue() + 32) / 20, 0, 1) : 0
+            }
+            case "punch": {
+                const compressor = findBox<CompressorDeviceBox>(CompressorDeviceBox)
+                return isDefined(compressor) && compressor.enabled.getValue()
+                    ? clamp((compressor.ratio.getValue() - 1) / 5, 0, 1) : 0
+            }
+            case "volume":
+                return clamp(unit.volume.getValue(), -36, 6)
+            case "pan":
+                return clamp(unit.panning.getValue(), -1, 1)
+        }
+    }
+    const formatValue = (macro: Macro, amount: number): string => {
+        switch (macro.key) {
+            case "volume":
+                return `${amount >= 0 ? "+" : ""}${amount.toFixed(1)} dB`
+            case "pan":
+                return Math.abs(amount) < 0.03 ? "Centre"
+                    : amount < 0 ? `L ${Math.round(-amount * 100)}` : `R ${Math.round(amount * 100)}`
+            case "tone":
+                return Math.abs(amount) < 0.03 ? "Flat"
+                    : amount < 0 ? `Warm ${Math.round(-amount * 100)}` : `Bright ${Math.round(amount * 100)}`
+            default:
+                return amount <= 0.01 ? "Off" : `${Math.round(amount * 100)}%`
+        }
+    }
+    const active: {key: Nullable<MacroKey>} = {key: null}
+    const fieldLifetime = lifecycle.own(new Terminator())
+    const subscribed: {key: string} = {key: ""}
+    const refresh = (): void => {
+        const current = context()
+        element.classList.toggle("hidden", !isDefined(current))
+        if (!isDefined(current)) {return}
+        const adapter = current.host.audioUnitBoxAdapter()
+        const name = adapter.label.length > 0 ? adapter.label : "Track"
+        const volume = readMacro("volume")
+        const pan = readMacro("pan")
+        summary.textContent = `${name} · ${formatValue(macroOf("volume"), volume)} · ${formatValue(macroOf("pan"), pan)}`
+        macros.forEach(macro => {
+            const amount = readMacro(macro.key)
+            if (active.key !== macro.key) {macro.input.valueAsNumber = amount}
+            macro.value.textContent = formatValue(macro, active.key === macro.key ? macro.input.valueAsNumber : amount)
+        })
+        const boxes = current.host.audioEffects.mapOr(chain => chain.adapters(), [])
+            .map(adapterEntry => adapterEntry.box)
+        const identity = [adapter.box.address.toString(),
+            ...boxes.map(box => box.address.toString())].join("|")
+        if (identity === subscribed.key) {return}
+        subscribed.key = identity
+        fieldLifetime.terminate()
+        const watch = (field: ObservableValue<number> | ObservableValue<boolean>): void => {
+            fieldLifetime.own(field.subscribe(refresh))
+        }
+        watch(adapter.box.volume)
+        watch(adapter.box.panning)
+        boxes.forEach(box => {
+            if (box instanceof RevampDeviceBox) {watch(box.highShelf.gain); watch(box.enabled)}
+            if (box instanceof ReverbDeviceBox) {watch(box.wet); watch(box.enabled)}
+            if (box instanceof DelayDeviceBox) {watch(box.wet); watch(box.enabled)}
+            if (box instanceof CompressorDeviceBox) {watch(box.ratio); watch(box.enabled)}
+        })
+        current.host.audioEffects.ifSome(chain => fieldLifetime.own(chain.catchupAndSubscribe({
+            onAdd: () => refresh(),
+            onRemove: () => refresh(),
+            onReorder: () => refresh()
+        })))
+    }
+    macros.forEach(macro => {
+        lifecycle.ownAll(
+            Events.subscribe(macro.input, "pointerdown", () => {active.key = macro.key}),
+            Events.subscribe(macro.input, "input", () => {
+                active.key = macro.key
+                applyMacro(macro.key, macro.input.valueAsNumber)
+                macro.value.textContent = formatValue(macro, macro.input.valueAsNumber)
+                refresh()
+            }),
+            Events.subscribe(macro.input, "change", () => {
+                active.key = null
+                refresh()
+            })
+        )
+    })
+    lifecycle.own(Events.subscribe(resetButton, "click", () => {
+        applyMacro("tone", 0, false)
+        applyMacro("space", 0, false)
+        applyMacro("echo", 0, false)
+        applyMacro("punch", 0, false)
+        applyMacro("pan", 0)
+        refresh()
+    }))
+    const profileLifetime = lifecycle.own(new Terminator())
+    lifecycle.own(service.projectProfileService.catchupAndSubscribe((profile: Option<ProjectProfile>) => {
+        profileLifetime.terminate()
+        subscribed.key = ""
+        profile.ifSome(({project}) => profileLifetime.own(
+            project.userEditingManager.audioUnit.catchupAndSubscribe(() => {
+                subscribed.key = ""
+                refresh()
+            })))
+        refresh()
+    }))
+    refresh()
+    return element
+}
