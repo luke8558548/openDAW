@@ -302,7 +302,7 @@ export class CaptureMidi extends Capture<CaptureMidiBox> {
                         this.#notifier.notify({type: "note-off", uuid: this.uuid, pitch, timeStamp: performance.now()})
                     }
                 })
-            }))))
+            })))
     }
 
     #stopStream(): void {
