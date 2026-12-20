@@ -230,3 +230,5 @@ Luke: Editor Delete/Select-all buttons way too big/in the way; File options bigg
 - File menu on touch: trimmed to Dashboard/New/Open/Recent/Save/Bounce/Import from Logic/Click/Count-in/Preferences; menu rows 48px, 17px type, wider.
 - Hero instruments: Sample button now plays a musical chord voicing + melody (groove with velocities for drums); hero entries labelled with curated briefs in Library.
 Test: Editor tools hidden until Tools tapped; File menu big rows, short list; Sample on Hero Piano/Synth/Drums.
+
+- Forest accent (Luke): deep forest green over dark grey shell - green-tinted panels/header, forest selected/active states (view bar, Library, menus, focused track), LCD deep green tint. Tasteful, not garish.
