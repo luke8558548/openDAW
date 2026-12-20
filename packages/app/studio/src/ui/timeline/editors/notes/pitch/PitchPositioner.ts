@@ -8,7 +8,7 @@ export class PitchPositioner implements Terminable {
     readonly #scrollModel: ScrollModel
     readonly #valueAxis: ValueAxis
 
-    #noteHeight: int = 11
+    #noteHeight: int = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches ? 22 : 11
     #totalHeight: int
 
     constructor() {
