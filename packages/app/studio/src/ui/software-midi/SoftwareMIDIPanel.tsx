@@ -78,10 +78,37 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
     }
     const svg: SVGElement = (<PianoRoll lifecycle={lifecycle} pianoLayout={pianoLayout}/>)
     const chordPlayer = lifecycle.own(new ChordPadPlayer(service, octave, velocity))
+    // Tablet DAW fork: keyboard plays the selected (focused) instrument track immediately,
+    // no manual connect step. Falls back to the first MIDI instrument track.
+    const connectedLabel: HTMLElement = <span className="connected-label"/>
+    const autoArm = (): void => {
+        service.projectProfileService.getValue().ifSome(({project}) => {
+            const midiCaptures = project.captureDevices.allCaptures()
+                .filter(capture => isInstanceOf(capture.captureBox, CaptureMidiBox))
+            if (midiCaptures.length === 0) {
+                connectedLabel.textContent = "Add an instrument track to play"
+                return
+            }
+            const focusedUuid = project.trackFocus.track.getValue()
+                .mapOr(track => track.optAudioUnit.mapOr(unit => unit.address.uuid, null), null)
+            const target = midiCaptures.find(capture => focusedUuid !== null && capture.uuid.join() === focusedUuid.join())
+                ?? midiCaptures.find(capture => capture.armed.getValue())
+                ?? midiCaptures[0]
+            midiCaptures.forEach(capture => capture.armed.setValue(capture === target))
+            connectedLabel.textContent = `Playing: ${target.label}`
+        })
+    }
+    autoArm()
+    service.projectProfileService.getValue().ifSome(({project}) =>
+        lifecycle.own(project.trackFocus.track.subscribe(() => autoArm())))
+    const sustain = new DefaultObservableValue(false)
+    lifecycle.own(sustain.subscribe(owner =>
+        softwareMIDIInput.sendControlChange(64, owner.getValue() ? 127 : 0)))
     const midiIndicator: DomElement = <Icon symbol={IconSymbol.Connected}/>
     const element: HTMLElement = <div className={className}>
         <header>
-            <span>MIDI Keyboard</span>
+            <span>{coarsePointer ? "Keyboard" : "MIDI Keyboard"}</span>
+            {connectedLabel}
             <Button lifecycle={lifecycle} onClick={() => service.toggleSoftwareKeyboard()}
                     appearance={{color: Colors.shadow, tooltip: "Close MIDI Keyboard"}}>
                 <Icon symbol={IconSymbol.Close}/>
@@ -89,7 +116,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
         </header>
         <div className="controls">
             <div className="unit">
-                <span>Oct</span>
+                <span>Octave</span>
                 <NumberInput lifecycle={lifecycle} model={octave} mapper={{
                     x: (y: byte): StringResult => ({unit: "", value: String(y - 2)}),
                     y: (x: string): ParseResult<byte> => ({
@@ -98,7 +125,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                     })
                 }} className="octave"/>
             </div>
-            <div className="unit">
+            <div className="unit" style={{display: coarsePointer ? "none" : ""}}>
                 <span>Ch</span>
                 <NumberInput lifecycle={lifecycle} model={channel} mapper={{
                     x: (y: byte): StringResult => ({unit: "", value: String(y + 1)}),
@@ -108,7 +135,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                     })
                 }} className="channel"/>
             </div>
-            <div className="unit">
+            <div className="unit" style={{display: coarsePointer ? "none" : ""}}>
                 <span>Vel</span>
                 <NumberInput lifecycle={lifecycle} model={velocity} mapper={{
                     x: (y: byte): StringResult => ({unit: "", value: String(y)}),
@@ -118,7 +145,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                     })
                 }} className="velocity"/>
             </div>
-            <div className="unit">
+            <div className="unit" style={{display: coarsePointer ? "none" : ""}}>
                 <span>Scale</span>
                 <Checkbox lifecycle={lifecycle} model={scaleMapping} className="scale"
                           appearance={{color: Colors.shadow, activeColor: Colors.orange,
@@ -126,6 +153,12 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                     <Icon symbol={IconSymbol.Checkbox}/>
                 </Checkbox>
             </div>
+            {coarsePointer && <button className="kb-button" onclick={() => octave.setValue(octave.getValue() - 1)}>Octave -</button>}
+            {coarsePointer && <button className="kb-button" onclick={() => octave.setValue(octave.getValue() + 1)}>Octave +</button>}
+            {coarsePointer && <button className="kb-button" onclick={(event: MouseEvent) => {
+                sustain.setValue(!sustain.getValue())
+                ;(event.currentTarget as HTMLElement).classList.toggle("active", sustain.getValue())
+            }}>Sustain</button>}
             <FlexSpacer/>
             <MenuButton root={MenuItem.root()
                 .setRuntimeChildrenProcedure(parent => parent.addMenuItem(

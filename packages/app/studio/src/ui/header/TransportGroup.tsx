@@ -113,7 +113,7 @@ export const TransportGroup = ({lifecycle, service}: Construct) => {
         })
     )
     return (
-        <div className={className}>
+        <div className={className} data-transport>
             {recordButton}
             {playButton}
             {stopButton}

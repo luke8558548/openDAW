@@ -80,3 +80,26 @@ component
     > div.piano svg
       width: 100%
       height: auto
+@media (pointer: coarse)
+  component
+    > header
+      font-size: 1.1em
+      font-weight: 600
+      .connected-label
+        font-size: 0.85em
+        font-weight: 400
+        opacity: 0.75
+        margin-right: auto
+        margin-left: 1em
+    > div.controls
+      column-gap: 0.75em
+      .kb-button
+        pointer-events: all
+        padding: 0 1.1em
+        border-radius: 0.6em
+        border: 1px solid rgba(white, 0.18)
+        background: hsl(0, 0%, 26%)
+        color: hsl(0, 0%, 92%)
+        &.active
+          background: hsl(35, 90%, 45%)
+          color: white

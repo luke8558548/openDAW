@@ -52,3 +52,18 @@ This fork of openDAW (AGPL-3.0) is being shaped into a Logic/Cubasis-style DAW f
   still dense; boot is a black screen with tiny spinner; duplicate Add-instrument entry points
   and Browser/Mixer/Editor/Devices panel systems remain. Next pass should tackle picker
   plain-language shortlist (Piano first), track-header essentials, and piano-roll scale.
+- 2026-12-20 pass 3 (Luke: piano loads/sounds good, bigger good, but Keyboard button
+  errored; still clunky, bigger without feeling good): Keyboard error root cause was
+  PianoRoll labelling 25 touch keys from only 18 computer-key shortcuts - keys 19+
+  crashed. Fixed: note-name labels on touch, missing shortcuts guarded. Keyboard now
+  auto-arms the focused/selected instrument track (label shows "Playing: ...", follows
+  track selection), with clear Octave -/+ and Sustain (CC64) buttons; channel/velocity/
+  scale clutter hidden on touch. Logic feel over raw scale: base font 22->20px, targets
+  stay large, LCD-style inset transport display (bar/beat/tempo), raised transport
+  buttons, track-header M/S/R + volume/pan enlarged to tappable size, focused track
+  accent bar. Instrument picker on touch browses piano/keys first, then guitar/bass,
+  drums, strings.
+- Luke to test pass 3: tap Keyboard - should open docked at bottom, no error, and play
+  the selected piano immediately; try Octave +/- and Sustain; check LCD/transport and
+  track M/S/R buttons; Add Instrument should list pianos first. Report what still feels
+  clunky vs Logic.

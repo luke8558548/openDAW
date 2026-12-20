@@ -144,6 +144,19 @@ const relevanceOf = (entry: DeviceEntry, query: string): int => {
     return lowered.split(/\s+/).every(word => name.includes(word)) ? 1 : 2
 }
 
+// Tablet DAW fork: plain-language browsing order on touch - piano and keys first
+const touchRank = (entry: DeviceEntry): int => {
+    const text = [entry.name, ...entry.tags].join(" ").toLowerCase()
+    if (text.includes("piano")) {return 0}
+    if (/keys|electric|organ|clav|harpsichord/.test(text)) {return 1}
+    if (/guitar|bass/.test(text)) {return 2}
+    if (/drum|percussion/.test(text)) {return 3}
+    if (/string|violin|cello|harp/.test(text)) {return 4}
+    return 5
+}
+const byTouchRank = (left: DeviceEntry, right: DeviceEntry): int =>
+    touchRank(left) - touchRank(right) || DeviceCatalog.compare(left, right)
+
 const byRelevance = (query: string) => (left: DeviceEntry, right: DeviceEntry): int =>
     Number(right.kind === "device") - Number(left.kind === "device")
     || relevanceOf(left, query) - relevanceOf(right, query)
@@ -358,7 +371,7 @@ export namespace DeviceDialog {
             const entries = DeviceCatalog.entriesFor(slot, sources.getValue())
             visible.splice(0, visible.length, ...entries
                 .filter(entry => isVisible(entry) && matches(entry, query) && DeviceTags.accepts(tagName.getValue(), entry.tags))
-                .toSorted(query.length > 0 ? byRelevance(query) : () => 0))
+                .toSorted(query.length > 0 ? byRelevance(query) : coarsePointer ? byTouchRank : () => 0))
             count.textContent = `${visible.length} / ${entries.length}`
             rows.replaceChildren(...visible.map(elementOf))
             if (visible.length === 0) {rows.appendChild(<span className="empty">Nothing matches.</span>)}

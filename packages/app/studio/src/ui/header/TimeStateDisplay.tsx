@@ -28,7 +28,7 @@ export const TimeStateDisplay = ({lifecycle, service}: Construct) => {
         return isDefined(target) && (musical.contains(target) || absolute.contains(target))
     }
     const element: HTMLElement = (
-        <div className={className} onInit={element => {
+        <div className={className} data-lcd onInit={element => {
             const values = StudioPreferences.settings["time-display"]
             return ContextMenu.subscribe(element, collector => isTimeReadout(collector.client) && collector.addItems(
                 MenuItem.header({label: "Time Units", icon: IconSymbol.Time, color: Colors.green}),

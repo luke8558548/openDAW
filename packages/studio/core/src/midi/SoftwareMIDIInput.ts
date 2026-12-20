@@ -62,6 +62,10 @@ export class SoftwareMIDIInput implements MIDIInput {
         assert(this.#activeNotes[note] >= 0, "Negative count of active notes")
     }
 
+    sendControlChange(controller: byte, value: byte): void {
+        this.#sendMIDIMessageData(MidiData.control(this.#channel, controller, value))
+    }
+
     releaseAllNotes(): void {
         this.#activeNotes.forEach((count, note) => {
             for (let i = 0; i < count; i++) {
