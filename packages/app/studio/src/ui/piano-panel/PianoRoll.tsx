@@ -34,7 +34,7 @@ export const PianoRoll = ({lifecycle, service, updateNotifier}: Construct) => {
                           width={whiteKeys.width - 1} height={whiteKeys.height}/>
                 ))}
                 {pianoLayout.whiteKeys.filter(({key}) => key % 12 === 0).map(({key, x}) => (
-                    <text x={x + whiteKeys.width / 2} y={whiteKeys.height - 6}
+                    <text x={String(x + whiteKeys.width / 2)} y={String(whiteKeys.height - 6)}
                           text-anchor="middle" font-size="11" fill="#888">{`C${Math.floor(key / 12) - 1}`}</text>
                 ))}
                 {pianoLayout.blackKeys.map(({key, x}) => (
@@ -56,8 +56,9 @@ export const PianoRoll = ({lifecycle, service, updateNotifier}: Construct) => {
         const active = new Map<number, number>()
         element.style.touchAction = "none"
         element.addEventListener("pointerdown", event => {
-            const rect = (event.target as Element).closest?.("rect[data-key]")
-            if (!rect) {return}
+            const target = event.target
+            const rect = target instanceof Element ? target.closest("rect[data-key]") : null
+            if (rect === null) {return}
             const pitch = Number(rect.getAttribute("data-key"))
             armFirstTrack()
             active.set(event.pointerId, pitch)
