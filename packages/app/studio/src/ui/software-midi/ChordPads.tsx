@@ -1,6 +1,6 @@
 import css from "./ChordPads.sass?inline"
 import {Events, Html} from "@opendaw/lib-dom"
-import {Arrays, Lifecycle, Terminator} from "@opendaw/lib-std"
+import {Arrays, int, Lifecycle, Terminator} from "@opendaw/lib-std"
 import {createElement} from "@opendaw/lib-jsx"
 import {Harmony} from "@opendaw/lib-dsp"
 import {StudioService} from "@/service/StudioService"
@@ -16,6 +16,7 @@ type Construct = {
 }
 
 export const ChordPads = ({lifecycle, service, player}: Construct) => {
+    const coarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches
     const names: ReadonlyArray<HTMLElement> = Arrays.create(() => <span className="name"/>, ChordPadPlayer.NumPads)
     const pads: ReadonlyArray<HTMLElement> = names.map((name, index) => {
         const {shortcut} = ChordShortcuts[index]
@@ -30,10 +31,33 @@ export const ChordPads = ({lifecycle, service, player}: Construct) => {
             </div>
         )
     })
-    const updateNames = () => names.forEach((name, index) => {
-        const text = player.chordAt(index + 1).mapOr(chord => Harmony.chordName(chord), "-")
-        if (name.textContent !== text) {name.textContent = text}
+    const keyLabel: HTMLElement = <span className="key-label"/>
+    const majorButton: HTMLButtonElement = <button className="key-button">Major</button>
+    const minorButton: HTMLButtonElement = <button className="key-button">Minor</button>
+    const currentKey = (): Harmony.Key => service.projectProfileService.getValue().mapOr(
+        ({project: {engine, timelineBoxAdapter: {keyTrack}}}) => keyTrack.keyAt(engine.position.getValue()),
+        Harmony.DefaultKey)
+    const updateKey = () => {
+        const key = currentKey()
+        keyLabel.textContent = `Key: ${Harmony.keyName(key)}`
+        majorButton.classList.toggle("active", key.bits === Harmony.MajorBits)
+        minorButton.classList.toggle("active", key.bits === Harmony.NaturalMinorBits)
+    }
+    const setKey = (rootDelta: int, bits: int) => service.projectProfileService.getValue().ifSome(({project}) => {
+        const {root, scale} = project.timelineBoxAdapter.keyTrack.object
+        project.editing.modify(() => {
+            root.setValue(((root.getValue() + rootDelta) % 12 + 12) % 12)
+            scale.setValue(bits)
+        })
+        updateKey()
     })
+    const updateNames = () => {
+        names.forEach((name, index) => {
+            const text = player.chordAt(index + 1).mapOr(chord => Harmony.chordName(chord), "-")
+            if (name.textContent !== text) {name.textContent = text}
+        })
+        updateKey()
+    }
     const updateActive = () => pads.forEach((pad, index) => pad.classList.toggle("active", player.isActive(index + 1)))
     const projectLifetime = lifecycle.own(new Terminator())
     lifecycle.ownAll(
@@ -55,5 +79,22 @@ export const ChordPads = ({lifecycle, service, player}: Construct) => {
             }, {capture: true})
         }))
     )
-    return <div className={className}>{pads}</div>
+    const keyBar: HTMLElement = (
+        <div className="key-bar">
+            <button className="key-button" onclick={() => setKey(-1, currentKey().bits)}>Key −</button>
+            {keyLabel}
+            <button className="key-button" onclick={() => setKey(1, currentKey().bits)}>Key +</button>
+            {majorButton}
+            {minorButton}
+        </div>
+    )
+    majorButton.onclick = () => setKey(0, Harmony.MajorBits)
+    minorButton.onclick = () => setKey(0, Harmony.NaturalMinorBits)
+    updateKey()
+    return (
+        <div className={className}>
+            {coarsePointer && keyBar}
+            <div className="pads">{pads}</div>
+        </div>
+    )
 }

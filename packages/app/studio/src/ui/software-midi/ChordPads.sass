@@ -1,31 +1,92 @@
 component
-  display: grid
-  grid-template-columns: repeat(7, 1fr)
-  column-gap: 2px
-  padding: 1px
+  display: flex
+  flex-direction: column
+  row-gap: 2px
 
-  > div.pad
-    display: flex
-    flex-direction: column
-    row-gap: 2px
-    align-items: center
-    padding: 3px
-    border-radius: 2px
-    color: var(--color-gray)
-    cursor: pointer
-    user-select: none
-    background-color: rgba(white, 0.1)
+  > div.pads
+    display: grid
+    grid-template-columns: repeat(7, 1fr)
+    column-gap: 2px
+    padding: 1px
 
-    &.active
-      background-color: var(--color-blue)
-      color: black
-
-    > div.info
-      width: 100%
+    > div.pad
       display: flex
-      justify-content: space-around
-      font-size: 8px
-      opacity: 0.6
+      flex-direction: column
+      row-gap: 2px
+      align-items: center
+      padding: 3px
+      border-radius: 2px
+      color: var(--color-gray)
+      cursor: pointer
+      user-select: none
+      background-color: rgba(white, 0.1)
 
-    > span.name
-      font-size: 9px
+      &.active
+        background-color: var(--color-blue)
+        color: black
+
+      > div.info
+        width: 100%
+        display: flex
+        justify-content: space-around
+        font-size: 8px
+        opacity: 0.6
+
+      > span.name
+        font-size: 9px
+
+@media (pointer: coarse)
+  component
+    row-gap: 0.6em
+
+    > div.key-bar
+      display: flex
+      align-items: center
+      column-gap: 0.6em
+
+      > span.key-label
+        flex: 1
+        text-align: center
+        font-size: 1.05em
+        font-weight: 600
+
+      > button.key-button
+        pointer-events: all
+        min-height: 2.9em
+        padding: 0 1em
+        border-radius: 0.6em
+        border: 1px solid rgba(white, 0.18)
+        background: hsl(0, 0%, 26%)
+        color: hsl(0, 0%, 92%)
+        font-size: 1em
+        touch-action: none
+
+        &.active
+          background: var(--color-menu-active)
+          color: white
+
+    > div.pads
+      column-gap: 0.6em
+      padding: 0
+
+      > div.pad
+        min-height: 4.2em
+        justify-content: center
+        row-gap: 0.25em
+        padding: 0.5em
+        border-radius: 0.8em
+        border: 1px solid rgba(white, 0.18)
+        color: hsl(0, 0%, 92%)
+        background-color: hsl(0, 0%, 26%)
+        touch-action: none
+
+        &.active
+          background-color: var(--color-menu-active)
+          color: white
+
+        > div.info
+          font-size: 0.75em
+
+        > span.name
+          font-size: 1.15em
+          font-weight: 600

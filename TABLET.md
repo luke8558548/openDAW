@@ -239,3 +239,14 @@ Test: Editor tools hidden until Tools tapped; File menu big rows, short list; Sa
 - Editor Tools gains Humanise (gentle timing ±28 ticks with chords moving together, velocity ±8%), Key −/+ (transpose a semitone, for changing song key), Softer/Louder (velocity ±10%). All act on selected notes, or every note in the region if none are selected, and each tap is one undo step. Tools row wraps instead of running off-screen.
 - Pass 15 note-spam fix verified in code on main (hysteresis, duplicate-pitch guard, single subscription); tablet feel still needs Luke's hold-a-chord test.
 Test: open a piano region, Tools, Humanise (notes loosen slightly, Undo restores), Key + (everything up a semitone), Softer/Louder.
+
+## Pass 17 (overnight 2026-12-21): chord pads follow a key you can set by touch
+- Keyboard/Pads panel on touch now shows a plain key bar above the chord pads:
+  Key − / Key + step the song key by semitone, Major/Minor buttons set the scale,
+  and the label always shows the current key (e.g. "Key: G Major"). The seven pads
+  rename and re-voice instantly to that key, so a progression is one tap per chord.
+- Chord pads themselves are now proper touch targets on the tablet (tall pads,
+  big chord names, forest-green active state) instead of tiny desktop cells.
+- One undo step per key change; desktop layout unchanged.
+Test: open Pads, tap Key + a few times and Major/Minor - pad names change (e.g.
+G, Am, Bm, C...), tap pads to hear the progression; Undo restores the old key.
