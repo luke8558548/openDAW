@@ -124,6 +124,13 @@ export const Header = ({lifecycle, service}: Construct) => {
             <MetronomeControl lifecycle={lifecycle}
                               service={service}
                               preferences={preferences}/>
+            {coarsePointer && (
+                <button onclick={() => service.toggleSoftwareKeyboard()}
+                        style={{display: "flex", alignItems: "center", columnGap: "0.4em", padding: "0 1em"}}>
+                    <Icon symbol={IconSymbol.Piano}/>
+                    <span>Keyboard</span>
+                </button>
+            )}
             <hr/>
             <div style={{flex: "1 0 0"}}/>
             {
@@ -154,7 +161,12 @@ export const Header = ({lifecycle, service}: Construct) => {
                                     hidden !== true && (!coarsePointer || tabletScreens.includes(key)))
                                 .map(([key, {icon: iconSymbol, name}]) => ({
                                     value: key,
-                                    element: <Icon symbol={iconSymbol}/>,
+                                    element: coarsePointer
+                                        ? <span style={{display: "flex", alignItems: "center", columnGap: "0.35em", padding: "0 0.5em"}}>
+                                            <Icon symbol={iconSymbol}/>
+                                            <span>{key === "default" ? "Tracks" : key === "piano" ? "Play" : name}</span>
+                                        </span>
+                                        : <Icon symbol={iconSymbol}/>,
                                     tooltip: ShortcutTooltip.create(name,
                                         GlobalShortcuts[ScreenShortcutKeys[key as Workspace.ScreenKeys]].shortcut)
                                 }))}

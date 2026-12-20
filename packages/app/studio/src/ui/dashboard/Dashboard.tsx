@@ -16,6 +16,9 @@ import {ScrollFade} from "@/ui/components/ScrollFade"
 
 const className = Html.adoptStyleSheet(css, "Dashboard")
 
+// Tablet DAW fork: clean start on touch, New Project and your songs only, no community clutter
+const coarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches
+
 type Construct = {
     lifecycle: Lifecycle
     service: StudioService
@@ -26,8 +29,8 @@ export const Dashboard = ({lifecycle, service}: Construct) => (
         <div className="scroll" onInit={scroll => ScrollFade.install(lifecycle, scroll)}>
             <div className="intro">
                 <header className="hero">
-                    <h1>openDAW</h1>
-                    <div className="tagline">Create Music Online</div>
+                    <h1>{coarsePointer ? "Tablet DAW" : "openDAW"}</h1>
+                    <div className="tagline">{coarsePointer ? "Make music" : "Create Music Online"}</div>
                 </header>
                 <ActionButtons lifecycle={lifecycle} service={service}/>
             </div>
@@ -35,22 +38,24 @@ export const Dashboard = ({lifecycle, service}: Construct) => (
                 <div className="panel">
                     <Resources lifecycle={lifecycle} service={service}/>
                 </div>
-                <div className="rail">
-                    <div className="column">
-                        <HelpFeedback/>
-                        <Backup service={service}/>
+                {!coarsePointer && (
+                    <div className="rail">
+                        <div className="column">
+                            <HelpFeedback/>
+                            <Backup service={service}/>
+                        </div>
+                        <div className="column">
+                            <Links/>
+                            <SampleProviders/>
+                        </div>
+                        <div className="column">
+                            <Sponsors/>
+                            <Contributors/>
+                        </div>
                     </div>
-                    <div className="column">
-                        <Links/>
-                        <SampleProviders/>
-                    </div>
-                    <div className="column">
-                        <Sponsors/>
-                        <Contributors/>
-                    </div>
-                </div>
+                )}
             </div>
-            <IntroTiles/>
+            {!coarsePointer && <IntroTiles/>}
         </div>
     </div>
 )

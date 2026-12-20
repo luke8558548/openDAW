@@ -53,8 +53,13 @@ type Construct = {
 }
 
 export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
-    const numKeys = 18
-    const pianoLayout = new PianoRollLayout(0, numKeys - 1, {
+    // Tablet DAW fork: big playable keys on touch, two octaves across the tablet width
+    const coarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches
+    const numKeys = coarsePointer ? 25 : 18
+    const pianoLayout = new PianoRollLayout(0, numKeys - 1, coarsePointer ? {
+        whiteKeys: {width: 56, height: 170},
+        blackKeys: {width: 36, height: 105}
+    } : {
         whiteKeys: {width: 23, height: 48},
         blackKeys: {width: 19, height: 24}
     })

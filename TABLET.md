@@ -41,3 +41,14 @@ This fork of openDAW (AGPL-3.0) is being shaped into a Logic/Cubasis-style DAW f
 - Luke to test pass 2: reopen app, Add Instrument, pick Upright Piano (Soundfont) or a Sampler
   preset (e.g. Vibraphone) and play across the keyboard - all notes should sound, not one sample;
   check size/navigation; create a song: add track, record MIDI, edit in piano roll.
+- Pass 2b from browser test of live site: clean start on touch (dashboard hides community/
+  sponsors/links/tiles, Tablet DAW hero), labelled Tracks/Mixer/Play screen buttons, big
+  Keyboard button in header opening a bottom-anchored two-octave keyboard with large keys
+  (chord pads included upstream). Browser test confirmed Upright Piano KW soundfont loads
+  fully via proxy (~1 min, no % progress shown) and plays multi-sample.
+- Known gaps still: no % progress on big instrument loads; instrument picker still dense with
+  cryptic names/tags and clicking a name creates the track before Ok; track headers still lack
+  visible M/S/R/volume/pan; piano-roll editor keys/rows still small; devices panel and mixer
+  still dense; boot is a black screen with tiny spinner; duplicate Add-instrument entry points
+  and Browser/Mixer/Editor/Devices panel systems remain. Next pass should tackle picker
+  plain-language shortlist (Piano first), track-header essentials, and piano-roll scale.
