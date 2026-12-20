@@ -1,7 +1,7 @@
 import {Event} from "./Event"
 import {MidiFileDecoder} from "./MidiFileDecoder"
 
-export const enum MetaType {
+export enum MetaType {
     SEQUENCE_NUMBER = 0x00,
     TEXT_EVENT = 0x01,
     COPYRIGHT_NOTICE = 0x02,
