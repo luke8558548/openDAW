@@ -147,12 +147,15 @@ const relevanceOf = (entry: DeviceEntry, query: string): int => {
 // Tablet DAW fork: plain-language browsing order on touch - piano and keys first
 const touchRank = (entry: DeviceEntry): int => {
     const text = [entry.name, ...entry.tags].join(" ").toLowerCase()
-    if (text.includes("piano")) {return 0}
-    if (/keys|electric|organ|clav|harpsichord/.test(text)) {return 1}
-    if (/guitar|bass/.test(text)) {return 2}
-    if (/drum|percussion/.test(text)) {return 3}
-    if (/string|violin|cello|harp/.test(text)) {return 4}
-    return 5
+    if (text.includes("upright piano")) {return 0}
+    if (text.includes("piano") && !/electric|toy/.test(text)) {return 1}
+    if (/electric piano|keys|organ|clav|harpsichord/.test(text)) {return 2}
+    if (/guitar/.test(text)) {return 3}
+    if (/bass/.test(text)) {return 4}
+    if (/drum|percussion/.test(text)) {return 5}
+    if (/string|violin|cello|harp/.test(text)) {return 6}
+    if (/synth/.test(text)) {return 7}
+    return 8
 }
 const byTouchRank = (left: DeviceEntry, right: DeviceEntry): int =>
     touchRank(left) - touchRank(right) || DeviceCatalog.compare(left, right)
@@ -242,10 +245,21 @@ export namespace DeviceDialog {
                     .map(({name}) => name),
                 ...(totalOf(DeviceTags.Untagged) > 0 ? [DeviceTags.Untagged] : [])
             ]
-            const tags = names.map(name => ({name, count: shown.filter(entry => DeviceTags.accepts(name, entry.tags)).length}))
+            const preferred = ["Keys", "Strings", "Bass", "Drums", "Synth", "Sampler", "Mallets", "Wind"]
+            const ordered = coarsePointer
+                ? [...names].sort((left, right) =>
+                    (preferred.indexOf(left) < 0 ? 99 : preferred.indexOf(left))
+                    - (preferred.indexOf(right) < 0 ? 99 : preferred.indexOf(right)))
+                : names
+            const tags = ordered.map(name => ({name, count: shown.filter(entry => DeviceTags.accepts(name, entry.tags)).length}))
+            const labelOf = (name: string): string => !coarsePointer ? name
+                : name === "Keys" ? "Piano & Keys"
+                : name === "Sampler" ? "Sampled Instruments"
+                : name === "Physical Modeling" ? "Acoustic Models"
+                : name === "Untagged" ? "More Instruments" : name
             tagList.replaceChildren(...[{name: "", count: shown.length}, ...tags].map(({name, count}) => (
                 <button className={name === tagName.getValue() ? "selected" : ""} onclick={() => tagName.setValue(name)}>
-                    <span>{name.length > 0 ? name : "All"}</span>
+                    <span>{name.length > 0 ? labelOf(name) : "All Instruments"}</span>
                     <span className="count">{count}</span>
                 </button>
             )))

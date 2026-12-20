@@ -317,3 +317,28 @@ input[type="range"]
     font-size: 1em
   .help-section
     display: none
+
+@media (pointer: coarse)
+  [data-lcd]
+    background: linear-gradient(hsl(90, 18%, 10%), hsl(90, 22%, 7%))
+    border-radius: 0.65em
+    box-shadow: inset 0 3px 10px rgba(black, 0.9), inset 0 0 24px rgba(160, 220, 120, 0.08), 0 1px 0 rgba(white, 0.1)
+    padding: 0.45em 1.1em
+    column-gap: 1em
+    color: hsl(75, 65%, 74%)
+    text-shadow: 0 0 6px rgba(180, 230, 130, 0.45)
+    .number-display > div:nth-child(1)
+      font-size: 26px
+      line-height: 1.05em
+      color: hsl(75, 70%, 78%)
+    .number-display > div:nth-child(2)
+      font-size: 10px
+      letter-spacing: 0.14em
+      color: hsl(75, 35%, 58%)
+  dialog
+    max-width: calc(100vw - 2rem)
+    max-height: calc(100dvh - 2rem)
+  [data-app-header]
+    max-width: 100vw
+    overflow: hidden
+    flex-wrap: nowrap

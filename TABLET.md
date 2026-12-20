@@ -84,3 +84,28 @@ This fork of openDAW (AGPL-3.0) is being shaped into a Logic/Cubasis-style DAW f
   pinch zoom; inspector left panel; mixer drawer polish; smart-controls macros;
   recording loop (auto-arm done for keyboard, count-in/metronome labels, takes);
   branded loading + plain status; UI scale presets; Logic import front door.
+- 2026-12-20 pass 4 (Luke: keyboard good, sustain did not sustain, multi-touch unclear,
+  LCD/Library/panels need polish; take sounds and playing to next level):
+  Sustain root cause: CaptureMidi forwarded only note on/off and dropped CC64, so the
+  pedal never reached the instrument. CaptureMidi now holds note-offs while CC64 is down
+  (hardware pedals too), releases on pedal up, restriking a sustained pitch sends note-off
+  first (no stacking/replay), captured note durations extend to pedal up. Test added.
+  Keyboard: sustain toggles on pointer-down with "Sustain On" label, sustained keys glow
+  amber until pedal up, pedal released when panel closes. Multi-touch: implicit pointer
+  capture released, hit-testing via elementFromPoint (chords + glissando slide across keys,
+  new note starts before old stops for smooth slide), touch-action none on panel/piano.
+  Touch velocity curve: position on key (pow curve, soft at top) plus contact size boost.
+  LCD: greener segmented feel, larger digits/labels, glow. Library on touch: plain
+  categories (Piano & Keys first, Sampled Instruments, More Instruments), big rows,
+  toggles hidden, Upright Piano ranked first, then acoustic piano, electric piano/keys,
+  guitar, bass, drums, strings, synth. Overflow: dialog/header capped to viewport,
+  keyboard panel max-height with scroll, close/control buttons pointer-events fixed
+  (header was pointer-events none, so close was unreachable on touch).
+  Sounds: master Maximizer already default on output in new projects; audio context
+  already latencyHint 0; soundfont release comes from the instrument file. Default
+  per-track reverb insert not added this pass (audition/device-chain risk) - roadmap:
+  tasteful reverb send default on new instrument tracks, stereo width, release polish.
+- Luke to test pass 4: tap Sustain (label changes to Sustain On), play chord, lift fingers
+  - notes should ring on, keys amber; tap Sustain again - notes release. Play multi-finger
+  chords and slide across keys. Soft tap near top of key vs firm low tap = quiet vs loud.
+  Check Library categories/rows, LCD, and that panels close and nothing runs off-screen.

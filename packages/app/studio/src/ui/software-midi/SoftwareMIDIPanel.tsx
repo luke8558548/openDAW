@@ -155,9 +155,15 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             </div>
             {coarsePointer && <button className="kb-button" onclick={() => octave.setValue(octave.getValue() - 1)}>Octave -</button>}
             {coarsePointer && <button className="kb-button" onclick={() => octave.setValue(octave.getValue() + 1)}>Octave +</button>}
-            {coarsePointer && <button className="kb-button" onclick={(event: MouseEvent) => {
+            {coarsePointer && <button className="kb-button sustain-button" onpointerdown={(event: PointerEvent) => {
+                event.preventDefault()
                 sustain.setValue(!sustain.getValue())
-                ;(event.currentTarget as HTMLElement).classList.toggle("active", sustain.getValue())
+                const button = event.currentTarget as HTMLElement
+                button.classList.toggle("active", sustain.getValue())
+                button.textContent = sustain.getValue() ? "Sustain On" : "Sustain"
+                if (!sustain.getValue()) {
+                    svg.querySelectorAll(".sustained").forEach(keyElement => keyElement.classList.remove("sustained"))
+                }
             }}>Sustain</button>}
             <FlexSpacer/>
             <MenuButton root={MenuItem.root()
@@ -200,25 +206,35 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
         const active = pointerNotes.get(pointerId)
         if (isDefined(active)) {
             softwareMIDIInput.sendNoteOff(active.pitch)
+            if (sustain.getValue()) {
+                svg.querySelector(`[data-key="${active.key}"]`)?.classList.add("sustained")
+            }
             pointerNotes.delete(pointerId)
         }
     }
     const pointerPlayListener = (event: PointerEvent) => {
         if (event.buttons === 0) {return}
-        if (isInstanceOf(event.target, SVGRectElement)) {
-            const rect = event.target as SVGRectElement
+        const pointed = document.elementFromPoint(event.clientX, event.clientY)
+        if (isInstanceOf(pointed, SVGRectElement)) {
+            const rect = pointed as SVGRectElement
             const dataKey = rect.dataset.key
             if (isUndefined(dataKey)) {return}
             const key = parseInt(dataKey)
             if (pointerNotes.get(event.pointerId)?.key === key) {return}
-            stopPointerNote(event.pointerId)
+            const previous = pointerNotes.get(event.pointerId)
             const pitch = pitchOf(key)
             if (isDefined(pitch) && pitch >= 0 && pitch < 128) {
                 const bounds = rect.getBoundingClientRect()
                 const depth = bounds.height > 0
                     ? Math.min(1, Math.max(0, (event.clientY - bounds.top) / bounds.height)) : 0.8
-                softwareMIDIInput.sendNoteOn(pitch, 0.35 + depth * 0.65)
+                const contact = Math.min(1, Math.max(0, ((event.width + event.height) / 2 - 10) / 50))
+                const velocity = Math.min(1, 0.22 + Math.pow(depth, 1.35) * 0.68 + contact * 0.18)
+                softwareMIDIInput.sendNoteOn(pitch, velocity)
+                rect.classList.remove("sustained")
                 pointerNotes.set(event.pointerId, {key, pitch})
+                if (isDefined(previous) && previous.pitch !== pitch) {
+                    softwareMIDIInput.sendNoteOff(previous.pitch)
+                }
             }
         }
     }
@@ -281,6 +297,9 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             }
         }, Number.MAX_SAFE_INTEGER),
         Events.subscribe(element, "pointerdown", event => {
+            if (isInstanceOf(event.target, Element) && event.target.hasPointerCapture(event.pointerId)) {
+                event.target.releasePointerCapture(event.pointerId)
+            }
             pointerPlayListener(event)
             // we do not use setPointerCapture here because we do want a simple way to detect a drag onto a key.
             const subscription = Terminable.many(
@@ -304,7 +323,10 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                 }
             })
         }),
-        Terminable.create(() => softwareMIDIInput.releaseAllNotes())
+        Terminable.create(() => {
+            softwareMIDIInput.sendControlChange(64, 0)
+            softwareMIDIInput.releaseAllNotes()
+        })
     )
     return element
 }

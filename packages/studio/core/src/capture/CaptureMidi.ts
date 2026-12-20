@@ -264,23 +264,44 @@ export class CaptureMidi extends Capture<CaptureMidiBox> {
 
     async #updateStream() {
         const activeNotes = new Int8Array(128)
+        const sustainedNotes = new Int8Array(128)
+        const pedal = {down: false}
+        const noteOff = (pitch: byte, timeStamp: number): void => {
+            activeNotes[pitch]--
+            this.#notifier.notify({type: "note-off", uuid: this.uuid, pitch, timeStamp})
+        }
         this.#stream.ifSome(terminable => terminable.terminate())
         this.#stream = Option.wrap(Terminable.many(
             this.#input.subscribe(this.deviceId.getValue(), ({data, timeStamp}) => {
                 if (!this.#filterChannel.mapOr(channel => MidiData.readChannel(data) === channel, true)) {return}
                 const pitch = MidiData.readPitch(data)
-                if (MidiData.isNoteOn(data)) {
+                if (MidiData.isController(data) && MidiData.readParam1(data) === 64) {
+                    pedal.down = MidiData.readParam2(data) >= 64
+                    if (!pedal.down) {
+                        sustainedNotes.forEach((count, sustainedPitch) => {
+                            for (let index = 0; index < count; index++) {noteOff(sustainedPitch, timeStamp)}
+                        })
+                        sustainedNotes.fill(0)
+                    }
+                } else if (MidiData.isNoteOn(data)) {
+                    if (sustainedNotes[pitch] > 0) {
+                        sustainedNotes[pitch]--
+                        noteOff(pitch, timeStamp)
+                    }
                     activeNotes[pitch]++
                     this.#notifier.notify({type: "note-on", uuid: this.uuid, pitch, velocity: MidiData.readVelocity(data), timeStamp})
-                } else if (MidiData.isNoteOff(data) && activeNotes[pitch] > 0) {
-                    activeNotes[pitch]--
-                    this.#notifier.notify({type: "note-off", uuid: this.uuid, pitch, timeStamp})
+                } else if (MidiData.isNoteOff(data) && activeNotes[pitch] > sustainedNotes[pitch]) {
+                    if (pedal.down) {sustainedNotes[pitch]++} else {noteOff(pitch, timeStamp)}
                 }
             }),
-            Terminable.create(() => activeNotes.forEach((count, pitch) => {
-                for (let index = 0; index < count * 16; index++) {
-                    this.#notifier.notify({type: "note-off", uuid: this.uuid, pitch, timeStamp: performance.now()})
-                }
+            Terminable.create(() => {
+                pedal.down = false
+                sustainedNotes.fill(0)
+                activeNotes.forEach((count, pitch) => {
+                    for (let index = 0; index < count * 16; index++) {
+                        this.#notifier.notify({type: "note-off", uuid: this.uuid, pitch, timeStamp: performance.now()})
+                    }
+                })
             }))))
     }
 

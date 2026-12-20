@@ -98,7 +98,7 @@ const setup = async (storeArmed: boolean = true) => {
         loopArea.enabled.setValue(true)
     })
     const resolve = () => capture.resolveCapture().unwrap("nothing captured")
-    return {project, worklet, audioContext, capture, captureBox, at, key, play, jump, loop, resolve}
+    return {project, worklet, audioContext, capture, captureBox, messages, at, key, play, jump, loop, resolve}
 }
 
 const seconds = (pulses: ppqn) => PPQN.pulsesToSeconds(pulses, 120)
@@ -153,6 +153,21 @@ describe("CaptureMidi", () => {
         expect(Math.round(resolve().origin)).toBe(PPQN.Bar * 2 + PPQN.Quarter)
     })
 
+    it("holds notes while the sustain pedal is down and releases them on pedal up", async () => {
+        const {messages, resolve, at} = await setup()
+        const send = (seconds: number, data: Uint8Array) => {
+            at(seconds)
+            messages.notify({data, timeStamp: seconds * 1000.0})
+        }
+        send(10.0, MidiData.control(0, 64, 127))
+        send(10.0, MidiData.noteOn(0, 60, 127))
+        send(10.25, MidiData.noteOff(0, 60))
+        send(10.5, MidiData.noteOn(0, 64, 127))
+        send(10.75, MidiData.noteOff(0, 64))
+        send(11.0, MidiData.control(0, 64, 0))
+        at(11.0)
+        expect(shape(resolve())).toEqual([[0, PPQN.Quarter * 2], [PPQN.Quarter, PPQN.Quarter]])
+    })
     it("counts the notes the capture holds", async () => {
         const {capture, key} = await setup()
         key(60, 1.0, 1.1)
