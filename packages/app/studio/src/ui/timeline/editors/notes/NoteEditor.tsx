@@ -7,6 +7,7 @@ import {
     isInstanceOf,
     Lifecycle,
     panic,
+    Procedure,
     Terminable,
     Terminator,
     UUID
@@ -193,6 +194,23 @@ export const NoteEditor =
                 })
             })()
         )
+        const transformNotes = (transform: Procedure<NoteEventBoxAdapter>): void => {
+            const selected = selection.selected()
+            const targets = selected.length > 0 ? selected : [...reader.content.events.asArray()]
+            if (targets.length > 0) {editing.modify(() => targets.forEach(transform))}
+        }
+        const humaniseNotes = (): void => {
+            const shifts = new Map<number, number>()
+            transformNotes(adapter => {
+                const existing = shifts.get(adapter.position)
+                const shift = isDefined(existing) ? existing
+                    : Math.round((Math.random() + Math.random() - 1) * 28) // ±28 ticks, chords move together
+                shifts.set(adapter.position, shift)
+                adapter.box.position.setValue(Math.max(0, adapter.position + shift))
+                adapter.box.velocity.setValue(Math.min(1, Math.max(0.05,
+                    adapter.velocity + (Math.random() * 2 - 1) * 0.08)))
+            })
+        }
         const pitchBody: HTMLElement = (
             <div className="pitch-body">
                 {true && (
@@ -202,14 +220,17 @@ export const NoteEditor =
                             const collapsed = button.parentElement?.classList.toggle("collapsed") ?? true
                             button.textContent = collapsed ? "Tools" : "✕"
                         }}>Tools</button>
-                        <button onclick={() => {
-                            const selected = selection.selected()
-                            const targets = selected.length > 0 ? selected : [...reader.content.events.asArray()]
-                            if (targets.length > 0) {
-                                editing.modify(() => targets.forEach(({box, position}) =>
-                                    box.position.setValue(snapping.round(position))))
-                            }
-                        }}>Quantize</button>
+                        <button onclick={() => transformNotes(({box, position}) =>
+                            box.position.setValue(snapping.round(position)))}>Quantize</button>
+                        <button onclick={humaniseNotes}>Humanise</button>
+                        <button onclick={() => transformNotes(adapter =>
+                            adapter.box.pitch.setValue(Math.max(0, adapter.pitch - 1)))}>Key −</button>
+                        <button onclick={() => transformNotes(adapter =>
+                            adapter.box.pitch.setValue(Math.min(127, adapter.pitch + 1)))}>Key +</button>
+                        <button onclick={() => transformNotes(adapter =>
+                            adapter.box.velocity.setValue(Math.max(0.05, adapter.velocity - 0.1)))}>Softer</button>
+                        <button onclick={() => transformNotes(adapter =>
+                            adapter.box.velocity.setValue(Math.min(1, adapter.velocity + 0.1)))}>Louder</button>
                         <button onclick={() => selection.select(...reader.content.events.asArray())}>Select all</button>
                         <button onclick={() => {
                             const selected = selection.selected()
@@ -218,7 +239,7 @@ export const NoteEditor =
                             }
                         }}>Delete</button>
                         <button className="typing-keys" onclick={(event: MouseEvent) => toggleTypingKeys(event.currentTarget as HTMLButtonElement)}>Typing Keys: Off</button>
-                        <span className="tools-hint">Tap: add · Drag: move · Long-press: delete</span>
+                        <span className="tools-hint">Acts on selected notes, or all if none selected · Tap: add · Drag: move · Long-press: delete</span>
                     </div>
                 )}
                 <PitchEditor lifecycle={lifecycle}

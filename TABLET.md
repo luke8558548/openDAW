@@ -234,3 +234,8 @@ Test: Editor tools hidden until Tools tapped; File menu big rows, short list; Sa
 - Forest accent (Luke): deep forest green over dark grey shell - green-tinted panels/header, forest selected/active states (view bar, Library, menus, focused track), LCD deep green tint. Tasteful, not garish.
 
 - Pass 15: held-note spam fix. Finger jitter at key boundaries plus accumulating pointermove listeners could retrigger a held note fast. Now 24px movement hysteresis before glissando changes key, duplicate pitches ignored, one move/up subscription, context menu blocked on keyboard.
+
+## Pass 16 (overnight 2026-12-21): Editor musical tools
+- Editor Tools gains Humanise (gentle timing ±28 ticks with chords moving together, velocity ±8%), Key −/+ (transpose a semitone, for changing song key), Softer/Louder (velocity ±10%). All act on selected notes, or every note in the region if none are selected, and each tap is one undo step. Tools row wraps instead of running off-screen.
+- Pass 15 note-spam fix verified in code on main (hysteresis, duplicate-pitch guard, single subscription); tablet feel still needs Luke's hold-a-chord test.
+Test: open a piano region, Tools, Humanise (notes loosen slightly, Undo restores), Key + (everything up a semitone), Softer/Louder.
