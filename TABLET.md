@@ -232,3 +232,5 @@ Luke: Editor Delete/Select-all buttons way too big/in the way; File options bigg
 Test: Editor tools hidden until Tools tapped; File menu big rows, short list; Sample on Hero Piano/Synth/Drums.
 
 - Forest accent (Luke): deep forest green over dark grey shell - green-tinted panels/header, forest selected/active states (view bar, Library, menus, focused track), LCD deep green tint. Tasteful, not garish.
+
+- Pass 15: held-note spam fix. Finger jitter at key boundaries plus accumulating pointermove listeners could retrigger a held note fast. Now 24px movement hysteresis before glissando changes key, duplicate pitches ignored, one move/up subscription, context menu blocked on keyboard.
