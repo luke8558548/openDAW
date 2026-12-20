@@ -69,7 +69,7 @@ const filter = {
     showUser: new DefaultObservableValue(true),
     showPresets: new DefaultObservableValue(true),
     showScripts: new DefaultObservableValue(!coarsePointer),
-    showWclaps: new DefaultObservableValue(!coarsePointer),
+    showWclaps: new DefaultObservableValue(true),
     showSoundfonts: new DefaultObservableValue(true)
 }
 
@@ -125,6 +125,8 @@ const isVisible = (entry: DeviceEntry): boolean => {
         case "script":
             return filter.showScripts.getValue() && filter.showStock.getValue()
         case "wclap":
+            // Tablet DAW fork: only hero synths (Surge XT, OB-Xf) on touch, no plugin clutter
+            if (coarsePointer && heroOf(entry) === "") {return false}
             return filter.showWclaps.getValue() && (entry.local ? filter.showUser.getValue() : filter.showStock.getValue())
         case "soundfont":
             return filter.showSoundfonts.getValue() && (entry.local ? filter.showUser.getValue() : filter.showStock.getValue())
@@ -150,6 +152,7 @@ const heroOf = (entry: DeviceEntry): string => {
     const name = entry.name.toLowerCase()
     if (entry.kind === "soundfont" && name.includes("upright piano")) {return "Hero Piano"}
     if (entry.kind === "device" && /^(vaporisateur|neon)$/.test(name)) {return "Hero Synth"}
+    if (entry.kind === "wclap" && /^(surge xt|ob-xf)$/.test(name)) {return "Hero Synth"}
     if (/drum kit|e-kit/.test(name)) {return "Hero Drums"}
     return ""
 }
@@ -158,7 +161,7 @@ const heroBriefOf = (entry: DeviceEntry): string => {
         case "Hero Piano":
             return "Warm upright piano - start here, plays across the whole keyboard"
         case "Hero Synth":
-            return "Lush synth pads and leads - ready to play, no download"
+            return "World-class synth - lush pads, keys and leads (Surge XT / OB-Xf download once)"
         case "Hero Drums":
             return "Full drum kit for the pads - ready to play, no download"
         default:

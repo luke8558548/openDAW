@@ -366,3 +366,8 @@ online, reload again to confirm you are on the latest version.
 Test: play piano notes one after another - each should linger/decay;
 chords ring; top bar fits with room to spare; open Browser, tap its
 header/✕ to close it.
+
+- Hero Synth now includes Surge XT + OB-Xf WebCLAPs from the cloud
+  catalogue (research: docs/hero-instruments.md in Tablet-daw repo);
+  other plugins hidden on touch. Salamander Grand tiered pack and
+  Virtuosity/Karoryfer drums are the next hero content steps.
