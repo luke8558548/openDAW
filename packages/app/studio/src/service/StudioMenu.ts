@@ -14,6 +14,7 @@ import {NeuralDemux} from "@/service/NeuralDemux.tsx"
 import {NextcloudDialogs} from "@/project/NextcloudDialogs"
 import {openManual} from "@/ui/manuals"
 import {ScreenRecorder} from "@/service/ScreenRecorder"
+import {LogicImport} from "@/ui/dashboard/LogicImport"
 
 export const populateStudioMenu = (service: StudioService) => {
     const Global = GlobalShortcuts
@@ -27,7 +28,7 @@ export const populateStudioMenu = (service: StudioService) => {
         .setRuntimeChildrenProcedure(parent => {
                 refreshRecentProjects()
                 parent.addMenuItem(
-                    MenuItem.header({label: "openDAW", icon: IconSymbol.OpenDAW, color: Colors.green}),
+                    MenuItem.header({label: "Tablet DAW", icon: IconSymbol.OpenDAW, color: Colors.green}),
                     MenuItem.default({
                         label: "Dashboard",
                         shortcut: Global["workspace-screen-dashboard"].shortcut.format()
@@ -66,6 +67,26 @@ export const populateStudioMenu = (service: StudioService) => {
                     }).setTriggerProcedure(() => service.exportBundle()),
                     MenuItem.default({label: "Open Bundle File from Disk..."})
                         .setTriggerProcedure(() => service.importBundle()),
+                    MenuItem.default({
+                        label: "Bounce...",
+                        selectable: service.hasProfile
+                    }).setTriggerProcedure(() => service.exportMixdown()),
+                    MenuItem.default({label: "Import from Logic..."})
+                        .setTriggerProcedure(() => LogicImport.run(service).catch(EmptyExec)),
+                    MenuItem.default({
+                        label: "Click (Metronome)",
+                        checked: service.engine.preferences.settings.metronome.enabled
+                    }).setTriggerProcedure(() => {
+                        const metronome = service.engine.preferences.settings.metronome
+                        metronome.enabled = !metronome.enabled
+                    }),
+                    MenuItem.default({
+                        label: `Count-in: ${service.engine.preferences.settings.recording.countInBars} bar(s)`,
+                        checked: service.engine.preferences.settings.recording.countInBars >= 2
+                    }).setTriggerProcedure(() => {
+                        const recording = service.engine.preferences.settings.recording
+                        recording.countInBars = recording.countInBars >= 2 ? 1 : 2
+                    }),
                     MenuItem.default({label: "Import", separatorBefore: true})
                         .setRuntimeChildrenProcedure(parent => parent.addMenuItem(
                             MenuItem.default({label: "Audio Files..."})

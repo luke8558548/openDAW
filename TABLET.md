@@ -218,3 +218,8 @@ Luke: piano only monophonic, notes don't hold; Editor needs work, resizable; vie
 - Bottom view bar: Editor/Inspector/Mixer/Keyboard/Pads toggle open AND close; Tracks closes panels; highlight reflects actual panel/screen/keyboard state.
 - Panel resize handle is a visible 28px grip on touch (drag editor height); editor min height lowered.
 Test: hold a piano chord 3+ seconds (rings, no menu), sustain on/off, tap Editor twice (opens/closes, highlight follows), drag the grey grip above Editor to resize.
+
+## Pass 13: File menu, clean Library, hero instruments, typing keys
+- Header decluttered on touch: File menu (New/Open/Recent/Save/Save As/Bounce/Import from Logic/Click/Count-in/Import/Export...), transport centre, only Undo + Library + Keyboard essential buttons remain; screen selector/peak meter/MIDI buttons hidden (bottom bar covers screens).
+- Library on touch: no piano-roll preview, no filter toggles/auto-load field; each instrument has a ▶ Sample button playing a short demo phrase (drum pattern for drums); hero shortlist ranked/labelled first: Hero Piano (Upright), Hero Synth (Vaporisateur/Neon), Hero Drums (openDrum).
+- Editor: Typing Keys toggle (A W S E D F T G Y H U J K...) plays the edited track while editing.
