@@ -1,7 +1,7 @@
 import {asInstanceOf, int, isDefined, Option, RuntimeNotifier, UUID} from "@opendaw/lib-std"
 import {Harmony, PPQN} from "@opendaw/lib-dsp"
 import {Promises} from "@opendaw/lib-runtime"
-import {InstrumentFactories} from "@opendaw/studio-adapters"
+import {InstrumentFactories, InstrumentFactory} from "@opendaw/studio-adapters"
 import {EffectFactories} from "@opendaw/studio-core"
 import {PlayfieldDeviceBox, ReverbDeviceBox, SoundfontFileBox} from "@opendaw/studio-boxes"
 import {OpenSoundfontAPI} from "@/opendaw-api"
@@ -32,9 +32,11 @@ export namespace SongTemplates {
             bpm: 92, root: 9, bits: Harmony.NaturalMinorBits, keyLabel: "A minor", bars: 4, focus: "Drums"
         }
     ]
-    const DrumPads: ReadonlyArray<readonly [int, InstrumentFactories.Keys]> = [
-        [36, "OpenDrumKick"], [38, "OpenDrumSnare"], [39, "OpenDrumClap"], [42, "OpenDrumHat"],
-        [45, "OpenDrumTom"], [46, "OpenDrumHat"], [49, "OpenDrumCymbal"], [51, "OpenDrumCymbal"]
+    const DrumPads: ReadonlyArray<readonly [int, InstrumentFactory]> = [
+        [36, InstrumentFactories.OpenDrumKick], [38, InstrumentFactories.OpenDrumSnare],
+        [39, InstrumentFactories.OpenDrumClap], [42, InstrumentFactories.OpenDrumHat],
+        [45, InstrumentFactories.OpenDrumTom], [46, InstrumentFactories.OpenDrumHat],
+        [49, InstrumentFactories.OpenDrumCymbal], [51, InstrumentFactories.OpenDrumCymbal]
     ]
     export const run = async (service: StudioService, template: Template): Promise<void> => {
         if (!await service.newProject(template.name)) {return}
@@ -71,7 +73,7 @@ export namespace SongTemplates {
             synthUnit.instrumentBox.label.setValue("Synth")
             const drumUnit = api.createInstrument(InstrumentFactories.Playfield, {name: "Drums"})
             const playfield = asInstanceOf(drumUnit.instrumentBox, PlayfieldDeviceBox)
-            DrumPads.forEach(([note, key]) => api.createPlayfieldPad(playfield, note, InstrumentFactories.Named[key]))
+            DrumPads.forEach(([note, factory]) => api.createPlayfieldPad(playfield, note, factory))
             const focus = template.focus === "Drums" ? drumUnit : pianoUnit
             project.audioUnitSelection.deselectAll()
             project.audioUnitSelection.select(focus.audioUnitBox)
