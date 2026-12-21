@@ -217,6 +217,44 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             })}
             {toolButton("◀ Prev marker", () => jumpMarker(-1))}
             {toolButton("Next marker ▶", () => jumpMarker(1))}
+            {toolButton("● Capture what I just played", () => {
+                if (!service.hasProfile) {return}
+                const {project} = service
+                let available = false
+                project.subscribeMidiCaptureAvailable(value => {available = value}).terminate()
+                if (!available) {
+                    notify("Nothing captured yet - play some notes on the keyboard or pads first, " +
+                        "then Capture turns them into a region. No need to press Record.")
+                    return
+                }
+                project.commitMidiCapture()
+                notify("Captured - what you just played is now a region on the track.")
+            })}
+            {toolButton("Next take (comp)", () => {
+                if (!service.hasProfile) {return}
+                const {project} = service
+                const all = project.rootBoxAdapter.audioUnits.adapters()
+                    .flatMap(unit => [...unit.tracks.values()]
+                        .flatMap(track => track.regions.collection.asArray()))
+                const takes = all.filter(region => /^Take \d+/.test(region.label))
+                if (takes.length < 2) {
+                    notify("Record in a cycle with Takes on first - then Next take auditions each pass.")
+                    return
+                }
+                const selected = selectedRegions().find(region => takes.includes(region))
+                const anchor = selected ?? takes.find(region => !region.mute) ?? takes[0]
+                const overlapping = takes.filter(region =>
+                    region.position < anchor.complete && region.complete > anchor.position)
+                const group = overlapping.length > 1 ? overlapping : takes
+                const current = group.findIndex(region => !region.mute)
+                const next = group[(current + 1) % group.length]
+                project.editing.modify(() => group.forEach(region =>
+                    region.box.mute.setValue(region !== next)))
+                project.regionSelection.deselectAll()
+                project.regionSelection.select(next)
+                notify(`Comp: hearing "${next.label}" - tap Next take to audition the next pass. ` +
+                    "The others stay muted, nothing is deleted.")
+            })}
             {toolButton("Record guard", () => {
                 if (!service.hasProfile) {return}
                 const {recording} = service.engine.preferences.settings

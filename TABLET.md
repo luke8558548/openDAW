@@ -479,3 +479,14 @@ presets on piano/pad, Editor Tools on a chord, bottom Tools split/glue/marker.
   Fade in/out toggle on audio regions.
 Test: headers each a different colour, Tools Colour tracks, Add marker x3 +
 Prev/Next, select audio region Region gain+/Fade, open Library + a menu.
+- Pass 44 (2026-12-21 overnight, Luke authorised): Ghost notes in piano roll
+  (other tracks dimmed/track-coloured behind active region, edit-active-only,
+  Ghosts On/Off in Editor Tools, scale overlay already upstream). Capture
+  surfaced plainly: Tools "Capture what I just played" commits upstream
+  retrospective MIDI capture as a region (no Record press needed). Comp:
+  Tools "Next take (comp)" cycles the unmuted Take among overlapping takes,
+  others muted not deleted. Automation shapes: value lane gains Shape bar
+  (Swell/Triangle/Saw/Square/Ramp up/down) writing one bar at the playhead.
+Test: edit piano with bass/pads present (ghosts visible, toggle), play keys
+without recording then Tools Capture, record cycle takes then Next take,
+open automation lane and tap Swell.
