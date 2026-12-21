@@ -247,6 +247,39 @@ export const ValueEditor = ({lifecycle, service, range, snapping, eventMapping, 
                             xAxis={range.valueAxis}
                             yAxis={valueAxis}/>
     )
+
+    // Tablet DAW fork: one-tap automation shapes over one bar at the playhead.
+    const insertShape = (kind: string): void => {
+        const bar = 3840
+        const start = Math.max(0, Math.floor((engine.position.getValue() - reader.offset) / bar) * bar)
+        const valueAt = (phase: number): number => {
+            switch (kind) {
+                case "swell": return 0.2 + 0.6 * Math.sin(Math.PI * phase)
+                case "triangle": return 0.2 + 0.6 * (phase < 0.5 ? phase * 2 : 2 - phase * 2)
+                case "saw": return 0.2 + 0.6 * phase
+                case "square": return phase < 0.5 ? 0.8 : 0.2
+                case "ramp-up": return 0.1 + 0.8 * phase
+                default: return 0.9 - 0.8 * phase
+            }
+        }
+        editing.modify(() => {
+            const steps = kind === "square" ? [0, 0.5, 1] : [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1]
+            steps.forEach(phase => ValueEventEditing.createOrMoveEvent(
+                reader.content, start + Math.round(phase * bar), valueAt(Math.min(phase, 0.999)),
+                kind === "square" ? Interpolation.None : Interpolation.Linear))
+        })
+    }
+    const shapeBar: HTMLElement = (
+        <div className="shape-bar">
+            <span>Shape (1 bar):</span>
+            <button onclick={() => insertShape("swell")}>Swell</button>
+            <button onclick={() => insertShape("triangle")}>Triangle</button>
+            <button onclick={() => insertShape("saw")}>Saw</button>
+            <button onclick={() => insertShape("square")}>Square</button>
+            <button onclick={() => insertShape("ramp-up")}>Ramp up</button>
+            <button onclick={() => insertShape("ramp-down")}>Ramp down</button>
+        </div>
+    )
     const element: HTMLElement = (
         <div className={className} tabIndex={-1} onConnect={(self: HTMLElement) => {
             // Only grab focus when nothing else holds it. A content swap triggered by
@@ -257,6 +290,7 @@ export const ValueEditor = ({lifecycle, service, range, snapping, eventMapping, 
             if (!isDefined(active) || active === document.body) {self.focus()}
         }}>
             {canvas}
+            {shapeBar}
             {selectionRectangle}
         </div>
     )
