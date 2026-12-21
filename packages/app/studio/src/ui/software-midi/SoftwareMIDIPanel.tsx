@@ -254,6 +254,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
         fretboard.replaceChildren(...rows, strum, hint)
     }
     fretSection.append(fretboard)
+    lifecycle.own(octave.subscribe(() => {if (playMode === "fretboard") {renderFretboard()}}))
     // Pass 59: ? help overlay for the play surfaces
     const showPlayHelp = (): void => {
         document.querySelector("[data-tablet-help]")?.remove()
