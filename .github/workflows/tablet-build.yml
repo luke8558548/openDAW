@@ -16,12 +16,18 @@ jobs:
           rustup toolchain install stable nightly --component rust-src
           rustup target add wasm32-unknown-unknown --toolchain stable
           rustup target add wasm32-unknown-unknown --toolchain nightly
-          sudo apt-get update && sudo apt-get install -y binaryen
+          sudo apt-get update && sudo apt-get install -y binaryen ffmpeg
       - run: npm ci
       - name: Build studio
         env:
           CI: "false"
         run: npm run build
+      - uses: actions/cache@v4
+        with:
+          path: .salamander-cache
+          key: salamander-tier-${{ hashFiles('scripts/salamander-tier.mjs') }}
+      - name: Build Salamander Grand piano tier
+        run: node scripts/salamander-tier.mjs packages/app/studio/dist/salamander .salamander-cache
       - name: Trim oversized assets
         run: rm -f packages/app/studio/dist/assets/ort-*.wasm && ls -la packages/app/studio/dist/assets | head -50
       - name: Create Pages project
