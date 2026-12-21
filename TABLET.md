@@ -401,3 +401,20 @@ fingers and listen for the ring + faint hammer/resonance on release,
 play low A and high notes for decay length. Compare with Upright Piano.
 
 Pass 24: piano sample rings naturally (immediate note-off, long release). Hero queue next: Surge/OB-Xf curated presets, Virtuosity/Karoryfer drums.
+
+## Pass 26 (2026-12-21): Big Rusty Drums hero kit + synth curation
+- Library "Start here" gains Big Rusty Drums by Karoryfer (CC0): close-mic
+  kick, sidestick, snare, closed/pedal/open hats, three toms, crash, ride
+  and ride bell on GM pad notes (36-53). Three velocity layers with
+  round-robin hits (4 each for snare/closed hat), hats choke each other.
+  84 Opus files, 2.1 MiB; kick/snare/hats stream first, kit grooves while
+  toms/cymbals land. CI tier script scripts/drums-tier.mjs parses the
+  pinned SFZ close-mic mappings, no audio in repo; samples stored on
+  tablet for offline. Local audition: velocity peaks rise soft to loud
+  on every piece, durations natural (hats 1s, crash/ride 6s).
+- Hero order in Start here: Salamander Grand, Big Rusty Drums, Surge XT,
+  OB-Xf, then built-in synths/upright. Surge/OB-Xf briefs point at
+  starter categories (worship pads/keys, Oberheim pads) instead of Init.
+Test: Library > Start here > Big Rusty Drums, pads at soft vs firm taps
+(repeats should vary), open hat then closed hat (open should choke),
+then Surge XT Sample and a Pads preset.

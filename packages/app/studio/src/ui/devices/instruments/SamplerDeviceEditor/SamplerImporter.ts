@@ -3,7 +3,7 @@ import {Files} from "@opendaw/lib-dom"
 import {Promises} from "@opendaw/lib-runtime"
 import {AudioFileBox, SamplerDeviceBox} from "@opendaw/studio-boxes"
 import {
-    InstrumentFactories, SalamanderGrand, Sample, SamplerDeviceBoxAdapter, SamplerImport, SamplerSfz,
+    HeroDrums, InstrumentFactories, SalamanderGrand, Sample, SamplerDeviceBoxAdapter, SamplerImport, SamplerSfz,
     SamplerSoundfont, SamplerZones, Soundfont, SoundfontBank
 } from "@opendaw/studio-adapters"
 import {ExternalLib, Project, ResourceStructures, SampleStorage, SoundfontLoading, StructureFile} from "@opendaw/studio-core"
@@ -288,6 +288,73 @@ export namespace SamplerImporter {
                 message: `${done.failed} of ${ordered.length} samples could not be loaded, so some notes or ` +
                     "layers are missing. Pick the piano again when the connection is back to fill the gaps."
             })
+        }
+    }
+
+    // Tablet DAW fork: Hero Drums tier streams kick/snare/hats first, then the rest of the kit.
+    export const loadHeroDrums = async (service: StudioService, device: SamplerDeviceBox): Promise<void> => {
+        const {project} = service
+        const fetched = await Promises.tryCatch(fetch(HeroDrums.ManifestUrl)
+            .then(response => response.ok ? response.json() : Promise.reject(new Error(`${response.status}`))))
+        if (fetched.status === "rejected") {
+            await RuntimeNotifier.info({headline: "Hero Drums Not Loaded",
+                message: "The drum samples could not be reached. Check the connection and pick it again."})
+            return
+        }
+        const manifest = fetched.value as HeroDrums.Manifest
+        const ordered = HeroDrums.loadOrder(manifest)
+        const stored: Array<Optional<Sample>> = ordered.map(() => undefined)
+        const loaded = new Set<string>()
+        const progress = new DefaultObservableValue(0.0)
+        const dialog = Dialogs.progress({headline: "Loading Big Rusty Drums", message: HeroDrums.Credit, progress})
+        const done = {bytes: 0, failed: 0, applied: false}
+        const apply = (): void => {
+            if (!device.isAttached()) {return}
+            project.editing.modify(() => applyPrepared(project, device,
+                {instrument: HeroDrums.instrument(manifest, loaded), stored}), false)
+            done.applied = true
+        }
+        const loadOne = async (file: HeroDrums.TierFile, index: int): Promise<void> => {
+            const result = await Promises.tryCatch(fetch(HeroDrums.FileUrl(file.file))
+                .then(response => response.ok ? response.arrayBuffer()
+                    : Promise.reject(new Error(`${response.status}`)))
+                .then(arrayBuffer => service.sampleService.importFile(
+                    {name: `Drums ${file.file}`, arrayBuffer, bpm: 0})))
+            if (result.status === "resolved") {
+                stored[index] = result.value
+                loaded.add(file.file)
+                project.trackUserCreatedSample(UUID.parse(result.value.uuid))
+            } else {done.failed++; console.warn(`Drum sample failed: ${file.file}`, result.error)}
+            done.bytes += file.bytes
+            progress.setValue(done.bytes / manifest.totalBytes)
+            dialog.message = done.applied
+                ? `Playable now - adding toms and cymbals (${Math.round(done.bytes / manifest.totalBytes * 100)}%)`
+                : `${HeroDrums.Credit} (${Math.round(done.bytes / manifest.totalBytes * 100)}%)`
+        }
+        const loadStage = async (files: ReadonlyArray<readonly [HeroDrums.TierFile, int]>): Promise<void> => {
+            const queue = [...files]
+            await Promise.all(Array.from({length: 4}, async () => {
+                while (queue.length > 0 && device.isAttached()) {
+                    const next = queue.shift()
+                    if (isDefined(next)) {await loadOne(next[0], next[1])}
+                }
+            }))
+        }
+        const indexed = ordered.map((file, index) => [file, index] as const)
+        const core = (file: HeroDrums.TierFile): boolean =>
+            ["kick", "snare", "closed-hat", "open-hat"].includes(file.piece)
+        await loadStage(indexed.filter(([file]) => core(file)))
+        if (loaded.size > 0) {apply()}
+        await loadStage(indexed.filter(([file]) => !core(file)))
+        dialog.terminate()
+        if (loaded.size > 0) {apply()}
+        const uuids = stored.filter(isDefined).map(sample => sample.uuid)
+        const structureFile = SampleStorage.get().structure
+        const structure = (await structureFile.load()).unwrapOrElse(StructureFile.Empty)
+        await structureFile.save(ResourceStructures.place(structure, [Folder, HeroDrums.Name], uuids))
+        if (done.failed > 0) {
+            await RuntimeNotifier.info({headline: "Hero Drums Partly Loaded",
+                message: `${done.failed} of ${ordered.length} samples could not be loaded. Pick the kit again when the connection is back.`})
         }
     }
 
