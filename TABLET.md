@@ -425,3 +425,10 @@ then Surge XT Sample and a Pads preset.
   Strings, Drums - one tap searches presets/instruments for that sound,
   Logic Library style. Clear search to return.
 Test: open Library (Start here first), tap Pads, audition a pad preset.
+- Passes 28-32 (2026-12-21, Luke approved): templates start on Salamander Grand +
+  Big Rusty Drums when their manifests are reachable, falling back to Upright/
+  openDrum offline; Salamander tier expanded to six velocity layers (2/5/8/11/
+  14/16, middle layer first); bottom bar gains Takes (loop-take comping on/off,
+  each cycle pass kept) and Tuner (inserts/opens the tuner on the selected
+  track); view-bar polish for the extra buttons. Luke to test: Worship template
+  hero piano/drums, soft-to-loud piano tone steps, Takes in a cycle, Tuner.

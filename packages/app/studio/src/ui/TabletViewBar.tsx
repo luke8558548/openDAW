@@ -1,6 +1,7 @@
 import css from "./TabletViewBar.sass?inline"
 import {createElement} from "@opendaw/lib-jsx"
-import {Exec, Lifecycle} from "@opendaw/lib-std"
+import {Exec, isDefined, Lifecycle, RuntimeNotifier} from "@opendaw/lib-std"
+import {EffectFactories} from "@opendaw/studio-core"
 import {Html} from "@opendaw/lib-dom"
 import {StudioService} from "@/service/StudioService"
 import {PanelType} from "@/ui/workspace/PanelType.ts"
@@ -79,6 +80,41 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 service.toggleSoftwareKeyboard()
             })}
             {make("inspector", "Inspector", () => togglePanel(PanelType.DevicePanel))}
+            {make("takes", "Takes", () => {
+                if (!service.hasProfile) {return}
+                const {recording} = service.engine.preferences.settings
+                recording.allowTakes = !recording.allowTakes
+                RuntimeNotifier.notify({
+                    message: recording.allowTakes
+                        ? "Takes on: record in a cycle and each pass is kept as its own take to choose from."
+                        : "Takes off: one continuous recording, even in a cycle.",
+                    icon: "Info"
+                })
+            })}
+            {make("tuner", "Tuner", () => {
+                if (!service.hasProfile) {return}
+                const {project} = service
+                const selected = project.audioUnitSelection.selected().at(0)
+                const unit = isDefined(selected) ? selected
+                    : project.rootBoxAdapter.audioUnits.adapters().find(adapter => !adapter.isOutput)?.box
+                if (!isDefined(unit)) {
+                    RuntimeNotifier.notify({message: "Add or select a track first, then tap Tuner.", icon: "Info"})
+                    return
+                }
+                const hasTuner = [...unit.audioEffects.pointerHub.incoming()]
+                    .some(pointer => pointer.box.name === "TunerDeviceBox")
+                if (!hasTuner) {
+                    project.editing.modify(() =>
+                        project.api.insertEffect(unit.audioEffects, EffectFactories.AudioNamed.Tuner, 0))
+                }
+                project.audioUnitSelection.deselectAll()
+                project.audioUnitSelection.select(unit)
+                togglePanel(PanelType.DevicePanel)
+                RuntimeNotifier.notify({
+                    message: "Tuner is on the selected track in the Inspector. Play one note at a time.",
+                    icon: "Info"
+                })
+            })}
             {make("library", "Library", () => {if (service.hasProfile) {CreateTrack.instrument(service)}})}
         </nav>
     )
