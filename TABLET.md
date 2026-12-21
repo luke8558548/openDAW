@@ -439,3 +439,16 @@ Test: open Library (Start here first), tap Pads, audition a pad preset.
   Still roadmap: inspector region controls, auto track colours/icons, second
   grand (VCSL Steinway) + jazz kit (Virtuosity) tiers, in-plugin Surge/OB-Xf
   preset shortlists (needs tablet WCLAP GUI check).
+- Passes 35-36 (2026-12-21, Luke busy): Inspector gains a Region section under
+  Smart Controls - tap a region and it shows region/note count and average
+  velocity, with Quantize (16ths), Key -/+, Softer/Louder and Humanise acting
+  on every note in the selected region(s), one undo step each, buttons disabled
+  with no region selected. Track headers gain an automatic colour stripe +
+  glyph by instrument family (piano green, drums orange, bass purple, guitar
+  amber, vocal pink, synth blue, others hashed) - Logic-style at-a-glance.
+  VCSL Steinway B (sgossner/vcsl, CC0, whole-tone close samples vl2/3/4) and
+  Virtuosity jazz kit (sfzinstruments/virtuosity_drums, CC0) tiers are next:
+  they need tier scripts + workflow steps (parent browser) and local audition
+  of the source SFZ layouts before shipping.
+Test: select a piano region, open Inspector, Quantize/Key+/Softer; check track
+colour stripes match instruments.

@@ -69,3 +69,35 @@ component
         > span.value
           font-weight: 600
           white-space: nowrap
+
+  > div.region
+    display: flex
+    flex-direction: column
+    row-gap: 0.25em
+    padding-top: 0.4em
+    border-top: 1px solid rgba(white, 0.14)
+
+    > span.name
+      font-weight: 600
+
+    > span.region-summary
+      font-size: 0.8em
+      opacity: 0.85
+
+    > div.region-buttons
+      display: flex
+      flex-wrap: wrap
+      gap: 0.35em
+
+      > button.region-button
+        min-height: 2.4em
+        min-width: auto
+        padding: 0 0.7em
+        border-radius: 0.6em
+        border: 1px solid rgba(white, 0.18)
+        background: hsl(145, 35%, 28%)
+        color: white
+        font-size: 0.9em
+
+        &:disabled
+          opacity: 0.4
