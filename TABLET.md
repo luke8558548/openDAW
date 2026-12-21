@@ -603,3 +603,18 @@ Floating VST windows (drag, preset browser+search, Tone/Space/Pedal/Velocity), S
 Test: Fretboard tap frets + Strum; Library tap Worship/Warm chips and type
 "soft piano"; select audio region Tools Chop to pads x8 then tap pads,
 Slices off; select region Beat breaker then Undo; tap ? top/bottom.
+
+## Pass 60 standout upgrades (2026-12-22)
+- Capture "Keep that" always visible in bottom bar, lights up ● when
+  something playable was captured; tap keeps it as a region.
+- Tools: Resample - bounce what I hear (selected regions, else cycle
+  range to new audio track); Duplicate & vary (copy after original,
+  deterministic timing/velocity variation, ending lifted an octave).
+- Inspector: Morph slider Intimate<->Big (tone/body/space/echo/punch/
+  warmth/air blend); momentary performance FX hold buttons (Echo Throw,
+  Reverb Wash, Punch Hit, Bright Lift) restore exact prior value on release.
+- Starting-point cards: Piano Ballad, Worship, Beat, 808 Beat,
+  Capture Jam, Worship Pad - one tap song-shaped beginnings.
+Tests: TabletBehaviour 22/22 (capture, vary deterministic/bounded,
+morph clamp/blend, perf restore, resample priority, cards); tsc clean
+in touched files. Touch feel is Luke's verdict.

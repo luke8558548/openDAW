@@ -189,4 +189,52 @@ export namespace TabletBehaviour {
     // Pass 59: motion polish respects reduced-motion, one shared timing scale
     export const motionMs = (reducedMotion: boolean, kind: "panel" | "press" | "fade"): number =>
         reducedMotion ? 0 : kind === "panel" ? 240 : kind === "press" ? 90 : 160
+
+    // Pass 60: standout upgrades
+    export const captureLabel = (available: boolean): string =>
+        available ? "● Keep that!" : "Keep that"
+    export const captureHint = (available: boolean): string => available
+        ? "Tap Keep that - what you just played becomes a region."
+        : "Play anything, no Record needed - Keep that lights up when there is something to keep."
+    // Duplicate-and-vary: deterministic musical variation (seeded, testable)
+    export type VaryNote = {position: number, pitch: number, velocity: number, duration: number}
+    export const varyNotes = (notes: ReadonlyArray<VaryNote>, seed = 1): ReadonlyArray<VaryNote> => {
+        let state = (seed * 2654435761) >>> 0
+        const rand = (): number => {state = (state * 1664525 + 1013904223) >>> 0; return state / 4294967296}
+        return notes.map((note, index) => ({
+            position: Math.max(0, Math.round(note.position + (rand() - 0.5) * 36)),
+            pitch: Math.min(127, Math.max(0, note.pitch + (index === notes.length - 1 && notes.length > 3 ? 12 : 0))),
+            velocity: Math.min(1, Math.max(0.08, note.velocity * (0.82 + rand() * 0.36))),
+            duration: Math.max(60, Math.round(note.duration * (0.9 + rand() * 0.2)))
+        }))
+    }
+    // Morph slider: blend two macro snapshots A (dry/intimate) <-> B (big/worship)
+    export type MacroSnapshot = Readonly<Record<string, number>>
+    export const MorphA: MacroSnapshot = {tone: -0.3, body: 0.2, space: 0.08, echo: 0, punch: 0.15, warmth: 0.25, air: 0.1}
+    export const MorphB: MacroSnapshot = {tone: 0.45, body: 0.5, space: 0.85, echo: 0.55, punch: 0.5, warmth: 0.45, air: 0.7}
+    export const morphMacros = (t: number): Record<string, number> => {
+        const clamped = Math.min(1, Math.max(0, t))
+        return Object.fromEntries(Object.keys(MorphA).map(key =>
+            [key, MorphA[key] + (MorphB[key] - MorphA[key]) * clamped]))
+    }
+    // Momentary performance FX: hold to throw, release restores exactly
+    export const PerformanceFx = [
+        {key: "throw", label: "Echo Throw", macro: "echo", amount: 0.9},
+        {key: "wash", label: "Reverb Wash", macro: "space", amount: 1},
+        {key: "punch", label: "Punch Hit", macro: "punch", amount: 0.95},
+        {key: "bright", label: "Bright Lift", macro: "air", amount: 0.95}
+    ] as const
+    export const perfFxRestore = (before: number): number => before
+    // Resample: bounce what I hear - selected regions win, else cycle, else explain
+    export const resampleSource = (selected: number, cycleEnabled: boolean): "selected" | "cycle" | "none" =>
+        selected > 0 ? "selected" : cycleEnabled ? "cycle" : "none"
+    // Starting-point cards: one tap, a song-shaped beginning, not a blank page
+    export const StartingCards = [
+        {name: "Piano Ballad", prompt: "Start with a chord progression", feel: "Warm · soft"},
+        {name: "Worship", prompt: "Piano + pad in G, sing over it", feel: "Church · airy"},
+        {name: "Beat", prompt: "Drums first, bass on top", feel: "Punchy · dark"},
+        {name: "808 Beat", prompt: "808 kit + tuned bass line", feel: "Dark · punchy"},
+        {name: "Capture Jam", prompt: "Just play - Keep that saves it", feel: "Warm · free"},
+        {name: "Worship Pad", prompt: "Slow pad swells in D", feel: "Airy · cinematic"}
+    ] as const
 }

@@ -137,4 +137,32 @@ describe("pass 59 fretboard, feel search, chop, stutter, help, motion", () => {
         expect(TabletBehaviour.motionMs(true, "panel")).toBe(0)
         expect(TabletBehaviour.motionMs(false, "panel")).toBeGreaterThan(TabletBehaviour.motionMs(false, "press"))
     })
+
+    it("pass60 capture label lights up only when something to keep", () => {
+        expect(TabletBehaviour.captureLabel(true)).toContain("Keep that")
+        expect(TabletBehaviour.captureLabel(false)).toBe("Keep that")
+        expect(TabletBehaviour.captureHint(true)).toContain("region")
+    })
+    it("duplicate-and-vary is deterministic, bounded, lifts last note", () => {
+        const notes=[0,1,2,3].map(i=>({position:i*960,pitch:60+i,velocity:0.8,duration:480}))
+        const a=TabletBehaviour.varyNotes(notes,3), b=TabletBehaviour.varyNotes(notes,3)
+        expect(a).toEqual(b); expect(a[3].pitch).toBe(75)
+        a.forEach(n=>{expect(n.velocity).toBeGreaterThanOrEqual(0.08);expect(n.velocity).toBeLessThanOrEqual(1);expect(n.duration).toBeGreaterThanOrEqual(60)})
+        expect(TabletBehaviour.varyNotes([],1)).toEqual([])
+    })
+    it("morph blends A to B and clamps; perf FX restore exact", () => {
+        expect(TabletBehaviour.morphMacros(0)).toEqual({...TabletBehaviour.MorphA})
+        expect(TabletBehaviour.morphMacros(1).space).toBeCloseTo(0.85)
+        expect(TabletBehaviour.morphMacros(2).space).toBeCloseTo(0.85)
+        expect(TabletBehaviour.morphMacros(0.5).echo).toBeCloseTo(0.275)
+        expect(TabletBehaviour.PerformanceFx).toHaveLength(4)
+        expect(TabletBehaviour.perfFxRestore(0.33)).toBe(0.33)
+    })
+    it("resample source priority and starting cards", () => {
+        expect(TabletBehaviour.resampleSource(2,true)).toBe("selected")
+        expect(TabletBehaviour.resampleSource(0,true)).toBe("cycle")
+        expect(TabletBehaviour.resampleSource(0,false)).toBe("none")
+        expect(TabletBehaviour.StartingCards.map(c=>c.name)).toContain("808 Beat")
+        expect(TabletBehaviour.StartingCards).toHaveLength(6)
+    })
 })

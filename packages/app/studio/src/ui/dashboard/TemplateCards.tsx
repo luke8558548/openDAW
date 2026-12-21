@@ -14,13 +14,13 @@ type Construct = {
 
 export const TemplateCards = ({service}: Construct) => (
     <div className={className}>
-        <div className="heading">Start a song</div>
+        <div className="heading">Starting points - pick one, make it yours</div>
         <div className="cards">
             {SongTemplates.All.map(template => (
                 <button className="card" onclick={() => SongTemplates.run(service, template).catch(EmptyExec)}>
                     <span className="name">{template.name}</span>
                     <span className="brief">{template.brief}</span>
-                    <span className="meta">{`${template.bpm} BPM · ${template.keyLabel} · Piano / Synth / Drums`}</span>
+                    <span className="meta">{`${template.bpm} BPM · ${template.keyLabel} · Piano / Synth / Drums · autosaves`}</span>
                 </button>
             ))}
         </div>

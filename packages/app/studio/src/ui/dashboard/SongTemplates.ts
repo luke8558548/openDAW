@@ -30,6 +30,18 @@ export namespace SongTemplates {
         {
             name: "Beat", brief: "Drums first, synth and piano on top",
             bpm: 92, root: 9, bits: Harmony.NaturalMinorBits, keyLabel: "A minor", bars: 4, focus: "Drums"
+        },
+        {
+            name: "808 Beat", brief: "808 kit + tuned bass line - start with the bounce",
+            bpm: 140, root: 9, bits: Harmony.NaturalMinorBits, keyLabel: "A minor", bars: 4, focus: "Drums"
+        },
+        {
+            name: "Capture Jam", brief: "Just play - Keep that saves what you played, no Record needed",
+            bpm: 84, root: 0, bits: Harmony.MajorBits, keyLabel: "C major", bars: 4, focus: "Piano"
+        },
+        {
+            name: "Worship Pad", brief: "Slow pad swells in D - chords first, melody later",
+            bpm: 68, root: 2, bits: Harmony.MajorBits, keyLabel: "D major", bars: 4, focus: "Piano"
         }
     ]
     const DrumPads: ReadonlyArray<readonly [int, InstrumentFactory]> = [

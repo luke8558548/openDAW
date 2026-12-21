@@ -11,6 +11,7 @@ import {TunerDeviceEditor} from "@/ui/devices/audio-effects/TunerDeviceEditor"
 import {AudioUnitBox, MarkerBox} from "@opendaw/studio-boxes"
 import {TrackColours} from "@/ui/timeline/TrackColours"
 import {TabletBehaviour} from "@/ui/TabletBehaviour"
+import {Bounces} from "@/service/Bounces"
 
 const className = Html.adoptStyleSheet(css, "TabletViewBar")
 const coarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches
@@ -472,6 +473,74 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         })
         document.body.append(overlay)
     }
+
+    // Pass 60: Capture Keep that - always visible, lights up when playable
+    const captureAvailable = (): boolean => {
+        if (!service.hasProfile) {return false}
+        let available = false
+        service.project.subscribeMidiCaptureAvailable(value => {available = value}).terminate()
+        return available
+    }
+    const keepThat = (): void => {
+        if (!service.hasProfile) {notify("Open a song first, play something, then Keep that."); return}
+        if (!captureAvailable()) {notify(TabletBehaviour.captureHint(false)); return}
+        service.project.commitMidiCapture()
+        notify("Kept - what you just played is now a region. Undo removes it.")
+        refresh()
+    }
+    // Resample: bounce what I hear (selected regions, else cycle range)
+    const resample = (): void => {
+        if (!service.hasProfile) {return}
+        const {project} = service
+        const selected = selectedRegions()
+        const loop = project.timelineBox.loopArea
+        const source = TabletBehaviour.resampleSource(selected.length, loop.enabled.getValue())
+        if (source === "selected") {
+            notify("Resampling the selected region(s) to audio - choose tap/tail, then Bounce.")
+            Bounces.bounceRegions(service, selected).catch(() =>
+                notify("Resample could not bounce that selection - try one audio or note region."))
+        } else if (source === "cycle") {
+            const units = project.rootBoxAdapter.audioUnits.adapters()
+                .filter(unit => !unit.isOutput)
+            const tracks = units.flatMap(unit => [...unit.tracks.values()])
+            notify("Resampling the cycle - what you hear becomes a new audio track.")
+            Bounces.bounceRange(service,
+                {position: loop.from.getValue(), complete: loop.to.getValue(), rows: UUID.newSet<UUID.Bytes>(uuid => uuid), global: false},
+                {tracks, units}).catch(() =>
+                notify("Resample could not bounce the cycle - select a region and try again."))
+        } else {
+            notify("Select a region, or turn Loop on over the part you hear, then Resample bounces it to audio.")
+        }
+    }
+    // Duplicate-and-vary: copy after original, humanise + lift ending
+    const duplicateVary = (): void => {
+        const regions = selectedRegions().filter(region => region.isNoteRegion())
+        if (regions.length === 0) {notify("Tap a note region first, then Duplicate & vary makes a musical variation after it."); return}
+        const {project} = service
+        let made = 0
+        project.editing.modify(() => regions.forEach(region => {
+            project.api.duplicateRegion(region).ifSome(copy => {
+                made++
+                copy.box.label.setValue(`${region.label} (variation)`)
+                if (copy.isNoteRegion()) {
+                    copy.optCollection.ifSome(collection => {
+                        const notes = collection.events.asArray()
+                        const varied = TabletBehaviour.varyNotes(notes.map(note => ({
+                            position: note.position, pitch: note.pitch,
+                            velocity: note.velocity, duration: note.duration})), made + notes.length)
+                        notes.forEach((note, index) => {
+                            note.box.position.setValue(varied[index].position)
+                            note.box.pitch.setValue(varied[index].pitch)
+                            note.box.velocity.setValue(varied[index].velocity)
+                            note.box.duration.setValue(varied[index].duration)
+                        })
+                    })
+                }
+            })
+        }))
+        notify(made === 0 ? "Could not duplicate that region."
+            : `Variation made after the original - timing/velocity varied, ending lifted. Undo removes it.`)
+    }
     const toolsRow: HTMLElement = (
         <div className="tools hidden">
             {toolButton("▦ Select all", () => {
@@ -521,6 +590,8 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                     regions.forEach(region => service.project.api.duplicateRegion(region)))
                 notify("Duplicated after the original.")
             })}
+            {toolButton("⧉ Duplicate & vary", duplicateVary)}
+            {toolButton("● Resample - bounce what I hear", resample)}
             {toolButton("✕ Delete", () => {
                 const regions = selectedRegions()
                 if (regions.length === 0) {notify("Tap a region first, then Delete."); return}
@@ -824,10 +895,21 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 }))
                 document.body.append(strip)
             })}
+            {make("capture", TabletBehaviour.captureLabel(false), keepThat)}
             {make("library", "Library", () => {if (service.hasProfile) {CreateTrack.instrument(service)}})}
         </nav>
     )
     refresh()
+    const captureTimer = window.setInterval(() => {
+        const button = buttons.get("capture")
+        if (button !== undefined) {
+            const available = captureAvailable()
+            button.textContent = TabletBehaviour.captureLabel(available)
+            button.classList.toggle("active", available)
+            button.title = TabletBehaviour.captureHint(available)
+        }
+    }, 900)
+    lifecycle.own({terminate: () => window.clearInterval(captureTimer)})
     const toolsButton: HTMLButtonElement = <button className="tools-top"
         onclick={() => toolsRow.classList.toggle("hidden")}>✂ Tools</button>
     const toolsClose: HTMLButtonElement = <button className="tools-close" title="Close tools"

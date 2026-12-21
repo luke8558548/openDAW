@@ -14,6 +14,7 @@ import {
 import {EffectFactories, Project, ProjectProfile} from "@opendaw/studio-core"
 import {RuntimeNotifier} from "@opendaw/lib-std"
 import {DeviceNavigation} from "@/ui/mixer/DeviceNavigation"
+import {TabletBehaviour} from "@/ui/TabletBehaviour"
 
 const className = Html.adoptStyleSheet(css, "SmartControls")
 
@@ -129,6 +130,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                     </label>
                 ))}
             </div>
+            <div className="region" data-morph-perf/>
             <div className="region">
                 <span className="name">Plugins</span>
                 <span className="region-summary">Open the actual plugin graphic to adjust finer, per instrument.</span>
@@ -390,6 +392,50 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             console.warn("Studio Channel Strip", error)
             RuntimeNotifier.notify({icon: "Info", message: "Channel strip could not apply to this track - select an instrument or audio track and try again."})
         }
+    }
+
+    // Pass 60: Morph slider (Intimate <-> Big) + momentary performance FX
+    const morphSection = element.querySelector<HTMLElement>("[data-morph-perf]")
+    if (isDefined(morphSection)) {
+        const heading = document.createElement("span")
+        heading.className = "name"; heading.textContent = "Morph · Performance FX"
+        const hint = document.createElement("span")
+        hint.className = "region-summary"
+        hint.textContent = "Morph: Intimate (left) to Big worship (right). Hold an FX button to throw it, release restores your sound exactly."
+        const morph = document.createElement("input")
+        morph.type = "range"; morph.min = "0"; morph.max = "1"; morph.step = "any"; morph.value = "0"
+        morph.style.cssText = "width:100%;min-height:3rem"
+        morph.setAttribute("aria-label", "Morph Intimate to Big")
+        morph.addEventListener("input", () => {
+            const values = TabletBehaviour.morphMacros(morph.valueAsNumber)
+            Object.entries(values).forEach(([key, amount]) => applyMacro(key as MacroKey, amount))
+            refresh()
+        })
+        const fxRow = document.createElement("div"); fxRow.className = "region-buttons"
+        TabletBehaviour.PerformanceFx.forEach(fx => {
+            const button = document.createElement("button")
+            button.className = "region-button"; button.textContent = `Hold: ${fx.label}`
+            button.style.touchAction = "none"
+            let before: Optional<number> = undefined
+            const start = (event: Event): void => {
+                event.preventDefault()
+                if (isDefined(before)) {return}
+                before = readMacro(fx.macro as MacroKey)
+                applyMacro(fx.macro as MacroKey, fx.amount)
+                button.classList.add("active"); refresh()
+            }
+            const end = (): void => {
+                if (!isDefined(before)) {return}
+                applyMacro(fx.macro as MacroKey, TabletBehaviour.perfFxRestore(before), false)
+                before = undefined; button.classList.remove("active"); refresh()
+            }
+            button.addEventListener("pointerdown", start)
+            button.addEventListener("pointerup", end)
+            button.addEventListener("pointercancel", end)
+            button.addEventListener("pointerleave", end)
+            fxRow.append(button)
+        })
+        morphSection.append(heading, hint, morph, fxRow)
     }
     const readMacro = (key: MacroKey): number => {
         const current = context()
