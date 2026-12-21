@@ -371,3 +371,31 @@ header/✕ to close it.
   catalogue (research: docs/hero-instruments.md in Tablet-daw repo);
   other plugins hidden on touch. Salamander Grand tiered pack and
   Virtuosity/Karoryfer drums are the next hero content steps.
+
+## Pass 23 (2026-12-21): Salamander Grand hero piano
+- Library "Start here" now leads with Salamander Grand Piano: Yamaha C5
+  sampled by Alexander Holm (Salamander Grand Piano V3, CC BY 3.0, credited
+  in the Library card, the loading dialog, dist/salamander/CREDITS.txt and
+  here). Instant tier: 30 roots a minor third apart (A0-C8), 3 velocity
+  layers (4/9/14 of 16) with crossfades between layers, hammer-noise and
+  string-resonance samples on key release, full sustain and a 1.8s damper
+  release so notes ring and linger. 136 Opus files, 18.3 MiB total.
+- No audio is committed to the repo: CI (scripts/salamander-tier.mjs)
+  downloads the pinned CC BY FLACs from sfzinstruments/SalamanderGrandPiano,
+  transcodes to Opus (128k notes, decay capped 10-18s by pitch with a fade)
+  and deploys them same-origin under /salamander/. The medium layer
+  (5.9 MiB, middle-out) loads first and the whole keyboard plays at every
+  velocity; soft/loud layers and releases stream in after, with an honest
+  % progress dialog. Samples are stored on the tablet, so re-picking the
+  piano and offline playing work after the first load.
+- Known limits: 3 of 16 velocity layers (full tier is the next step),
+  no pedal-noise or sympathetic-resonance-while-held behaviour, decay
+  capped instead of the full 25s+ tails, templates still start on the
+  Upright Piano until Luke approves the Salamander feel. Duplicate
+  capital-T workflow (Tablet-build.yml) still present alongside
+  tablet-build.yml.
+Test: Library > Start here > Salamander Grand Piano (top). Watch the %
+climb; once it says playable, play soft near the top of keys vs firm low
+taps (tone should change, not just volume), chords with Sustain on, lift
+fingers and listen for the ring + faint hammer/resonance on release,
+play low A and high notes for decay length. Compare with Upright Piano.

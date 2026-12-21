@@ -3,7 +3,8 @@ import {Files} from "@opendaw/lib-dom"
 import {Promises} from "@opendaw/lib-runtime"
 import {AudioFileBox, SamplerDeviceBox} from "@opendaw/studio-boxes"
 import {
-    InstrumentFactories, Sample, SamplerDeviceBoxAdapter, SamplerImport, SamplerSfz, SamplerSoundfont, Soundfont, SoundfontBank
+    InstrumentFactories, SalamanderGrand, Sample, SamplerDeviceBoxAdapter, SamplerImport, SamplerSfz,
+    SamplerSoundfont, SamplerZones, Soundfont, SoundfontBank
 } from "@opendaw/studio-adapters"
 import {ExternalLib, Project, ResourceStructures, SampleStorage, SoundfontLoading, StructureFile} from "@opendaw/studio-core"
 import {StudioService} from "@/service/StudioService"
@@ -210,6 +211,84 @@ export namespace SamplerImporter {
             })
         }
         return {instrument, stored}
+    }
+
+    // Tablet DAW fork: the Salamander Grand tier streams in stages. The medium velocity
+    // layer lands first and the whole keyboard plays; soft/loud layers, hammer-noise
+    // releases and string resonance follow without blocking the first note.
+    export const loadSalamander = async (service: StudioService, device: SamplerDeviceBox): Promise<void> => {
+        const {project} = service
+        const fetched = await Promises.tryCatch(fetch(SalamanderGrand.ManifestUrl)
+            .then(response => response.ok ? response.json() : Promise.reject(new Error(`${response.status}`))))
+        if (fetched.status === "rejected") {
+            await RuntimeNotifier.info({
+                headline: "Salamander Grand Not Loaded",
+                message: "The piano samples could not be reached. Check the connection and pick it again."
+            })
+            return
+        }
+        const manifest = fetched.value as SalamanderGrand.Manifest
+        const ordered = SalamanderGrand.loadOrder(manifest)
+        const stored: Array<Optional<Sample>> = ordered.map(() => undefined)
+        const loaded = new Set<string>()
+        const progress = new DefaultObservableValue(0.0)
+        const dialog = Dialogs.progress({headline: "Loading Salamander Grand", message: SalamanderGrand.Credit, progress})
+        const done = {bytes: 0, failed: 0, applied: false}
+        const apply = (): void => {
+            if (!device.isAttached()) {return}
+            const instrument = SalamanderGrand.instrument(manifest, loaded)
+            project.editing.modify(() => {
+                applyPrepared(project, device, {instrument, stored})
+                SamplerZones.crossfade(SamplerZones.zonesOf(device))
+            }, false)
+            done.applied = true
+        }
+        const loadOne = async (file: SalamanderGrand.TierFile, index: int): Promise<void> => {
+            const result = await Promises.tryCatch(fetch(SalamanderGrand.FileUrl(file.file))
+                .then(response => response.ok ? response.arrayBuffer()
+                    : Promise.reject(new Error(`${response.status}`)))
+                .then(arrayBuffer => service.sampleService.importFile(
+                    {name: `Salamander ${file.file}`, arrayBuffer, bpm: 0})))
+            if (result.status === "resolved") {
+                stored[index] = result.value
+                loaded.add(file.file)
+                project.trackUserCreatedSample(UUID.parse(result.value.uuid))
+            } else {
+                done.failed++
+                console.warn(`Salamander sample failed: ${file.file}`, result.error)
+            }
+            done.bytes += file.bytes
+            progress.setValue(done.bytes / manifest.totalBytes)
+            dialog.message = done.applied
+                ? `Playable now - adding soft/loud layers and releases (${Math.round(done.bytes / manifest.totalBytes * 100)}%)`
+                : `${SalamanderGrand.Credit} (${Math.round(done.bytes / manifest.totalBytes * 100)}%)`
+        }
+        const loadStage = async (files: ReadonlyArray<readonly [SalamanderGrand.TierFile, int]>): Promise<void> => {
+            const queue = [...files]
+            await Promise.all(Array.from({length: 4}, async () => {
+                while (queue.length > 0 && device.isAttached()) {
+                    const next = queue.shift()
+                    if (isDefined(next)) {await loadOne(next[0], next[1])}
+                }
+            }))
+        }
+        const indexed = ordered.map((file, index) => [file, index] as const)
+        await loadStage(indexed.filter(([file]) => file.kind === "note" && file.layer === SalamanderGrand.FirstLayer))
+        if (loaded.size > 0) {apply()}
+        await loadStage(indexed.filter(([file]) => !(file.kind === "note" && file.layer === SalamanderGrand.FirstLayer)))
+        dialog.terminate()
+        if (loaded.size > 0) {apply()}
+        const uuids = stored.filter(isDefined).map(sample => sample.uuid)
+        const structureFile = SampleStorage.get().structure
+        const structure = (await structureFile.load()).unwrapOrElse(StructureFile.Empty)
+        await structureFile.save(ResourceStructures.place(structure, [Folder, SalamanderGrand.Name], uuids))
+        if (done.failed > 0) {
+            await RuntimeNotifier.info({
+                headline: "Salamander Grand Partly Loaded",
+                message: `${done.failed} of ${ordered.length} samples could not be loaded, so some notes or ` +
+                    "layers are missing. Pick the piano again when the connection is back to fill the gaps."
+            })
+        }
     }
 
     // Inside a modification: the stored instrument becomes the zones of `device`.
