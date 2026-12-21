@@ -418,3 +418,10 @@ Pass 24: piano sample rings naturally (immediate note-off, long release). Hero q
 Test: Library > Start here > Big Rusty Drums, pads at soft vs firm taps
 (repeats should vary), open hat then closed hat (open should choke),
 then Surge XT Sample and a Pads preset.
+
+## Pass 27 (2026-12-21): synth preset shortcuts + Start here default
+- Library on touch opens on ★ Start here (hero shortlist) instead of All.
+- Plain preset category chips above the tags: Pads, Keys, Bass, Leads,
+  Strings, Drums - one tap searches presets/instruments for that sound,
+  Logic Library style. Clear search to return.
+Test: open Library (Start here first), tap Pads, audition a pad preset.

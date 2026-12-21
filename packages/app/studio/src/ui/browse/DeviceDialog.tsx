@@ -57,7 +57,8 @@ const searchOf: Record<PresetCategoryKey, DefaultObservableValue<string>> = {
 
 // the name of the chosen tag, empty for All
 const tagOf: Record<PresetCategoryKey, DefaultObservableValue<string>> = {
-    "instrument": new DefaultObservableValue(""),
+    "instrument": new DefaultObservableValue(
+        typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches ? "__heroes" : ""),
     "audio-effect": new DefaultObservableValue(""),
     "midi-effect": new DefaultObservableValue("")
 }
@@ -575,6 +576,15 @@ export namespace DeviceDialog {
                         {count}
                     </div>
                 </div>
+                {coarsePointer && category === "instrument" && (
+                    <div className="tag-list">
+                        {["Pads", "Keys", "Bass", "Leads", "Strings", "Drums"].map(word => (
+                            <button onclick={() => {tagName.setValue(""); searchText.setValue(word.toLowerCase())}}>
+                                <span>{word}</span>
+                            </button>
+                        ))}
+                    </div>
+                )}
                 {tagList}
                 {list}
                 {card}
