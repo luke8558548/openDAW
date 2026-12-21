@@ -87,7 +87,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         {key: "highBell", label: "High Mid", freq: 3500},
         {key: "highShelf", label: "High", freq: 8000}
     ] as const
-    const eqSvg: SVGSVGElement = <svg className="eq-graph" viewBox="0 0 320 150" style={{width: "100%", touchAction: "none"}}/>
+    const eqSvg: SVGSVGElement = <svg className="eq-graph" viewBox="0 0 320 190" style={{width: "100%", minHeight: "190px", touchAction: "none"}}/>
     const eqReadout: HTMLElement = <span className="region-summary">Drag a dot: up/down = gain, left/right = frequency</span>
     const eqFine = (label: string, action: string): HTMLButtonElement =>
         <button className="region-button" data-eq={action}>{label}</button>
@@ -172,14 +172,10 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         if (!isDefined(current)) {return undefined}
         const field = current.host.audioEffectsField
         if (field.isEmpty()) {return undefined}
-        const created: {box: Optional<T>} = {box: undefined}
-        current.project.editing.modify(() => {
-            const box = asInstanceOf(
-                current.project.api.insertEffect(field.unwrap(), EffectFactories.AudioNamed[factory]), clazz)
-            prepare(box)
-            created.box = box
-        })
-        return created.box
+        const box = asInstanceOf(
+            current.project.api.insertEffect(field.unwrap(), EffectFactories.AudioNamed[factory]), clazz)
+        prepare(box)
+        return box
     }
 
     // Graphic EQ wiring (after context/ensureBox exist)
@@ -197,8 +193,8 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         16 + (Math.log10(clamp(freq, 40, 16000) / 40) / Math.log10(16000 / 40)) * 288
     const xToFreq = (x: number): number =>
         40 * Math.pow(16000 / 40, clamp((x - 16) / 288, 0, 1))
-    const gainToY = (gain: number): number => 75 - clamp(gain, -12, 12) / 12 * 62
-    const yToGain = (y: number): number => clamp((75 - y) / 62 * 12, -12, 12)
+    const gainToY = (gain: number): number => 92 - clamp(gain, -12, 12) / 12 * 78
+    const yToGain = (y: number): number => clamp((92 - y) / 78 * 12, -12, 12)
     const drawEq = (): void => {
         const eq = eqBox(false)
         const points = eqBands.map(band => {
@@ -207,11 +203,11 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             return {x: freqToX(freq), y: gainToY(gain), freq, gain, label: band.label}
         })
         eqSvg.innerHTML =
-            `<rect x="0" y="0" width="320" height="150" rx="10" fill="hsl(140,20%,10%)"/>` +
+            `<rect x="0" y="0" width="320" height="190" rx="10" fill="hsl(140,20%,10%)"/>` +
             [40, 100, 300, 1000, 3000, 10000].map(freq =>
-                `<line x1="${freqToX(freq)}" y1="8" x2="${freqToX(freq)}" y2="142" stroke="rgba(255,255,255,0.10)"/>` +
-                `<text x="${freqToX(freq)}" y="148" fill="rgba(255,255,255,0.55)" font-size="9" text-anchor="middle">${freq >= 1000 ? `${freq / 1000}k` : freq}</text>`).join("") +
-            `<line x1="8" y1="75" x2="312" y2="75" stroke="rgba(255,255,255,0.28)"/>` +
+                `<line x1="${freqToX(freq)}" y1="8" x2="${freqToX(freq)}" y2="172" stroke="rgba(255,255,255,0.10)"/>` +
+                `<text x="${freqToX(freq)}" y="186" fill="rgba(255,255,255,0.55)" font-size="9" text-anchor="middle">${freq >= 1000 ? `${freq / 1000}k` : freq}</text>`).join("") +
+            `<line x1="8" y1="92" x2="312" y2="92" stroke="rgba(255,255,255,0.28)"/>` +
             `<polyline fill="none" stroke="hsl(145,65%,55%)" stroke-width="3" points="${points.map(pt => `${pt.x},${pt.y}`).join(" ")}"/>` +
             points.map((pt, index) =>
                 `<circle data-band="${index}" cx="${pt.x}" cy="${pt.y}" r="${index === eqState.selected ? 17 : 14}" ` +
@@ -221,12 +217,16 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         eqReadout.textContent = `${sel.label}: ${sel.freq >= 1000 ? `${(sel.freq / 1000).toFixed(1)}kHz` : `${Math.round(sel.freq)}Hz`}, ${sel.gain >= 0 ? "+" : ""}${sel.gain.toFixed(1)}dB — drag dot or use fine buttons`
     }
     const setBand = (index: number, freq: number, gain: number): void => {
+        const current = context()
+        if (!isDefined(current)) {return}
+        current.project.editing.modify(() => {
         const eq = eqBox(true)
         if (!isDefined(eq)) {return}
         eq.enabled.setValue(true)
         if (eq.label.getValue() === "") {eq.label.setValue("EQ")}
         eq[eqBands[index].key].frequency.setValue(clamp(freq, 40, 16000))
         eq[eqBands[index].key].gain.setValue(clamp(gain, -12, 12))
+        })
         drawEq()
     }
     let eqDrag: Optional<number> = undefined
@@ -244,7 +244,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         if (!isDefined(eqDrag)) {return}
         const rect = eqSvg.getBoundingClientRect()
         const x = (event.clientX - rect.left) / rect.width * 320
-        const y = (event.clientY - rect.top) / rect.height * 150
+        const y = (event.clientY - rect.top) / rect.height * 190
         setBand(eqDrag, xToFreq(x), yToGain(y))
     })
     const endEqDrag = (): void => {eqDrag = undefined}
@@ -272,7 +272,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
     drawEq()
     const eqTimer = window.setInterval(drawEq, 1500)
     lifecycle.own({terminate: () => window.clearInterval(eqTimer)})
-    const applyMacro = (key: MacroKey, amount: number, create: boolean = true): void => {
+    const applyMacroInner = (key: MacroKey, amount: number, create: boolean = true): void => {
         const current = context()
         if (!isDefined(current)) {return}
         const unit = current.host.audioUnitBoxAdapter().box
@@ -378,6 +378,19 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                 break
         }
     }
+    const applyMacro = (key: MacroKey, amount: number, create: boolean = true): void => {
+        const current = context()
+        if (!isDefined(current)) {
+            RuntimeNotifier.notify({icon: "Info", message: "Select a track first, then tap a channel strip preset."})
+            return
+        }
+        try {
+            current.project.editing.modify(() => applyMacroInner(key, amount, create))
+        } catch (error) {
+            console.warn("Studio Channel Strip", error)
+            RuntimeNotifier.notify({icon: "Info", message: "Channel strip could not apply to this track - select an instrument or audio track and try again."})
+        }
+    }
     const readMacro = (key: MacroKey): number => {
         const current = context()
         if (!isDefined(current)) {return 0}
@@ -465,9 +478,11 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                 const addPlugin = (label: string, device: any): void => {
                     const button = document.createElement("button")
                     button.className = "region-button"
-                    button.textContent = `Open ${label}`
-                    button.onclick = () => DeviceNavigation.reveal(service,
-                        current.host.audioUnitBoxAdapter(), device)
+                    button.textContent = `Open ${label} plugin`
+                    button.onclick = () => {
+                        window.dispatchEvent(new CustomEvent("tablet-open-instrument"))
+                        DeviceNavigation.reveal(service, current.host.audioUnitBoxAdapter(), device)
+                    }
                     pluginRow.append(button)
                 }
                 current.host.audioUnitBoxAdapter().input.adapter().ifSome(input =>
@@ -475,7 +490,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                 current.host.audioEffects.ifSome(chain => chain.adapters().forEach(entry =>
                     addPlugin((entry.box as any).label.getValue().length > 0 ? (entry.box as any).label.getValue() : entry.box.name.replace("DeviceBox", ""), entry)))
                 if (pluginRow.childElementCount === 0) {
-                    pluginRow.textContent = "No plugins on this track yet - add one in Audio Effects below."
+                    pluginRow.textContent = "No plugins yet - use Add plugin below."
                 }
             }
         }
