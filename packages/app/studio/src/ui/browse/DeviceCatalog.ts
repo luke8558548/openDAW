@@ -3,7 +3,7 @@ import {Box} from "@opendaw/lib-box"
 import {IconSymbol} from "@opendaw/studio-enums"
 import {SamplerDeviceBox, WclapDeviceBox, WclapInstrumentBox, WclapMidiEffectBox} from "@opendaw/studio-boxes"
 import {
-    HeroDrums, InstrumentFactories, InstrumentFactory, JazzDrums, PresetDecoder, SalamanderGrand, ScriptCompiler,
+    Hero808, HeroDrums, InstrumentFactories, InstrumentFactory, JazzDrums, PresetDecoder, SalamanderGrand, ScriptCompiler,
     Soundfont, SteinwayGrand
 } from "@opendaw/studio-adapters"
 import {EffectFactories, EffectFactory, PresetEntry, Project, SampleStorage, SoundfontStorage, WclapBoxes, WclapStates,
@@ -479,6 +479,55 @@ export namespace DeviceCatalog {
         }
     })
 
+
+    // Tablet DAW fork: Hero 808 kit + tuned bass, synthesized in-project (see Hero808)
+    const hero808Entry = (player: Stock, kind: Hero808.Kind): DeviceEntry => ({
+        key: kind === "kit" ? "hero-808-kit" : "hero-808-bass", kind: "soundfont", local: false,
+        name: kind === "kit" ? Hero808.KitName : Hero808.BassName,
+        brief: kind === "kit"
+            ? "808-style kit for the pads - tuned kick, snare, clap, hats, cowbell, plays while it loads"
+            : "Tuned 808 sub bass - every semitone, long saturated tail, new note cuts the old",
+        caption: `Synthesized ${kind === "kit" ? "drum kit" : "bass"} (plays in ${player.name})`,
+        description: kind === "kit"
+            ? `${Hero808.Credit}. Kick, snare, clap, hats, toms, crash, ride, cowbell, congas, ` +
+                "maracas and claves on the GM pad notes, three velocity layers that change the " +
+                "sound (not just the volume), round-robins on the noise voices, hats choke each " +
+                "other. Core pads load first so you can groove straight away."
+            : `${Hero808.Credit}. A tuned long 808 kick on every semitone from F1 to F3, ` +
+                "saturated so the note still reads on tablet speakers. Play it like a bassline: " +
+                "each new note cuts the previous tail, letting go fades it out.",
+        icon: player.icon, iconUrl: Option.None, deviceKey: player.key,
+        facts: [
+            {label: "Author", value: "Tablet DAW (synthesized)"},
+            {label: "License", value: "CC0"},
+            {label: "Size", value: Bytes.toString(kind === "kit" ? 1042091 : 569223)},
+            {label: "Stored", value: "Tablet DAW (streams per piece)"}
+        ],
+        tags: kind === "kit"
+            ? ["drums", "drum kit", "808", "trap", "percussion", "soundfont"]
+            : ["bass", "808", "sub", "trap", "soundfont"],
+        preset: Option.None, bundle: Option.None,
+        download: Option.wrap({size: kind === "kit" ? 1042091 : 569223, stored: () => Promise.resolve(false)}),
+        prepare: async () => {
+            const created: { box: Option<SamplerDeviceBox> } = {box: Option.None}
+            return {
+                offersTimeline: false,
+                apply: (project, slot) => {
+                    created.box = DeviceSlot.placeInstrument(project, slot, InstrumentFactories.Sampler)
+                        .map(box => asInstanceOf(box, SamplerDeviceBox))
+                    return created.box.nonEmpty()
+                },
+                settle: async service => {
+                    const {SamplerImporter} = await import("@/ui/devices/instruments/SamplerDeviceEditor/SamplerImporter")
+                    await created.box.match({
+                        none: () => Promise.resolve(),
+                        some: box => SamplerImporter.loadHero808(service, box, kind)
+                    })
+                }
+            }
+        }
+    })
+
     export const entriesFor = (slot: DeviceSlot, {presets, scripts, wclaps, soundfonts}: Sources): ReadonlyArray<DeviceEntry> => {
         const category = DeviceSlot.categoryOf(slot)
         const stocks = stocksFor(slot)
@@ -514,7 +563,8 @@ export namespace DeviceCatalog {
             }),
             ...(isDefined(samplerStock)
                 ? [salamanderEntry(samplerStock), heroDrumsEntry(samplerStock),
-                    steinwayEntry(samplerStock), jazzDrumsEntry(samplerStock)] : []),
+                    steinwayEntry(samplerStock), jazzDrumsEntry(samplerStock),
+                    hero808Entry(samplerStock, "kit"), hero808Entry(samplerStock, "bass")] : []),
             ...(stockByKey.has(wclapStock)
                 ? wclaps.filter(({info}) => WclapDescriber.kindOf(info) === wclapKind).map(wclap => wclapEntry(wclap, wclapKind))
                 : [])

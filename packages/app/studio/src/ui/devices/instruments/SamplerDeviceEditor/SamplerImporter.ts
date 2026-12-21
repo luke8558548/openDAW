@@ -3,7 +3,7 @@ import {Files} from "@opendaw/lib-dom"
 import {Promises} from "@opendaw/lib-runtime"
 import {AudioFileBox, SamplerDeviceBox} from "@opendaw/studio-boxes"
 import {
-    HeroDrums, InstrumentFactories, JazzDrums, SalamanderGrand, Sample, SamplerDeviceBoxAdapter, SamplerImport,
+    Hero808, HeroDrums, InstrumentFactories, JazzDrums, SalamanderGrand, Sample, SamplerDeviceBoxAdapter, SamplerImport,
     SamplerSfz, SamplerSoundfont, SamplerZones, Soundfont, SoundfontBank, SteinwayGrand
 } from "@opendaw/studio-adapters"
 import {ExternalLib, Project, ResourceStructures, SampleStorage, SoundfontLoading, StructureFile} from "@opendaw/studio-core"
@@ -500,6 +500,78 @@ export namespace SamplerImporter {
         if (done.failed > 0) {
             await RuntimeNotifier.info({headline: "Jazz Drums Partly Loaded",
                 message: `${done.failed} of ${ordered.length} samples could not be loaded. Pick the kit again when the connection is back.`})
+        }
+    }
+
+
+    // Tablet DAW fork: Hero 808 tier (synthesized in-project) streams core pads first;
+    // the bass loads its 25 tuned notes. Until the workflow tier step lands the
+    // manifest is absent and this reports plainly instead of spinning.
+    export const loadHero808 = async (service: StudioService, device: SamplerDeviceBox,
+                                      kind: Hero808.Kind): Promise<void> => {
+        const {project} = service
+        const name = kind === "kit" ? Hero808.KitName : Hero808.BassName
+        const fetched = await Promises.tryCatch(fetch(Hero808.ManifestUrl)
+            .then(response => response.ok ? response.json() : Promise.reject(new Error(`${response.status}`))))
+        if (fetched.status === "rejected") {
+            await RuntimeNotifier.info({headline: `${name} Not Loaded`,
+                message: "The 808 samples could not be reached yet. Check the connection and pick it again."})
+            return
+        }
+        const manifest = fetched.value as Hero808.Manifest
+        const ordered = Hero808.loadOrder(manifest, kind)
+        const total = Hero808.totalBytes(manifest, kind)
+        const stored: Array<Optional<Sample>> = ordered.map(() => undefined)
+        const loaded = new Set<string>()
+        const progress = new DefaultObservableValue(0.0)
+        const dialog = Dialogs.progress({headline: `Loading ${name}`, message: Hero808.Credit, progress})
+        const done = {bytes: 0, failed: 0, applied: false}
+        const apply = (): void => {
+            if (!device.isAttached()) {return}
+            project.editing.modify(() => applyPrepared(project, device,
+                {instrument: Hero808.instrument(manifest, loaded, kind), stored}), false)
+            done.applied = true
+        }
+        const loadOne = async (file: Hero808.TierFile, index: int): Promise<void> => {
+            const result = await Promises.tryCatch(fetch(Hero808.FileUrl(file.file))
+                .then(response => response.ok ? response.arrayBuffer()
+                    : Promise.reject(new Error(`${response.status}`)))
+                .then(arrayBuffer => service.sampleService.importFile(
+                    {name: `808 ${file.file}`, arrayBuffer, bpm: 0})))
+            if (result.status === "resolved") {
+                stored[index] = result.value
+                loaded.add(file.file)
+                project.trackUserCreatedSample(UUID.parse(result.value.uuid))
+            } else {done.failed++; console.warn(`808 sample failed: ${file.file}`, result.error)}
+            done.bytes += file.bytes
+            progress.setValue(done.bytes / total)
+            dialog.message = done.applied
+                ? `Playable now - adding the rest (${Math.round(done.bytes / total * 100)}%)`
+                : `${Hero808.Credit} (${Math.round(done.bytes / total * 100)}%)`
+        }
+        const loadStage = async (files: ReadonlyArray<readonly [Hero808.TierFile, int]>): Promise<void> => {
+            const queue = [...files]
+            await Promise.all(Array.from({length: 4}, async () => {
+                while (queue.length > 0 && device.isAttached()) {
+                    const next = queue.shift()
+                    if (isDefined(next)) {await loadOne(next[0], next[1])}
+                }
+            }))
+        }
+        const indexed = ordered.map((file, index) => [file, index] as const)
+        const coreCount = kind === "kit" ? 7 : ordered.length
+        await loadStage(indexed.slice(0, coreCount))
+        if (loaded.size > 0) {apply()}
+        await loadStage(indexed.slice(coreCount))
+        dialog.terminate()
+        if (loaded.size > 0) {apply()}
+        const uuids = stored.filter(isDefined).map(sample => sample.uuid)
+        const structureFile = SampleStorage.get().structure
+        const structure = (await structureFile.load()).unwrapOrElse(StructureFile.Empty)
+        await structureFile.save(ResourceStructures.place(structure, [Folder, name], uuids))
+        if (done.failed > 0) {
+            await RuntimeNotifier.info({headline: `${name} Partly Loaded`,
+                message: `${done.failed} of ${ordered.length} samples could not be loaded. Pick it again when the connection is back.`})
         }
     }
 

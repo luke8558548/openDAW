@@ -155,7 +155,8 @@ const heroOf = (entry: DeviceEntry): string => {
     if (entry.kind === "device" && /^(vaporisateur|neon)$/.test(name)) {return "Hero Synth"}
     if (entry.kind === "wclap" && name === "mno") {return "Hero Bass"}
     if (entry.kind === "wclap" && /^(surge xt|ob-xf)$/.test(name)) {return "Hero Synth"}
-    if (name.includes("big rusty") || name.includes("jazz drums") || name.includes("virtuosity") || /drum kit|e-kit/.test(name)) {return "Hero Drums"}
+    if (name.includes("808 bass")) {return "Hero Bass"}
+    if (name.includes("808") || name.includes("big rusty") || name.includes("jazz drums") || name.includes("virtuosity") || /drum kit|e-kit/.test(name)) {return "Hero Drums"}
     return ""
 }
 const heroBriefOf = (entry: DeviceEntry): string => {
@@ -172,9 +173,13 @@ const heroBriefOf = (entry: DeviceEntry): string => {
             return "Hero Synth: instant built-in synth, no download - bright keys and leads"
         }
         case "Hero Bass":
-            return "Moog-style mono bass - fat analog low end, glide between notes, made for basslines and leads, downloads once (~1 MB). For more Moog flavour try Surge XT Bass presets (ladder filter)"
+            return entry.name.toLowerCase().includes("808")
+                ? "Tuned 808 sub bass - play it like a bassline, every semitone, long tail that cuts on the next note"
+                : "Moog-style mono bass - fat analog low end, glide between notes, made for basslines and leads, downloads once (~1 MB). For more Moog flavour try Surge XT Bass presets (ladder filter)"
         case "Hero Drums":
-            return entry.name.toLowerCase().includes("big rusty")
+            return entry.name.toLowerCase().includes("808")
+                ? "808-style kit for the pads - tuned kick, snare, clap, hats and cowbell, plays while it loads"
+                : entry.name.toLowerCase().includes("big rusty")
                 ? "Real recorded kit - velocity layers, round-robins, hats choke, plays while it loads"
                 : "Full drum kit for the pads - ready to play, no download"
         default:
