@@ -3,7 +3,7 @@ import {Box} from "@opendaw/lib-box"
 import {IconSymbol} from "@opendaw/studio-enums"
 import {SamplerDeviceBox, WclapDeviceBox, WclapInstrumentBox, WclapMidiEffectBox} from "@opendaw/studio-boxes"
 import {
-    InstrumentFactories, InstrumentFactory, PresetDecoder, SalamanderGrand, ScriptCompiler, Soundfont
+    HeroDrums, InstrumentFactories, InstrumentFactory, PresetDecoder, SalamanderGrand, ScriptCompiler, Soundfont
 } from "@opendaw/studio-adapters"
 import {EffectFactories, EffectFactory, PresetEntry, Project, SampleStorage, SoundfontStorage, WclapBoxes, WclapStates,
     WclapStorage} from "@opendaw/studio-core"
@@ -368,6 +368,42 @@ export namespace DeviceCatalog {
         }
     })
 
+    const heroDrumsEntry = (player: Stock): DeviceEntry => ({
+        key: "big-rusty-drums", kind: "soundfont", local: false, name: HeroDrums.Name,
+        brief: "Real recorded kit - velocity layers and round-robins, plays while it loads",
+        caption: `Sampled drum kit (plays in ${player.name})`,
+        description: `${HeroDrums.Credit}. Kick, snare, hats, toms, crash and ride on the GM pad notes, ` +
+            "three velocity layers with round-robin hits so repeats sound human, hats choke each other. " +
+            "Kick, snare and hats load first so you can groove straight away.",
+        icon: player.icon, iconUrl: Option.None, deviceKey: player.key,
+        facts: [
+            {label: "Author", value: "Karoryfer"},
+            {label: "License", value: "CC0"},
+            {label: "Size", value: Bytes.toString(2220000)},
+            {label: "Stored", value: "Tablet DAW (streams per piece)"}
+        ],
+        tags: ["drums", "drum kit", "e-kit", "percussion", "soundfont"], preset: Option.None, bundle: Option.None,
+        download: Option.wrap({size: 2220000, stored: () => Promise.resolve(false)}),
+        prepare: async () => {
+            const created: { box: Option<SamplerDeviceBox> } = {box: Option.None}
+            return {
+                offersTimeline: false,
+                apply: (project, slot) => {
+                    created.box = DeviceSlot.placeInstrument(project, slot, InstrumentFactories.Sampler)
+                        .map(box => asInstanceOf(box, SamplerDeviceBox))
+                    return created.box.nonEmpty()
+                },
+                settle: async service => {
+                    const {SamplerImporter} = await import("@/ui/devices/instruments/SamplerDeviceEditor/SamplerImporter")
+                    await created.box.match({
+                        none: () => Promise.resolve(),
+                        some: box => SamplerImporter.loadHeroDrums(service, box)
+                    })
+                }
+            }
+        }
+    })
+
     export const entriesFor = (slot: DeviceSlot, {presets, scripts, wclaps, soundfonts}: Sources): ReadonlyArray<DeviceEntry> => {
         const category = DeviceSlot.categoryOf(slot)
         const stocks = stocksFor(slot)
@@ -401,7 +437,7 @@ export namespace DeviceCatalog {
                 const player = stockByKey.get("Sampler")
                 return isDefined(player) ? [soundfontEntry(source, player)] : []
             }),
-            ...(isDefined(samplerStock) ? [salamanderEntry(samplerStock)] : []),
+            ...(isDefined(samplerStock) ? [salamanderEntry(samplerStock), heroDrumsEntry(samplerStock)] : []),
             ...(stockByKey.has(wclapStock)
                 ? wclaps.filter(({info}) => WclapDescriber.kindOf(info) === wclapKind).map(wclap => wclapEntry(wclap, wclapKind))
                 : [])

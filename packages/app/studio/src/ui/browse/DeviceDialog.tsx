@@ -153,7 +153,7 @@ const heroOf = (entry: DeviceEntry): string => {
     if (entry.kind === "soundfont" && (name.includes("salamander") || name.includes("upright piano"))) {return "Hero Piano"}
     if (entry.kind === "device" && /^(vaporisateur|neon)$/.test(name)) {return "Hero Synth"}
     if (entry.kind === "wclap" && /^(surge xt|ob-xf)$/.test(name)) {return "Hero Synth"}
-    if (/drum kit|e-kit/.test(name)) {return "Hero Drums"}
+    if (name.includes("big rusty") || /drum kit|e-kit/.test(name)) {return "Hero Drums"}
     return ""
 }
 const heroBriefOf = (entry: DeviceEntry): string => {
@@ -164,13 +164,15 @@ const heroBriefOf = (entry: DeviceEntry): string => {
                 : "Warm upright piano - character piano, plays across the whole keyboard"
         case "Hero Synth": {
             const name = entry.name.toLowerCase()
-            if (name === "surge xt") {return "Hero Synth: start with Init, then Pads/Keys/Bass categories - 2,800+ patches, downloads once (~46 MB)"}
-            if (name === "ob-xf") {return "Hero Synth: warm Oberheim-style pads, strings and brass - downloads once (~12 MB)"}
+            if (name === "surge xt") {return "Hero Synth: worship pads and keys first (Pads/Keys categories), then Bass/Leads - 2,800+ patches, downloads once (~46 MB)"}
+            if (name === "ob-xf") {return "Hero Synth: warm Oberheim pads, strings and brass - start on a pad preset, downloads once (~12 MB)"}
             if (name === "vaporisateur") {return "Hero Synth: instant built-in synth, no download - great for quick ideas"}
             return "Hero Synth: instant built-in synth, no download - bright keys and leads"
         }
         case "Hero Drums":
-            return "Full drum kit for the pads - ready to play, no download"
+            return entry.name.toLowerCase().includes("big rusty")
+                ? "Real recorded kit - velocity layers, round-robins, hats choke, plays while it loads"
+                : "Full drum kit for the pads - ready to play, no download"
         default:
             return entry.brief.length > 0 ? entry.brief : "curated for Tablet DAW"
     }
@@ -178,10 +180,14 @@ const heroBriefOf = (entry: DeviceEntry): string => {
 const HeroesTag = "__heroes"
 const touchRank = (entry: DeviceEntry): int => {
     const hero = heroOf(entry)
-    if (entry.name.toLowerCase().includes("salamander")) {return 0}
-    if (hero === "Hero Piano") {return 1}
-    if (hero === "Hero Synth") {return 2}
-    if (hero === "Hero Drums") {return 3}
+    const name = entry.name.toLowerCase()
+    if (name.includes("salamander")) {return 0}
+    if (name.includes("big rusty")) {return 1}
+    if (name === "surge xt") {return 2}
+    if (name === "ob-xf") {return 3}
+    if (hero === "Hero Piano") {return 4}
+    if (hero === "Hero Synth") {return 5}
+    if (hero === "Hero Drums") {return 6}
     const text = [entry.name, ...entry.tags].join(" ").toLowerCase()
     if (text.includes("piano") && !/electric|toy/.test(text)) {return 3}
     if (/electric piano|keys|organ|clav|harpsichord/.test(text)) {return 4}
