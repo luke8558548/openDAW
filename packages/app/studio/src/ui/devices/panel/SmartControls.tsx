@@ -55,6 +55,13 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         makeMacro("pan", "Pan", "L–R", -1, 1)
     ]
     const macroOf = (key: MacroKey): Macro => macros.find(macro => macro.key === key) ?? macros[0]
+    const regionSummary: HTMLElement = <span className="region-summary">Tap a region to edit its notes here</span>
+    const regionButton = (label: string, action: string): HTMLButtonElement =>
+        <button className="region-button" data-action={action}>{label}</button>
+    const regionButtons: ReadonlyArray<HTMLButtonElement> = [
+        regionButton("Quantize", "quantize"), regionButton("Key −", "down"), regionButton("Key +", "up"),
+        regionButton("Softer", "softer"), regionButton("Louder", "louder"), regionButton("Humanise", "humanise")
+    ]
     const element: HTMLElement = (
         <div className={className}>
             <div className="head">
@@ -73,6 +80,11 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                         </span>
                     </label>
                 ))}
+            </div>
+            <div className="region">
+                <span className="name">Region</span>
+                {regionSummary}
+                <div className="region-buttons">{regionButtons}</div>
             </div>
         </div>
     )
@@ -286,17 +298,63 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         applyMacro("pan", 0)
         refresh()
     }))
+    const selectedNotes = () => {
+        const profile = service.projectProfileService.getValue()
+        if (profile.isEmpty()) {return {project: undefined, notes: [] as Array<any>}}
+        const {project} = profile.unwrap()
+        const notes: Array<any> = []
+        project.regionSelection.selected().forEach(region => {
+            if (region.isNoteRegion()) {
+                region.optCollection.ifSome(collection =>
+                    collection.events.asArray().forEach(event => notes.push(event)))
+            }
+        })
+        return {project, notes}
+    }
+    const refreshRegion = (): void => {
+        const {project, notes} = selectedNotes()
+        const regions = isDefined(project) ? project.regionSelection.selected().length : 0
+        regionSummary.textContent = regions === 0 ? "Tap a region to edit its notes here"
+            : notes.length === 0 ? `${regions} region selected · no notes`
+            : `${regions} region · ${notes.length} notes · avg velocity ${Math.round(notes.reduce((sum, note) => sum + note.velocity, 0) / notes.length * 100)}%`
+        regionButtons.forEach(button => {button.disabled = notes.length === 0})
+    }
+    regionButtons.forEach(button => lifecycle.own(Events.subscribe(button, "click", () => {
+        const {project, notes} = selectedNotes()
+        if (!isDefined(project) || notes.length === 0) {return}
+        const shifts = new Map<number, number>()
+        project.editing.modify(() => notes.forEach(note => {
+            switch (button.dataset.action) {
+                case "quantize": note.box.position.setValue(Math.round(note.position / 240) * 240); break
+                case "down": note.box.pitch.setValue(Math.max(0, note.pitch - 1)); break
+                case "up": note.box.pitch.setValue(Math.min(127, note.pitch + 1)); break
+                case "softer": note.box.velocity.setValue(Math.max(0.05, note.velocity - 0.1)); break
+                case "louder": note.box.velocity.setValue(Math.min(1, note.velocity + 0.1)); break
+                case "humanise": {
+                    const shift = shifts.get(note.position) ?? Math.round((Math.random() + Math.random() - 1) * 28)
+                    shifts.set(note.position, shift)
+                    note.box.position.setValue(Math.max(0, note.position + shift))
+                    break
+                }
+            }
+        }))
+        refreshRegion()
+    })))
     const profileLifetime = lifecycle.own(new Terminator())
     lifecycle.own(service.projectProfileService.catchupAndSubscribe((profile: Option<ProjectProfile>) => {
         profileLifetime.terminate()
         subscribed.key = ""
-        profile.ifSome(({project}) => profileLifetime.own(
+        profile.ifSome(({project}) => profileLifetime.ownAll(
             project.userEditingManager.audioUnit.catchupAndSubscribe(() => {
                 subscribed.key = ""
                 refresh()
+            }),
+            project.regionSelection.catchupAndSubscribe({
+                onSelected: () => refreshRegion(), onDeselected: () => refreshRegion()
             })))
         refresh()
     }))
     refresh()
+    refreshRegion()
     return element
 }
