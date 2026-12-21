@@ -38,6 +38,7 @@ import {Surface} from "@/ui/surface/Surface"
 import {ChordShortcuts, NoteShortcuts, SoftwareMIDIShortcuts} from "@/ui/shortcuts/SoftwareMIDIShortcuts"
 import {ChordPadPlayer} from "@/ui/software-midi/ChordPadPlayer"
 import {ChordPads} from "@/ui/software-midi/ChordPads"
+import {TabletBehaviour} from "@/ui/TabletBehaviour"
 
 const className = Html.adoptStyleSheet(css, "SoftwareMIDIPanel")
 
@@ -280,9 +281,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
         {drumSection}
         {coarsePointer && (
             <div className="drum-pads">
-                {([["Crash", 49], ["Ride", 51], ["High Tom", 50], ["Mid Tom", 47],
-                    ["Low Tom", 45], ["Floor Tom", 43], ["Open Hat", 46], ["Closed Hat", 42],
-                    ["Kick", 36], ["Snare", 38], ["Clap", 39], ["Rimshot", 37]] as ReadonlyArray<readonly [string, int]>)
+                {TabletBehaviour.DrumPads
                     .map(([label, pitch]) => (
                         <button className="drum-pad"
                                 style={{touchAction: "none"}}
