@@ -38,3 +38,21 @@ component
   > div.channel-strip-container
     overflow: hidden
     @include colors.panel-background
+  div.device-section
+    display: flex
+    flex-direction: column
+    border-left: 2px solid hsl(145, 45%, 32%)
+    padding-left: 0.4rem
+    margin-left: 0.4rem
+    > div.section-head
+      display: flex
+      column-gap: 0.6em
+      align-items: baseline
+      padding: 0.25em 0.2em
+      > span
+        font-weight: 700
+        color: hsl(145, 60%, 72%)
+        white-space: nowrap
+      > small
+        opacity: 0.75
+        white-space: nowrap
