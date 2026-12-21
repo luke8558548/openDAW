@@ -278,9 +278,8 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
         {drumSection}
         {coarsePointer && (
             <div className="drum-pads">
-                {([["Crash", 49], ["Ride", 51], ["Ride Bell", 53], ["China", 52],
-                    ["High Tom", 50], ["Mid Tom", 47], ["Low Tom", 45], ["Floor Tom", 43],
-                    ["Open Hat", 46], ["Closed Hat", 42], ["Pedal Hat", 44], ["Tambourine", 54],
+                {([["Crash", 49], ["Ride", 51], ["High Tom", 50], ["Mid Tom", 47],
+                    ["Low Tom", 45], ["Floor Tom", 43], ["Open Hat", 46], ["Closed Hat", 42],
                     ["Kick", 36], ["Snare", 38], ["Clap", 39], ["Rimshot", 37]] as ReadonlyArray<readonly [string, int]>)
                     .map(([label, pitch]) => (
                         <button className="drum-pad"

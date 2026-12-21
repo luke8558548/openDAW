@@ -181,12 +181,12 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
                eq.highBell.gain.getValue(), eq.highShelf.gain.getValue()]
             : [0, 0, 0, 0, 0]
         const points = gains.map((gain, index) =>
-            `${8 + index * 21},${30 - Math.max(-12, Math.min(12, gain)) / 12 * 24}`).join(" ")
-        eqVisual.innerHTML = `<svg viewBox="0 0 100 64" style="width:100%;height:64px;display:block">` +
-            `<rect width="100" height="64" rx="6" fill="hsl(140,20%,10%)"/>` +
-            `<line x1="4" y1="30" x2="96" y2="30" stroke="rgba(255,255,255,0.25)"/>` +
+            `${8 + index * 21},${38 - Math.max(-12, Math.min(12, gain)) / 12 * 30}`).join(" ")
+        eqVisual.innerHTML = `<svg viewBox="0 0 100 84" style="width:100%;height:84px;display:block">` +
+            `<rect width="100" height="84" rx="6" fill="hsl(140,20%,10%)"/>` +
+            `<line x1="4" y1="38" x2="96" y2="38" stroke="rgba(255,255,255,0.25)"/>` +
             `<polyline fill="none" stroke="hsl(145,65%,55%)" stroke-width="2.5" points="${points}"/>` +
-            `<text x="50" y="60" fill="rgba(255,255,255,0.7)" font-size="9" text-anchor="middle">EQ · tap to edit</text></svg>`
+            `<text x="50" y="78" fill="rgba(255,255,255,0.7)" font-size="9" text-anchor="middle">EQ · tap to edit</text></svg>`
     }
     drawEqVisual()
     const eqTimer = window.setInterval(drawEqVisual, 1200)
@@ -194,11 +194,9 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
     eqVisual.addEventListener("click", () => {
         const entry = adapter.audioEffects.mapOr(effects => effects.adapters(), [])
             .find(candidate => candidate.box instanceof RevampDeviceBox)
+        project.userEditingManager.audioUnit.editIfDifferent(adapter.box.editing)
+        service.panelLayout.showIfAvailable(PanelType.DevicePanel)
         if (entry !== undefined) {DeviceNavigation.reveal(service, adapter, entry)}
-        else {
-            project.userEditingManager.audioUnit.editIfDifferent(adapter.box.editing)
-            service.panelLayout.showIfAvailable(PanelType.DevicePanel)
-        }
     })
     const element: HTMLElement = (
         <div className={classList} data-drag>

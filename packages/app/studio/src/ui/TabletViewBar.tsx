@@ -610,8 +610,8 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 if (!isDefined(tunerBox)) {return}
                 const strip = document.createElement("div")
                 strip.dataset.tabletTuner = ""
-                strip.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);" +
-                    "bottom:5.5rem;z-index:9998;width:min(92vw,34rem);max-height:46vh;overflow:auto;" +
+                strip.style.cssText = "position:fixed;" +
+                    "left:1rem;right:1rem;bottom:5.5rem;z-index:9998;width:auto;max-height:70vh;overflow:auto;" +
                     "background:hsl(140,18%,14%);border:1px solid hsl(145,40%,35%);border-radius:1em;padding:0.6em"
                 const close = document.createElement("button")
                 close.textContent = "▼ Tuner — tap to slide down"

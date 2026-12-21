@@ -382,7 +382,7 @@ export namespace DeviceDialog {
             )
         }
         const samplePhrase = (entry: DeviceEntry): void => {
-            choose(entry)
+            pick(entry)
             const text = [entry.name, ...entry.tags].join(" ").toLowerCase()
             const drum = /drum|percussion|opendrum/.test(text)
             // 808 bass only spans F1-F3, so its sample is a low bassline, not the chord phrase
@@ -512,7 +512,11 @@ export namespace DeviceDialog {
             })
         }
         const choose = (entry: DeviceEntry): void => {
-            if (needsLoad(entry)) {
+            if (coarsePointer) {
+                // Pass 53: tap selects only; Add loads it (Sample still auditions)
+                pendingPick.terminate()
+                select(entry)
+            } else if (needsLoad(entry)) {
                 pendingPick.terminate()
                 select(entry)
             } else {
@@ -593,15 +597,6 @@ export namespace DeviceDialog {
                         {count}
                     </div>
                 </div>
-                {coarsePointer && category === "instrument" && (
-                    <div className="tag-list">
-                        {["Pads", "Keys", "Bass", "Leads", "Strings", "Brass", "Drums", "808"].map(word => (
-                            <button onclick={() => {tagName.setValue(""); searchText.setValue(word.toLowerCase())}}>
-                                <span>{word}</span>
-                            </button>
-                        ))}
-                    </div>
-                )}
                 {tagList}
                 {list}
                 {card}
@@ -631,7 +626,7 @@ export namespace DeviceDialog {
                         {text: "Cancel", onClick: () => dialog.close()},
                         {text: "Add", primary: true, onClick: () => {approve().catch(console.warn)}}
                     ]}>
-                {coarsePointer && <div style={{fontSize: "1.05rem", opacity: "0.85", padding: "0.25rem 0"}}>★ Start here is the shortlist. Tap ▶ Sample to hear an instrument, tap its name to put it on your track, Add to keep it, Cancel to remove it.</div>}
+                {coarsePointer && <div style={{fontSize: "1.05rem", opacity: "0.85", padding: "0.25rem 0"}}>★ Start here is the shortlist. Tap an instrument to select it, ▶ Sample to hear it, Add to load it on your track.</div>}
                 <div style={{height: "1em"}}/>
                 {content}
             </Dialog>

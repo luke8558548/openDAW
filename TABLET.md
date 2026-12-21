@@ -578,3 +578,11 @@ Test: Editor lane buttons switch; drag a velocity bar; draw Volume dip
 (playback dips); draw Modulation hump (tremolo grows); draw Sustain span
 over short notes (they ring to pedal-up, Undo restores); drag cycle
 yellow end grips wider/narrower, drag middle to move, Loop On/Off.
+
+- Pass 53 (2026-12-22, Luke feedback): white/grey grid lines visible;
+  stronger per-track colours; editor Zoom -/+ and Lane resize, lane
+  taller; mixer EQ bigger and tap opens Inspector; channel strip as
+  compact dropdown menu; Inspector resize is thin top edge only;
+  drum pads 12 bigger; tuner full width; Library double titles removed,
+  tap selects only and Add loads (Sample auditions); plugin row
+  scrolls sideways on touch.

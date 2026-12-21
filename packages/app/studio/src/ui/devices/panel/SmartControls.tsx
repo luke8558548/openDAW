@@ -114,7 +114,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             <div className="region">
                 <span className="name">Studio Channel Strip</span>
                 <span className="region-summary">One tap sets EQ, compression, saturation, echo and reverb for the part. Sliders above still adjust it after.</span>
-                <div className="region-buttons">{stripButtons}</div>
+                <select className="strip-menu" aria-label="Choose studio channel strip" onchange={(event: Event) => {const s = event.currentTarget as HTMLSelectElement; const b = stripButtons.find(x => x.dataset.strip === s.value); b?.click(); s.selectedIndex = 0}}><option value="">Choose a strip…</option>{stripButtons.map(b => <option value={b.dataset.strip}>{b.textContent}</option>)}</select><div style={{display: "none"}}>{stripButtons}</div>
             </div>
             {eqSection}
             <div className="grid">

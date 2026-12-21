@@ -494,7 +494,10 @@ input[type="range"]
     background-color: hsl(150, 10%, 11%)
   // Inspector drag grip
   .inspector-grip
-    height: 2rem
+    height: 0.55rem
+    margin: -0.55rem 0 0
+    position: relative
+    z-index: 5
     display: flex
     align-items: center
     justify-content: center
@@ -511,3 +514,14 @@ input[type="range"]
   // Library cleaner/nicer on touch
   dialog [data-device-dialog], dialog .device-dialog
     font-size: 1.05em
+
+@media (pointer: coarse)
+  [data-device-panel] > div.devices
+    overflow-x: auto !important
+    -webkit-overflow-scrolling: touch
+    touch-action: pan-x pan-y
+  .strip-menu
+    width: 100%
+    min-height: 3rem
+    font-size: 1.05rem
+    border-radius: 0.6rem

@@ -13,9 +13,9 @@ export namespace TrackColours {
     ]
     export const hueForIndex = (index: number): number =>
         Palette[((index % Palette.length) + Palette.length) % Palette.length].hue
-    export const cssForIndex = (index: number): string => `hsl(${hueForIndex(index)}, 55%, 45%)`
+    export const cssForIndex = (index: number): string => `hsl(${hueForIndex(index)}, 72%, 52%)`
     export const tintForIndex = (index: number): string =>
-        `linear-gradient(90deg, hsl(${hueForIndex(index)}, 45%, 26%), hsl(140, 10%, 17%) 55%)`
+        `linear-gradient(90deg, hsl(${hueForIndex(index)}, 58%, 34%), hsl(140, 10%, 17%) 55%)`
     // section marker hues, Logic arrangement colours by name
     export const hueForMarker = (label: string): number => {
         switch (label.toLowerCase()) {

@@ -352,7 +352,7 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             })
         })
     )
-    const grip: HTMLElement = <div className="inspector-grip">⠿ Drag up/down to resize Inspector ⠿</div>
+    const grip: HTMLElement = <div className="inspector-grip" title="Drag to resize"/>
     if (coarsePointer) {
         let startY = 0
         let startHeight = 0
