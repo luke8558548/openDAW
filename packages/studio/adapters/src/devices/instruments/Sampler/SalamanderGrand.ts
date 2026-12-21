@@ -3,7 +3,7 @@ import {SamplerImport} from "./SamplerImport"
 
 // Tablet DAW fork: Salamander Grand Piano V3 by Alexander Holm (Yamaha C5), CC BY 3.0.
 // The instant tier is built at deploy time by scripts/salamander-tier.mjs: 30 roots a
-// minor third apart, velocity layers 4/9/14 of 16, hammer-noise releases and string
+// minor third apart, velocity layers 2/5/8/11/14/16 of 16, hammer-noise releases and string
 // resonance on key release. This module turns the tier manifest into sampler zones.
 export namespace SalamanderGrand {
     export type FileKind = "note" | "release" | "resonance"
@@ -26,9 +26,9 @@ export namespace SalamanderGrand {
     export const ManifestUrl = "/salamander/manifest.json"
     export const FileUrl = (file: string): string => `/salamander/${file}`
     // the medium layer loads first so the whole keyboard plays before the full tier lands
-    export const FirstLayer = 9
+    export const FirstLayer = 8
     const VelocityRanges: ReadonlyArray<readonly [int, int, int, number]> = [
-        [4, 1, 46, 6.0], [9, 47, 94, 3.0], [14, 95, 127, -2.0]
+        [2, 1, 21, 9.0], [5, 22, 42, 6.0], [8, 43, 63, 3.0], [11, 64, 84, 0.0], [14, 85, 106, -2.0], [16, 107, 127, -4.0]
     ]
     const keyRangeOf = (root: int, roots: ReadonlyArray<int>): readonly [int, int] => {
         const index = roots.indexOf(root)
@@ -43,7 +43,7 @@ export namespace SalamanderGrand {
         const notes = (layer: int): ReadonlyArray<TierFile> =>
             middleOut(manifest.files.filter(file => file.kind === "note" && file.layer === layer))
         return [
-            ...notes(FirstLayer), ...notes(4), ...notes(14),
+            ...notes(FirstLayer), ...notes(11), ...notes(5), ...notes(14), ...notes(2), ...notes(16),
             ...manifest.files.filter(file => file.kind === "release"),
             ...manifest.files.filter(file => file.kind === "resonance")
         ]

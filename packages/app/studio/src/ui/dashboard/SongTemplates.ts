@@ -1,9 +1,9 @@
 import {asInstanceOf, int, isDefined, Option, RuntimeNotifier, UUID} from "@opendaw/lib-std"
 import {Harmony, PPQN} from "@opendaw/lib-dsp"
 import {Promises} from "@opendaw/lib-runtime"
-import {InstrumentFactories, InstrumentFactory} from "@opendaw/studio-adapters"
 import {EffectFactories} from "@opendaw/studio-core"
-import {PlayfieldDeviceBox, ReverbDeviceBox, SoundfontFileBox} from "@opendaw/studio-boxes"
+import {PlayfieldDeviceBox, ReverbDeviceBox, SamplerDeviceBox, SoundfontFileBox} from "@opendaw/studio-boxes"
+import {HeroDrums, InstrumentFactories, InstrumentFactory, SalamanderGrand} from "@opendaw/studio-adapters"
 import {OpenSoundfontAPI} from "@/opendaw-api"
 import {StudioService} from "@/service/StudioService"
 
@@ -41,11 +41,18 @@ export namespace SongTemplates {
     export const run = async (service: StudioService, template: Template): Promise<void> => {
         if (!await service.newProject(template.name)) {return}
         const {project} = service
+        const heroAvailable = async (url: string): Promise<boolean> => {
+            const result = await Promises.tryCatch(fetch(url, {method: "HEAD"}))
+            return result.status === "resolved" && result.value.ok
+        }
+        const [salamanderReady, drumsReady] = await Promise.all([
+            heroAvailable(SalamanderGrand.ManifestUrl), heroAvailable(HeroDrums.ManifestUrl)])
         const {status, value: soundfonts} = await Promises.tryCatch(OpenSoundfontAPI.get().all())
         const piano = status === "resolved"
             ? soundfonts.filter(({name}) => /upright piano/i.test(name)).sort((a, b) => a.size - b.size).at(0)
                 ?? soundfonts.filter(({name}) => /piano/i.test(name)).sort((a, b) => a.size - b.size).at(0)
             : undefined
+        const heroBoxes: {piano?: SamplerDeviceBox, drums?: SamplerDeviceBox} = {}
         project.editing.modify(() => {
             const {api, boxGraph, timelineBox, timelineBoxAdapter} = project
             api.setBpm(template.bpm)
@@ -55,7 +62,9 @@ export namespace SongTemplates {
             timelineBox.loopArea.from.setValue(0)
             timelineBox.loopArea.to.setValue(PPQN.Bar * template.bars)
             timelineBox.loopArea.enabled.setValue(true)
-            const pianoUnit = isDefined(piano)
+            const pianoUnit = salamanderReady
+                ? api.createInstrument(InstrumentFactories.Sampler, {name: "Piano"})
+                : isDefined(piano)
                 ? api.createInstrument(InstrumentFactories.Soundfont, {
                     name: "Piano",
                     attachment: boxGraph.findBox<SoundfontFileBox>(UUID.parse(piano.uuid))
@@ -71,18 +80,31 @@ export namespace SongTemplates {
             const synthUnit = api.createInstrumentAt(InstrumentFactories.Vaporisateur,
                 {before: Option.None, parent: Option.None})
             synthUnit.instrumentBox.label.setValue("Synth")
-            const drumUnit = api.createInstrument(InstrumentFactories.Playfield, {name: "Drums"})
-            const playfield = asInstanceOf(drumUnit.instrumentBox, PlayfieldDeviceBox)
-            DrumPads.forEach(([note, factory]) => api.createPlayfieldPad(playfield, note, factory))
+            const drumUnit = drumsReady
+                ? api.createInstrument(InstrumentFactories.Sampler, {name: "Drums"})
+                : api.createInstrument(InstrumentFactories.Playfield, {name: "Drums"})
+            if (!drumsReady) {
+                const playfield = asInstanceOf(drumUnit.instrumentBox, PlayfieldDeviceBox)
+                DrumPads.forEach(([note, factory]) => api.createPlayfieldPad(playfield, note, factory))
+            }
+            heroBoxes.piano = salamanderReady ? asInstanceOf(pianoUnit.instrumentBox, SamplerDeviceBox) : undefined
+            heroBoxes.drums = drumsReady ? asInstanceOf(drumUnit.instrumentBox, SamplerDeviceBox) : undefined
             const focus = template.focus === "Drums" ? drumUnit : pianoUnit
             project.audioUnitSelection.deselectAll()
             project.audioUnitSelection.select(focus.audioUnitBox)
             project.userEditingManager.audioUnit.edit(focus.audioUnitBox.editing)
         })
+        if (isDefined(heroBoxes.piano) || isDefined(heroBoxes.drums)) {
+            const {SamplerImporter} = await import("@/ui/devices/instruments/SamplerDeviceEditor/SamplerImporter")
+            await Promise.all([
+                isDefined(heroBoxes.piano) ? SamplerImporter.loadSalamander(service, heroBoxes.piano) : Promise.resolve(),
+                isDefined(heroBoxes.drums) ? SamplerImporter.loadHeroDrums(service, heroBoxes.drums) : Promise.resolve()
+            ])
+        }
         service.projectProfileService.autosave().then()
         RuntimeNotifier.notify({
             message: `${template.name} ready: Piano, Synth and Drums at ${template.bpm} BPM in ${template.keyLabel}, ` +
-                `${template.bars}-bar cycle on${isDefined(piano) ? "" : " (piano download unavailable, synth piano instead)"}. ` +
+                `${template.bars}-bar cycle on${salamanderReady ? " with Salamander Grand" : isDefined(piano) ? "" : " (piano download unavailable, synth piano instead)"}${drumsReady ? " and Big Rusty Drums" : ""}. ` +
                 "Tap Keyboard or Pads and play; it autosaves as you go.",
             icon: "Info"
         })

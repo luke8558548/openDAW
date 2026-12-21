@@ -2,7 +2,7 @@
 // Samples: Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0
 // (https://creativecommons.org/licenses/by/3.0/), via the sfzinstruments
 // mirror pinned below. No audio is committed to this repository; CI
-// downloads the pinned FLACs, transcodes a 3-velocity-layer tier to Opus
+// downloads the pinned FLACs, transcodes a 6-velocity-layer tier to Opus
 // and writes it next to the built app under dist/salamander/.
 import {execFile} from "node:child_process"
 import {createHash} from "node:crypto"
@@ -14,7 +14,7 @@ import {promisify} from "node:util"
 const run = promisify(execFile)
 const Commit = "3382bf9496bba2486f5ab0de55a264d1dfc38404"
 const Source = `https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/${Commit}/Samples`
-const Layers = [4, 9, 14]
+const Layers = [2, 5, 8, 11, 14, 16]
 const NoteNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 const nameOf = midi => `${NoteNames[midi % 12]}${Math.floor(midi / 12) - 1}`
 const roots = []
@@ -105,5 +105,5 @@ await writeFile(join(outDir, "CREDITS.txt"),
     `Licensed under Creative Commons Attribution 3.0 Unported (CC BY 3.0):\n` +
     `https://creativecommons.org/licenses/by/3.0/\n` +
     `Source samples: ${manifest.source}\n` +
-    `This tier is a transcoded subset (3 of 16 velocity layers, Opus) made for Tablet DAW.\n`)
+    `This tier is a transcoded subset (6 of 16 velocity layers, Opus) made for Tablet DAW.\n`)
 console.log(`Salamander tier: ${files.length} files, ${(manifest.totalBytes / 1048576).toFixed(1)} MiB`)

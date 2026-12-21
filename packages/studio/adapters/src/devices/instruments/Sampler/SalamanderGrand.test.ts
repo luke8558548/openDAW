@@ -4,7 +4,7 @@ import {SalamanderGrand} from "./SalamanderGrand"
 const manifest = (): SalamanderGrand.Manifest => {
     const files: Array<SalamanderGrand.TierFile> = []
     for (let root = 21; root <= 108; root += 3) {
-        for (const layer of [4, 9, 14]) {
+        for (const layer of [2, 5, 8, 11, 14, 16]) {
             files.push({kind: "note", root, layer, file: `n${root}v${layer}.opus`, bytes: 100})
         }
         if (root <= 87) {files.push({kind: "release", root, layer: 0, file: `rel${root}.opus`, bytes: 10})}
@@ -17,16 +17,16 @@ const manifest = (): SalamanderGrand.Manifest => {
 describe("SalamanderGrand", () => {
     it("loads the medium layer first, middle-out, so the keyboard plays early", () => {
         const ordered = SalamanderGrand.loadOrder(manifest())
-        expect(ordered.slice(0, 30).every(file => file.kind === "note" && file.layer === 9)).toBe(true)
+        expect(ordered.slice(0, 30).every(file => file.kind === "note" && file.layer === 8)).toBe(true)
         expect(Math.abs(ordered[0].root - 60)).toBeLessThanOrEqual(3)
         expect(ordered.at(-1)?.kind).toBe("resonance")
     })
-    it("covers every piano key at every velocity with three layers", () => {
+    it("covers every piano key at every velocity with six layers", () => {
         const tier = manifest()
         const instrument = SalamanderGrand.instrument(tier, new Set(tier.files.map(file => file.file)))
         const notes = instrument.zones.filter(zone => zone.group === 0)
         for (let key = 21; key <= 108; key++) {
-            for (const velocity of [1, 46, 47, 94, 95, 127]) {
+            for (const velocity of [1, 21, 22, 42, 43, 63, 64, 84, 85, 106, 107, 127]) {
                 const hits = notes.filter(zone => key >= zone.keyLow && key <= zone.keyHigh
                     && velocity >= zone.velocityLow && velocity <= zone.velocityHigh)
                 expect(hits.length, `key ${key} velocity ${velocity}`).toBe(1)
@@ -44,7 +44,7 @@ describe("SalamanderGrand", () => {
     })
     it("a partial load (medium layer only) still zones the whole keyboard", () => {
         const tier = manifest()
-        const loaded = new Set(tier.files.filter(file => file.layer === 9).map(file => file.file))
+        const loaded = new Set(tier.files.filter(file => file.layer === 8).map(file => file.file))
         const instrument = SalamanderGrand.instrument(tier, loaded)
         expect(instrument.zones.length).toBe(30)
         expect(Math.min(...instrument.zones.map(zone => zone.keyLow))).toBe(21)

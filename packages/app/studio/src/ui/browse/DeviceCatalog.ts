@@ -334,20 +334,20 @@ export namespace DeviceCatalog {
     // Tablet DAW fork: hero piano, streamed per note from this site (see SalamanderGrand)
     const salamanderEntry = (player: Stock): DeviceEntry => ({
         key: "salamander-grand", kind: "soundfont", local: false, name: SalamanderGrand.Name,
-        brief: "Yamaha C5 grand piano - soft, medium and loud layers, plays while it loads",
+        brief: "Yamaha C5 grand piano - six soft-to-loud layers, plays while it loads",
         caption: `Sampled grand piano (plays in ${player.name})`,
-        description: `${SalamanderGrand.Credit}. Three velocity layers across the whole keyboard, ` +
-            "hammer-noise and string-resonance releases, long natural decay. The medium layer loads " +
+        description: `${SalamanderGrand.Credit}. Six velocity layers across the whole keyboard, ` +
+            "hammer-noise and string-resonance releases, long natural decay. A middle layer loads " +
             "first so you can play straight away; the rest follows in the background.",
         icon: player.icon, iconUrl: Option.None, deviceKey: player.key,
         facts: [
             {label: "Author", value: "Alexander Holm"},
             {label: "License", value: "CC BY 3.0"},
-            {label: "Size", value: Bytes.toString(19183467)},
+            {label: "Size", value: Bytes.toString(36000000)},
             {label: "Stored", value: "Tablet DAW (streams per note)"}
         ],
         tags: ["piano", "grand piano", "keys", "soundfont"], preset: Option.None, bundle: Option.None,
-        download: Option.wrap({size: 19183467, stored: () => Promise.resolve(false)}),
+        download: Option.wrap({size: 36000000, stored: () => Promise.resolve(false)}),
         prepare: async () => {
             const created: { box: Option<SamplerDeviceBox> } = {box: Option.None}
             return {
