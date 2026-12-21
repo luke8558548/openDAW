@@ -399,3 +399,5 @@ climb; once it says playable, play soft near the top of keys vs firm low
 taps (tone should change, not just volume), chords with Sustain on, lift
 fingers and listen for the ring + faint hammer/resonance on release,
 play low A and high notes for decay length. Compare with Upright Piano.
+
+Pass 24: piano sample rings naturally (immediate note-off, long release). Hero queue next: Surge/OB-Xf curated presets, Virtuosity/Karoryfer drums.
