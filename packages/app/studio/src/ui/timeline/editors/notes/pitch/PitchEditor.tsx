@@ -21,7 +21,7 @@ import {CanvasPainter, Project, StudioPreferences, TimelineRange} from "@opendaw
 import {PitchPositioner} from "./PitchPositioner.ts"
 import {Snapping} from "@/ui/timeline/Snapping.ts"
 import {Scroller} from "@/ui/components/Scroller.tsx"
-import {createNotePitchPainter} from "@/ui/timeline/editors/notes/pitch/PitchPainter.ts"
+import {createNotePitchPainter, ghostNotesVisible} from "@/ui/timeline/editors/notes/pitch/PitchPainter.ts"
 import {installCursor} from "@/ui/hooks/cursor.ts"
 import {SelectionRectangle} from "@/ui/timeline/SelectionRectangle.tsx"
 import {installAutoScroll} from "@/ui/AutoScroll.ts"
@@ -80,7 +80,8 @@ export const PitchEditor = ({
     const locator = createPitchSelectionLocator(reader, range, positioner.valueAxis, capturing)
     const hoverGroup = lifecycle.own(new MutableObservableOption<NoteEventGroupBox>())
     const pitchPainter = createNotePitchPainter(
-        {canvas, modifyContext, positioner, scale, range, snapping, reader, hoverGroup})
+        {canvas, modifyContext, positioner, scale, range, snapping, reader, hoverGroup,
+            rootBoxAdapter: project.rootBoxAdapter})
     const renderer = lifecycle.own(new CanvasPainter(canvas, painter => {
         if (isNotNull(previewNote)) {
             const position = previewNote.position
@@ -356,6 +357,7 @@ export const PitchEditor = ({
         reader.subscribeChange(renderer.requestUpdate),
         modifyContext.subscribeUpdate(renderer.requestUpdate),
         hoverGroup.subscribe(renderer.requestUpdate),
+        ghostNotesVisible.subscribe(renderer.requestUpdate),
         Events.subscribe(canvas, "pointermove", event => {
             canvas.focus({preventScroll: true})
             const target = capturing.captureEvent(event)

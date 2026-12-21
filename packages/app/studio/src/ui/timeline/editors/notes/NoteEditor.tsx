@@ -39,6 +39,7 @@ import {NoteEditorShortcuts} from "@/ui/shortcuts/NoteEditorShortcuts"
 import {NoteGrouping} from "@/ui/timeline/editors/notes/NoteGrouping.ts"
 import {EditWrapper} from "@/ui/wrapper/EditWrapper.ts"
 import {NoteDrawDefaults} from "@/ui/timeline/editors/notes/NoteDrawDefaults.ts"
+import {ghostNotesVisible} from "@/ui/timeline/editors/notes/pitch/PitchPainter.ts"
 
 const className = Html.adoptStyleSheet(css, "NoteEditor")
 
@@ -328,6 +329,12 @@ export const NoteEditor =
                             }
                         }}>Delete</button>
                         <button className="typing-keys" onclick={(event: MouseEvent) => toggleTypingKeys(event.currentTarget as HTMLButtonElement)}>Typing Keys: Off</button>
+                        <button onclick={(event: MouseEvent) => {
+                            ghostNotesVisible.setValue(!ghostNotesVisible.getValue())
+                            ;(event.currentTarget as HTMLButtonElement).textContent =
+                                ghostNotesVisible.getValue() ? "Ghosts: On" : "Ghosts: Off"
+                            range.moveToUnit(range.unitMin)
+                        }}>{ghostNotesVisible.getValue() ? "Ghosts: On" : "Ghosts: Off"}</button>
                         <span className="tools-hint">Acts on selected notes, or all if none selected · Strum spreads a chord · Chop repeats in 16ths · Glue joins to the next same note · Flam adds a grace note · Tap: add · Drag: move · Long-press: delete</span>
                     </div>
                 )}
