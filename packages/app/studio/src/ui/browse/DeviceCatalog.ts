@@ -3,7 +3,8 @@ import {Box} from "@opendaw/lib-box"
 import {IconSymbol} from "@opendaw/studio-enums"
 import {SamplerDeviceBox, WclapDeviceBox, WclapInstrumentBox, WclapMidiEffectBox} from "@opendaw/studio-boxes"
 import {
-    HeroDrums, InstrumentFactories, InstrumentFactory, PresetDecoder, SalamanderGrand, ScriptCompiler, Soundfont
+    HeroDrums, InstrumentFactories, InstrumentFactory, JazzDrums, PresetDecoder, SalamanderGrand, ScriptCompiler,
+    Soundfont, SteinwayGrand
 } from "@opendaw/studio-adapters"
 import {EffectFactories, EffectFactory, PresetEntry, Project, SampleStorage, SoundfontStorage, WclapBoxes, WclapStates,
     WclapStorage} from "@opendaw/studio-core"
@@ -404,6 +405,80 @@ export namespace DeviceCatalog {
         }
     })
 
+    // Tablet DAW fork: second grand, streamed per note from this site (see SteinwayGrand)
+    const steinwayEntry = (player: Stock): DeviceEntry => ({
+        key: "steinway-b-grand", kind: "soundfont", local: false, name: SteinwayGrand.Name,
+        brief: "Steinway B grand piano - three soft-to-loud layers, plays while it loads",
+        caption: `Sampled grand piano (plays in ${player.name})`,
+        description: `${SteinwayGrand.Credit}. Three velocity layers across the whole keyboard ` +
+            "with key-release damper sounds and long natural decay, a brighter and closer " +
+            "alternative to the Salamander. A middle layer loads first so you can play straight away.",
+        icon: player.icon, iconUrl: Option.None, deviceKey: player.key,
+        facts: [
+            {label: "Author", value: "Versilian Studios (VCSL)"},
+            {label: "License", value: "CC0"},
+            {label: "Size", value: Bytes.toString(25300000)},
+            {label: "Stored", value: "Tablet DAW (streams per note)"}
+        ],
+        tags: ["piano", "grand piano", "keys", "soundfont"], preset: Option.None, bundle: Option.None,
+        download: Option.wrap({size: 25300000, stored: () => Promise.resolve(false)}),
+        prepare: async () => {
+            const created: { box: Option<SamplerDeviceBox> } = {box: Option.None}
+            return {
+                offersTimeline: false,
+                apply: (project, slot) => {
+                    created.box = DeviceSlot.placeInstrument(project, slot, InstrumentFactories.Sampler)
+                        .map(box => asInstanceOf(box, SamplerDeviceBox))
+                    return created.box.nonEmpty()
+                },
+                settle: async service => {
+                    const {SamplerImporter} = await import("@/ui/devices/instruments/SamplerDeviceEditor/SamplerImporter")
+                    await created.box.match({
+                        none: () => Promise.resolve(),
+                        some: box => SamplerImporter.loadSteinway(service, box)
+                    })
+                }
+            }
+        }
+    })
+
+    // Tablet DAW fork: jazz kit, streamed per piece from this site (see JazzDrums)
+    const jazzDrumsEntry = (player: Stock): DeviceEntry => ({
+        key: "virtuosity-jazz-drums", kind: "soundfont", local: false, name: JazzDrums.Name,
+        brief: "Jazz kit with sticks - velocity layers and round-robins, plays while it loads",
+        caption: `Sampled drum kit (plays in ${player.name})`,
+        description: `${JazzDrums.Credit}. Kick, snare, rimshot, hats, toms, crash, sizzle, ` +
+            "ride, flat ride, tambourine and cowbell on the GM pad notes, four velocity layers " +
+            "with round-robin hits, hats choke each other. Kick, snare, hats and ride load first.",
+        icon: player.icon, iconUrl: Option.None, deviceKey: player.key,
+        facts: [
+            {label: "Author", value: "Versilian Studios / Karoryfer"},
+            {label: "License", value: "CC0"},
+            {label: "Size", value: Bytes.toString(5130000)},
+            {label: "Stored", value: "Tablet DAW (streams per piece)"}
+        ],
+        tags: ["drums", "drum kit", "jazz", "e-kit", "percussion", "soundfont"], preset: Option.None, bundle: Option.None,
+        download: Option.wrap({size: 5130000, stored: () => Promise.resolve(false)}),
+        prepare: async () => {
+            const created: { box: Option<SamplerDeviceBox> } = {box: Option.None}
+            return {
+                offersTimeline: false,
+                apply: (project, slot) => {
+                    created.box = DeviceSlot.placeInstrument(project, slot, InstrumentFactories.Sampler)
+                        .map(box => asInstanceOf(box, SamplerDeviceBox))
+                    return created.box.nonEmpty()
+                },
+                settle: async service => {
+                    const {SamplerImporter} = await import("@/ui/devices/instruments/SamplerDeviceEditor/SamplerImporter")
+                    await created.box.match({
+                        none: () => Promise.resolve(),
+                        some: box => SamplerImporter.loadJazzDrums(service, box)
+                    })
+                }
+            }
+        }
+    })
+
     export const entriesFor = (slot: DeviceSlot, {presets, scripts, wclaps, soundfonts}: Sources): ReadonlyArray<DeviceEntry> => {
         const category = DeviceSlot.categoryOf(slot)
         const stocks = stocksFor(slot)
@@ -437,7 +512,9 @@ export namespace DeviceCatalog {
                 const player = stockByKey.get("Sampler")
                 return isDefined(player) ? [soundfontEntry(source, player)] : []
             }),
-            ...(isDefined(samplerStock) ? [salamanderEntry(samplerStock), heroDrumsEntry(samplerStock)] : []),
+            ...(isDefined(samplerStock)
+                ? [salamanderEntry(samplerStock), heroDrumsEntry(samplerStock),
+                    steinwayEntry(samplerStock), jazzDrumsEntry(samplerStock)] : []),
             ...(stockByKey.has(wclapStock)
                 ? wclaps.filter(({info}) => WclapDescriber.kindOf(info) === wclapKind).map(wclap => wclapEntry(wclap, wclapKind))
                 : [])

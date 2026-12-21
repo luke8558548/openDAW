@@ -3,8 +3,8 @@ import {Files} from "@opendaw/lib-dom"
 import {Promises} from "@opendaw/lib-runtime"
 import {AudioFileBox, SamplerDeviceBox} from "@opendaw/studio-boxes"
 import {
-    HeroDrums, InstrumentFactories, SalamanderGrand, Sample, SamplerDeviceBoxAdapter, SamplerImport, SamplerSfz,
-    SamplerSoundfont, SamplerZones, Soundfont, SoundfontBank
+    HeroDrums, InstrumentFactories, JazzDrums, SalamanderGrand, Sample, SamplerDeviceBoxAdapter, SamplerImport,
+    SamplerSfz, SamplerSoundfont, SamplerZones, Soundfont, SoundfontBank, SteinwayGrand
 } from "@opendaw/studio-adapters"
 import {ExternalLib, Project, ResourceStructures, SampleStorage, SoundfontLoading, StructureFile} from "@opendaw/studio-core"
 import {StudioService} from "@/service/StudioService"
@@ -354,6 +354,151 @@ export namespace SamplerImporter {
         await structureFile.save(ResourceStructures.place(structure, [Folder, HeroDrums.Name], uuids))
         if (done.failed > 0) {
             await RuntimeNotifier.info({headline: "Hero Drums Partly Loaded",
+                message: `${done.failed} of ${ordered.length} samples could not be loaded. Pick the kit again when the connection is back.`})
+        }
+    }
+
+    // Tablet DAW fork: the Steinway B tier streams in stages like the Salamander.
+    // The medium velocity layer lands first and the whole keyboard plays; loud/soft
+    // layers and key releases follow without blocking the first note.
+    export const loadSteinway = async (service: StudioService, device: SamplerDeviceBox): Promise<void> => {
+        const {project} = service
+        const fetched = await Promises.tryCatch(fetch(SteinwayGrand.ManifestUrl)
+            .then(response => response.ok ? response.json() : Promise.reject(new Error(`${response.status}`))))
+        if (fetched.status === "rejected") {
+            await RuntimeNotifier.info({
+                headline: "Steinway B Not Loaded",
+                message: "The piano samples could not be reached. Check the connection and pick it again."
+            })
+            return
+        }
+        const manifest = fetched.value as SteinwayGrand.Manifest
+        const ordered = SteinwayGrand.loadOrder(manifest)
+        const stored: Array<Optional<Sample>> = ordered.map(() => undefined)
+        const loaded = new Set<string>()
+        const progress = new DefaultObservableValue(0.0)
+        const dialog = Dialogs.progress({headline: "Loading Steinway B", message: SteinwayGrand.Credit, progress})
+        const done = {bytes: 0, failed: 0, applied: false}
+        const apply = (): void => {
+            if (!device.isAttached()) {return}
+            const instrument = SteinwayGrand.instrument(manifest, loaded)
+            project.editing.modify(() => {
+                applyPrepared(project, device, {instrument, stored})
+                SamplerZones.crossfade(SamplerZones.zonesOf(device))
+            }, false)
+            done.applied = true
+        }
+        const loadOne = async (file: SteinwayGrand.TierFile, index: int): Promise<void> => {
+            const result = await Promises.tryCatch(fetch(SteinwayGrand.FileUrl(file.file))
+                .then(response => response.ok ? response.arrayBuffer()
+                    : Promise.reject(new Error(`${response.status}`)))
+                .then(arrayBuffer => service.sampleService.importFile(
+                    {name: `Steinway ${file.file}`, arrayBuffer, bpm: 0})))
+            if (result.status === "resolved") {
+                stored[index] = result.value
+                loaded.add(file.file)
+                project.trackUserCreatedSample(UUID.parse(result.value.uuid))
+            } else {
+                done.failed++
+                console.warn(`Steinway sample failed: ${file.file}`, result.error)
+            }
+            done.bytes += file.bytes
+            progress.setValue(done.bytes / manifest.totalBytes)
+            dialog.message = done.applied
+                ? `Playable now - adding soft/loud layers and releases (${Math.round(done.bytes / manifest.totalBytes * 100)}%)`
+                : `${SteinwayGrand.Credit} (${Math.round(done.bytes / manifest.totalBytes * 100)}%)`
+        }
+        const loadStage = async (files: ReadonlyArray<readonly [SteinwayGrand.TierFile, int]>): Promise<void> => {
+            const queue = [...files]
+            await Promise.all(Array.from({length: 4}, async () => {
+                while (queue.length > 0 && device.isAttached()) {
+                    const next = queue.shift()
+                    if (isDefined(next)) {await loadOne(next[0], next[1])}
+                }
+            }))
+        }
+        const indexed = ordered.map((file, index) => [file, index] as const)
+        await loadStage(indexed.filter(([file]) => file.kind === "note" && file.layer === SteinwayGrand.FirstLayer))
+        if (loaded.size > 0) {apply()}
+        await loadStage(indexed.filter(([file]) => !(file.kind === "note" && file.layer === SteinwayGrand.FirstLayer)))
+        dialog.terminate()
+        if (loaded.size > 0) {apply()}
+        const uuids = stored.filter(isDefined).map(sample => sample.uuid)
+        const structureFile = SampleStorage.get().structure
+        const structure = (await structureFile.load()).unwrapOrElse(StructureFile.Empty)
+        await structureFile.save(ResourceStructures.place(structure, [Folder, SteinwayGrand.Name], uuids))
+        if (done.failed > 0) {
+            await RuntimeNotifier.info({
+                headline: "Steinway B Partly Loaded",
+                message: `${done.failed} of ${ordered.length} samples could not be loaded, so some notes or ` +
+                    "layers are missing. Pick the piano again when the connection is back to fill the gaps."
+            })
+        }
+    }
+
+    // Tablet DAW fork: Virtuosity jazz kit tier streams kick/snare/hats/ride first, then the rest.
+    export const loadJazzDrums = async (service: StudioService, device: SamplerDeviceBox): Promise<void> => {
+        const {project} = service
+        const fetched = await Promises.tryCatch(fetch(JazzDrums.ManifestUrl)
+            .then(response => response.ok ? response.json() : Promise.reject(new Error(`${response.status}`))))
+        if (fetched.status === "rejected") {
+            await RuntimeNotifier.info({headline: "Jazz Drums Not Loaded",
+                message: "The drum samples could not be reached. Check the connection and pick it again."})
+            return
+        }
+        const manifest = fetched.value as JazzDrums.Manifest
+        const ordered = JazzDrums.loadOrder(manifest)
+        const stored: Array<Optional<Sample>> = ordered.map(() => undefined)
+        const loaded = new Set<string>()
+        const progress = new DefaultObservableValue(0.0)
+        const dialog = Dialogs.progress({headline: "Loading Virtuosity Jazz Drums", message: JazzDrums.Credit, progress})
+        const done = {bytes: 0, failed: 0, applied: false}
+        const apply = (): void => {
+            if (!device.isAttached()) {return}
+            project.editing.modify(() => applyPrepared(project, device,
+                {instrument: JazzDrums.instrument(manifest, loaded), stored}), false)
+            done.applied = true
+        }
+        const loadOne = async (file: JazzDrums.TierFile, index: int): Promise<void> => {
+            const result = await Promises.tryCatch(fetch(JazzDrums.FileUrl(file.file))
+                .then(response => response.ok ? response.arrayBuffer()
+                    : Promise.reject(new Error(`${response.status}`)))
+                .then(arrayBuffer => service.sampleService.importFile(
+                    {name: `Jazz Drums ${file.file}`, arrayBuffer, bpm: 0})))
+            if (result.status === "resolved") {
+                stored[index] = result.value
+                loaded.add(file.file)
+                project.trackUserCreatedSample(UUID.parse(result.value.uuid))
+            } else {done.failed++; console.warn(`Jazz drum sample failed: ${file.file}`, result.error)}
+            done.bytes += file.bytes
+            progress.setValue(done.bytes / manifest.totalBytes)
+            dialog.message = done.applied
+                ? `Playable now - adding toms, crashes and percussion (${Math.round(done.bytes / manifest.totalBytes * 100)}%)`
+                : `${JazzDrums.Credit} (${Math.round(done.bytes / manifest.totalBytes * 100)}%)`
+        }
+        const loadStage = async (files: ReadonlyArray<readonly [JazzDrums.TierFile, int]>): Promise<void> => {
+            const queue = [...files]
+            await Promise.all(Array.from({length: 4}, async () => {
+                while (queue.length > 0 && device.isAttached()) {
+                    const next = queue.shift()
+                    if (isDefined(next)) {await loadOne(next[0], next[1])}
+                }
+            }))
+        }
+        const indexed = ordered.map((file, index) => [file, index] as const)
+        const core = (file: JazzDrums.TierFile): boolean =>
+            ["kick", "snare", "closed-hat", "open-hat", "ride"].includes(file.piece)
+        await loadStage(indexed.filter(([file]) => core(file)))
+        if (loaded.size > 0) {apply()}
+        await loadStage(indexed.filter(([file]) => !core(file)))
+        dialog.terminate()
+        if (loaded.size > 0) {apply()}
+        const uuids = stored.filter(isDefined).map(sample => sample.uuid)
+        const structureFile = SampleStorage.get().structure
+        const structure = (await structureFile.load()).unwrapOrElse(StructureFile.Empty)
+        await structureFile.save(ResourceStructures.place(structure, [Folder, JazzDrums.Name], uuids))
+        if (done.failed > 0) {
+            await RuntimeNotifier.info({headline: "Jazz Drums Partly Loaded",
                 message: `${done.failed} of ${ordered.length} samples could not be loaded. Pick the kit again when the connection is back.`})
         }
     }
