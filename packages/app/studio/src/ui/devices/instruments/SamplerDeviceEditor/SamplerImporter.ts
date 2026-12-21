@@ -505,12 +505,17 @@ export namespace SamplerImporter {
 
 
     // Tablet DAW fork: Hero 808 tier (synthesized in-project) streams core pads first;
-    // the bass loads its 25 tuned notes. Until the workflow tier step lands the
+    // the bass loads its 25 tuned notes in the chosen flavour (clean/saturated,
+    // short/long - all four are in the tier). Until the workflow tier step lands the
     // manifest is absent and this reports plainly instead of spinning.
     export const loadHero808 = async (service: StudioService, device: SamplerDeviceBox,
-                                      kind: Hero808.Kind): Promise<void> => {
+                                      kind: Hero808.Kind,
+                                      flavour: string = Hero808.BassFlavour,
+                                      decay: string = Hero808.BassDecay): Promise<void> => {
         const {project} = service
-        const name = kind === "kit" ? Hero808.KitName : Hero808.BassName
+        const label = `${flavour.charAt(0).toUpperCase()}${flavour.slice(1)} ` +
+            `${decay.charAt(0).toUpperCase()}${decay.slice(1)}`
+        const name = kind === "kit" ? Hero808.KitName : `${Hero808.BassName} · ${label}`
         const fetched = await Promises.tryCatch(fetch(Hero808.ManifestUrl)
             .then(response => response.ok ? response.json() : Promise.reject(new Error(`${response.status}`))))
         if (fetched.status === "rejected") {
@@ -518,8 +523,21 @@ export namespace SamplerImporter {
                 message: "The 808 samples could not be reached yet. Check the connection and pick it again."})
             return
         }
-        const manifest = fetched.value as Hero808.Manifest
+        const fetchedManifest = fetched.value as Hero808.Manifest
+        // Hero808 selects the saturated/long bass, so the chosen flavour's files are
+        // presented under those names; their file names (and fetches) stay untouched
+        const manifest: Hero808.Manifest = kind === "kit" ? fetchedManifest : {
+            ...fetchedManifest,
+            files: fetchedManifest.files
+                .filter(file => file.kind === "bass" && file.flavour === flavour && file.decay === decay)
+                .map(file => ({...file, flavour: Hero808.BassFlavour, decay: Hero808.BassDecay}))
+        }
         const ordered = Hero808.loadOrder(manifest, kind)
+        if (ordered.length === 0) {
+            await RuntimeNotifier.info({headline: `${name} Not Loaded`,
+                message: "That 808 flavour is not in the sample pack yet. Pick another flavour and try again."})
+            return
+        }
         const total = Hero808.totalBytes(manifest, kind)
         const stored: Array<Optional<Sample>> = ordered.map(() => undefined)
         const loaded = new Set<string>()
@@ -529,7 +547,7 @@ export namespace SamplerImporter {
         const apply = (): void => {
             if (!device.isAttached()) {return}
             project.editing.modify(() => applyPrepared(project, device,
-                {instrument: Hero808.instrument(manifest, loaded, kind), stored}), false)
+                {instrument: {...Hero808.instrument(manifest, loaded, kind), name}, stored}), false)
             done.applied = true
         }
         const loadOne = async (file: Hero808.TierFile, index: int): Promise<void> => {
