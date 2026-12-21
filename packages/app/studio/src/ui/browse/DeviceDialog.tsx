@@ -150,7 +150,7 @@ const relevanceOf = (entry: DeviceEntry, query: string): int => {
 // Tablet DAW fork: hero shortlist on touch - a few great piano/synth/drums, labelled plainly
 const heroOf = (entry: DeviceEntry): string => {
     const name = entry.name.toLowerCase()
-    if (entry.kind === "soundfont" && name.includes("upright piano")) {return "Hero Piano"}
+    if (entry.kind === "soundfont" && (name.includes("salamander") || name.includes("upright piano"))) {return "Hero Piano"}
     if (entry.kind === "device" && /^(vaporisateur|neon)$/.test(name)) {return "Hero Synth"}
     if (entry.kind === "wclap" && /^(surge xt|ob-xf)$/.test(name)) {return "Hero Synth"}
     if (/drum kit|e-kit/.test(name)) {return "Hero Drums"}
@@ -159,7 +159,9 @@ const heroOf = (entry: DeviceEntry): string => {
 const heroBriefOf = (entry: DeviceEntry): string => {
     switch (heroOf(entry)) {
         case "Hero Piano":
-            return "Warm upright piano - start here, plays across the whole keyboard"
+            return entry.name.toLowerCase().includes("salamander")
+                ? "Yamaha C5 grand - soft to loud layers, long ring, plays while it loads"
+                : "Warm upright piano - character piano, plays across the whole keyboard"
         case "Hero Synth":
             return "World-class synth - lush pads, keys and leads (Surge XT / OB-Xf download once)"
         case "Hero Drums":
@@ -171,9 +173,10 @@ const heroBriefOf = (entry: DeviceEntry): string => {
 const HeroesTag = "__heroes"
 const touchRank = (entry: DeviceEntry): int => {
     const hero = heroOf(entry)
-    if (hero === "Hero Piano") {return 0}
-    if (hero === "Hero Synth") {return 1}
-    if (hero === "Hero Drums") {return 2}
+    if (entry.name.toLowerCase().includes("salamander")) {return 0}
+    if (hero === "Hero Piano") {return 1}
+    if (hero === "Hero Synth") {return 2}
+    if (hero === "Hero Drums") {return 3}
     const text = [entry.name, ...entry.tags].join(" ").toLowerCase()
     if (text.includes("piano") && !/electric|toy/.test(text)) {return 3}
     if (/electric piano|keys|organ|clav|harpsichord/.test(text)) {return 4}

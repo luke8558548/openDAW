@@ -2,7 +2,9 @@ import {Arrays, asInstanceOf, Bytes, int, isDefined, Option, Optional, StringCom
 import {Box} from "@opendaw/lib-box"
 import {IconSymbol} from "@opendaw/studio-enums"
 import {SamplerDeviceBox, WclapDeviceBox, WclapInstrumentBox, WclapMidiEffectBox} from "@opendaw/studio-boxes"
-import {InstrumentFactories, InstrumentFactory, PresetDecoder, ScriptCompiler, Soundfont} from "@opendaw/studio-adapters"
+import {
+    InstrumentFactories, InstrumentFactory, PresetDecoder, SalamanderGrand, ScriptCompiler, Soundfont
+} from "@opendaw/studio-adapters"
 import {EffectFactories, EffectFactory, PresetEntry, Project, SampleStorage, SoundfontStorage, WclapBoxes, WclapStates,
     WclapStorage} from "@opendaw/studio-core"
 import {OpenSoundfontAPI} from "@/opendaw-api"
@@ -329,6 +331,43 @@ export namespace DeviceCatalog {
         }
     })
 
+    // Tablet DAW fork: hero piano, streamed per note from this site (see SalamanderGrand)
+    const salamanderEntry = (player: Stock): DeviceEntry => ({
+        key: "salamander-grand", kind: "soundfont", local: false, name: SalamanderGrand.Name,
+        brief: "Yamaha C5 grand piano - soft, medium and loud layers, plays while it loads",
+        caption: `Sampled grand piano (plays in ${player.name})`,
+        description: `${SalamanderGrand.Credit}. Three velocity layers across the whole keyboard, ` +
+            "hammer-noise and string-resonance releases, long natural decay. The medium layer loads " +
+            "first so you can play straight away; the rest follows in the background.",
+        icon: player.icon, iconUrl: Option.None, deviceKey: player.key,
+        facts: [
+            {label: "Author", value: "Alexander Holm"},
+            {label: "License", value: "CC BY 3.0"},
+            {label: "Size", value: Bytes.toString(19183467)},
+            {label: "Stored", value: "Tablet DAW (streams per note)"}
+        ],
+        tags: ["piano", "grand piano", "keys", "soundfont"], preset: Option.None, bundle: Option.None,
+        download: Option.wrap({size: 19183467, stored: () => Promise.resolve(false)}),
+        prepare: async () => {
+            const created: { box: Option<SamplerDeviceBox> } = {box: Option.None}
+            return {
+                offersTimeline: false,
+                apply: (project, slot) => {
+                    created.box = DeviceSlot.placeInstrument(project, slot, InstrumentFactories.Sampler)
+                        .map(box => asInstanceOf(box, SamplerDeviceBox))
+                    return created.box.nonEmpty()
+                },
+                settle: async service => {
+                    const {SamplerImporter} = await import("@/ui/devices/instruments/SamplerDeviceEditor/SamplerImporter")
+                    await created.box.match({
+                        none: () => Promise.resolve(),
+                        some: box => SamplerImporter.loadSalamander(service, box)
+                    })
+                }
+            }
+        }
+    })
+
     export const entriesFor = (slot: DeviceSlot, {presets, scripts, wclaps, soundfonts}: Sources): ReadonlyArray<DeviceEntry> => {
         const category = DeviceSlot.categoryOf(slot)
         const stocks = stocksFor(slot)
@@ -337,6 +376,7 @@ export namespace DeviceCatalog {
         const scriptHost = stockByKey.get(SpotlightCreate.scriptConfigs[scriptTarget])
         const wclapKind: WclapDescriber.Kind = category === "instrument" ? "instrument" : category === "audio-effect" ? "audio-effect" : "note-effect"
         const wclapStock = wclapKind === "note-effect" ? "WclapMidi" : "Wclap"
+        const samplerStock = category === "instrument" ? stockByKey.get("Sampler") : undefined
         return [
             ...stocks.map(deviceEntry),
             ...presets
@@ -361,6 +401,7 @@ export namespace DeviceCatalog {
                 const player = stockByKey.get("Sampler")
                 return isDefined(player) ? [soundfontEntry(source, player)] : []
             }),
+            ...(isDefined(samplerStock) ? [salamanderEntry(samplerStock)] : []),
             ...(stockByKey.has(wclapStock)
                 ? wclaps.filter(({info}) => WclapDescriber.kindOf(info) === wclapKind).map(wclap => wclapEntry(wclap, wclapKind))
                 : [])
