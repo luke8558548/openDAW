@@ -181,13 +181,12 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
                eq.highBell.gain.getValue(), eq.highShelf.gain.getValue()]
             : [0, 0, 0, 0, 0]
         const points = gains.map((gain, index) =>
-            `${8 + index * 21},${26 - Math.max(-12, Math.min(12, gain)) / 12 * 20}`).join(" ")
-        eqVisual.innerHTML = `<svg viewBox="0 0 100 52" style="width:100%;height:52px;display:block">` +
-            `<rect width="100" height="52" rx="6" fill="hsl(140,20%,10%)"/>` +
-            `<line x1="4" y1="26" x2="96" y2="26" stroke="rgba(255,255,255,0.25)"/>` +
+            `${8 + index * 21},${30 - Math.max(-12, Math.min(12, gain)) / 12 * 24}`).join(" ")
+        eqVisual.innerHTML = `<svg viewBox="0 0 100 64" style="width:100%;height:64px;display:block">` +
+            `<rect width="100" height="64" rx="6" fill="hsl(140,20%,10%)"/>` +
+            `<line x1="4" y1="30" x2="96" y2="30" stroke="rgba(255,255,255,0.25)"/>` +
             `<polyline fill="none" stroke="hsl(145,65%,55%)" stroke-width="2.5" points="${points}"/>` +
-            gains.map((gain, index) => `<circle cx="${8 + index * 21}" cy="${26 - Math.max(-12, Math.min(12, gain)) / 12 * 20}" r="4" fill="hsl(145,60%,45%)" stroke="white"/>`).join("") +
-            `<text x="50" y="48" fill="rgba(255,255,255,0.7)" font-size="9" text-anchor="middle">EQ</text></svg>`
+            `<text x="50" y="60" fill="rgba(255,255,255,0.7)" font-size="9" text-anchor="middle">EQ · tap to edit</text></svg>`
     }
     drawEqVisual()
     const eqTimer = window.setInterval(drawEqVisual, 1200)

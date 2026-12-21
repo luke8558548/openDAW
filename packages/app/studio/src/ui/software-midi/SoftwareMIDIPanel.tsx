@@ -57,8 +57,8 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
     const coarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches
     const numKeys = coarsePointer ? 25 : 18
     const pianoLayout = new PianoRollLayout(0, numKeys - 1, coarsePointer ? {
-        whiteKeys: {width: 56, height: 170},
-        blackKeys: {width: 36, height: 105}
+        whiteKeys: {width: 72, height: 240},
+        blackKeys: {width: 46, height: 150}
     } : {
         whiteKeys: {width: 23, height: 48},
         blackKeys: {width: 19, height: 24}
@@ -107,7 +107,9 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
         softwareMIDIInput.sendControlChange(64, owner.getValue() ? 127 : 0)))
     const midiIndicator: DomElement = <Icon symbol={IconSymbol.Connected}/>
     const velocityLabel: HTMLElement = <span className="velocity-label">Tap low on a key = loud, high = soft</span>
+    let fullVelocity = false
     const wheel = (label: string, onValue: (value: number) => void, spring: boolean): HTMLElement => {
+        let current = spring ? 0 : 0
         const strip: HTMLElement = <div className="wheel" style={{
             display: "flex", flexDirection: "column", alignItems: "center", gap: "0.3em",
             touchAction: "none", userSelect: "none"
@@ -123,19 +125,28 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
         }}/>
         track.append(thumb)
         const caption: HTMLElement = <span>{label}</span>
-        strip.append(track, caption)
+        const step = (delta: number): void => {
+            current = spring ? clamp(current + delta, -1, 1) : clamp(current + delta, 0, 1)
+            const ratio = spring ? 0.5 - current / 2 : 1 - current
+            thumb.style.top = `${ratio * Math.max(0, track.clientHeight - 32)}px`
+            onValue(current)
+        }
+        const plus: HTMLButtonElement = <button className="kb-button wheel-step" onclick={() => step(0.15)}>+</button>
+        const minus: HTMLButtonElement = <button className="kb-button wheel-step" onclick={() => step(-0.15)}>−</button>
+        strip.append(plus, track, minus, caption)
         const apply = (event: PointerEvent): void => {
             const rect = track.getBoundingClientRect()
             const ratio = clamp((event.clientY - rect.top) / rect.height, 0, 1)
             thumb.style.top = `${ratio * (rect.height - 32)}px`
-            onValue(spring ? (0.5 - ratio) * 2 : 1 - ratio)
+            current = spring ? (0.5 - ratio) * 2 : 1 - ratio
+            onValue(current)
         }
         track.addEventListener("pointerdown", event => {
             track.setPointerCapture(event.pointerId); apply(event); event.preventDefault()
         })
         track.addEventListener("pointermove", event => {if (event.buttons > 0) {apply(event)}})
         const release = (): void => {
-            if (spring) {thumb.style.top = "3.5rem"; onValue(0)}
+            if (spring) {thumb.style.top = "3.5rem"; current = 0; onValue(0)}
         }
         track.addEventListener("pointerup", release)
         track.addEventListener("pointercancel", release)
@@ -152,14 +163,16 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
     // keys only, other instruments get keys + chord pads (Luke feedback).
     let playMode = sessionStorage.getItem("tablet-play-mode") ?? "keyboard"
     const adaptToPatch = (label: string): void => {
-        const name = label.toLowerCase()
-        const isDrums = /drum|808|kit|rusty|virtuosity|percussion/.test(name)
+        void label
         // Pass 48: separate windows - Keyboard is keys only, Pads is pads only
         if (playMode === "pads") {
+            // Pass 50: Pads window is solid drum pads only - no chords, ever.
             pianoSection.style.display = "none"
-            chordSection.style.display = isDrums ? "none" : ""
+            chordSection.style.display = "none"
             drumSection.style.display = ""
+            wheels.style.display = "none"
         } else {
+            wheels.style.display = "flex"
             pianoSection.style.display = ""
             chordSection.style.display = "none"
             drumSection.style.display = "none"
@@ -217,8 +230,9 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                     <Icon symbol={IconSymbol.Checkbox}/>
                 </Checkbox>
             </div>
-            {coarsePointer && <button className="kb-button" onclick={() => octave.setValue(octave.getValue() - 1)}>Octave -</button>}
-            {coarsePointer && <button className="kb-button" onclick={() => octave.setValue(octave.getValue() + 1)}>Octave +</button>}
+            {coarsePointer && <button className="kb-button octave-step" onclick={() => octave.setValue(octave.getValue() - 1)}>Oct −</button>}
+            {coarsePointer && <button className="kb-button octave-step" onclick={() => octave.setValue(octave.getValue() + 1)}>Oct +</button>}
+            {coarsePointer && <button className="kb-button" onclick={(event: MouseEvent) => {fullVelocity = !fullVelocity; const b = event.currentTarget as HTMLElement; b.classList.toggle("active", fullVelocity); b.textContent = fullVelocity ? "Velocity 100 On" : "Velocity 100"}}>Velocity 100</button>}
             {coarsePointer && <button className="kb-button sustain-button" onpointerdown={(event: PointerEvent) => {
                 event.preventDefault()
                 sustain.setValue(!sustain.getValue())
@@ -259,14 +273,15 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             }}>{midiIndicator}</MenuButton>
         </div>
         {velocityLabel}
-        {wheels}
-        {pianoSection}
+        <div className="piano-row">{wheels}{pianoSection}</div>
         {chordSection}
         {drumSection}
         {coarsePointer && (
             <div className="drum-pads">
-                {([["Kick", 36], ["Snare", 38], ["Clap", 39], ["Closed Hat", 42],
-                    ["Open Hat", 46], ["Tom", 45], ["Crash", 49], ["Ride", 51]] as ReadonlyArray<readonly [string, int]>)
+                {([["Crash", 49], ["Ride", 51], ["Ride Bell", 53], ["China", 52],
+                    ["High Tom", 50], ["Mid Tom", 47], ["Low Tom", 45], ["Floor Tom", 43],
+                    ["Open Hat", 46], ["Closed Hat", 42], ["Pedal Hat", 44], ["Tambourine", 54],
+                    ["Kick", 36], ["Snare", 38], ["Clap", 39], ["Rimshot", 37]] as ReadonlyArray<readonly [string, int]>)
                     .map(([label, pitch]) => (
                         <button className="drum-pad"
                                 style={{touchAction: "none"}}
@@ -278,7 +293,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                                     pad.setPointerCapture(event.pointerId)
                                     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
                                     const depth = clamp((event.clientY - rect.top) / rect.height, 0, 1)
-                                    softwareMIDIInput.sendNoteOn(pitch, Math.min(1, 0.12 + Math.pow(depth, 1.9) * 0.88)); velocityLabel.textContent = `Velocity ${Math.round(Math.min(1, 0.12 + Math.pow(depth, 1.9) * 0.88) * 127)}`
+                                    const padVelocity = fullVelocity ? 100 / 127 : Math.min(1, 0.03 + Math.pow(depth, 3.0) * 0.97); softwareMIDIInput.sendNoteOn(pitch, padVelocity); velocityLabel.textContent = `Velocity ${Math.round(padVelocity * 127)}`
                                     ;(event.currentTarget as HTMLElement).classList.add("active")
                                 }}
                                 onpointerup={(event: PointerEvent) => {
@@ -344,8 +359,8 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                 const pressure = event.pressure > 0 && event.pressure < 1 ? event.pressure : 0
                 // Pass 46: much wider dynamics - top of key whispers, bottom
                 // of key hits hard; flat finger / pressure adds on top.
-                const velocity = Math.min(1, Math.max(0.04,
-                    0.05 + Math.pow(depth, 2.3) * 0.9 + contact * 0.22 + pressure * 0.25))
+                const velocity = fullVelocity ? 100 / 127 : Math.min(1, Math.max(0.02,
+                    0.02 + Math.pow(depth, 3.2) * 0.94 + contact * 0.3 + pressure * 0.3))
                 velocityLabel.textContent = `Velocity ${Math.round(velocity * 127)}`
                 softwareMIDIInput.sendNoteOn(pitch, velocity)
                 rect.classList.remove("sustained")
