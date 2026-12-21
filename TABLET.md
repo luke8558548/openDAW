@@ -490,3 +490,22 @@ Prev/Next, select audio region Region gain+/Fade, open Library + a menu.
 Test: edit piano with bass/pads present (ghosts visible, toggle), play keys
 without recording then Tools Capture, record cycle takes then Next take,
 open automation lane and tap Swell.
+- Pass 45 (2026-12-21 overnight, Luke authorised): Tools gains touch marquee,
+  track grouping and a fuller take/playlist picker, all in TabletViewBar.
+  Marquee select arms a one-shot overlay: drag a box over the timeline and
+  regions inside select live (rows from the track elements, time from the
+  timeline range); a tap cancels and restores the old selection. Note marquee
+  already exists in the piano roll, so this covers regions. Group tracks /
+  Ungroup use the real group-bus engine; Group mute/solo/vol -/+ act on every
+  member track of the selected track's group (headers show the state, volume
+  moves relative so balance is kept, one undo step each). Take picker:
+  Prev/Next take (comp) in take-number order on the anchor take's own track
+  with "take X of N" feedback, Mark best take (star moves, never duplicates),
+  Hear all takes layered, Delete other takes (keeps the heard/starred take,
+  undo restores). Playlist: Prev/Next region steps through the selected
+  region's track (or selected tracks), selecting each and moving the playhead
+  there, with "region X of N" feedback and end-of-list notes.
+Test: Tools Marquee select, drag a box across two tracks (both regions
+select, tap cancels); select piano+bass headers, Group tracks, then Group
+mute/vol +; record cycle takes, Prev/Next take, Mark best, Hear all, Delete
+other takes; tap a region then Next region repeatedly to the end.
