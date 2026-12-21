@@ -82,7 +82,7 @@ export namespace SalamanderGrand {
                 {label: "Release", roundRobin: 0, choke: 0, trigger: 1}
             ],
             zones,
-            envelope: {delay: 0, attack: 0.001, hold: 0, decay: 8.0, sustain: 1.0, release: 1.8},
+            envelope: {delay: 0, attack: 0.001, hold: 0, decay: 8.0, sustain: 1.0, release: 4.5},
             filter: undefined
         }
     }
