@@ -3,7 +3,7 @@
 // Cloud content and wclap plugin pages are never cached here (wclap has its
 // own scoped worker). Cached responses keep their COOP/COEP headers, so
 // cross-origin isolation (SharedArrayBuffer/AudioWorklet) survives offline.
-const CACHE = "tablet-daw-v23"
+const CACHE = "tablet-daw-v26"
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/favicon.svg", "/logo.png"]
 
 self.addEventListener("install", event => {
