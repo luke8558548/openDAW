@@ -304,3 +304,18 @@ component
         padding: 0 1.2em
         border-radius: 0.7em
         font-size: 1.05em
+
+@media (pointer: coarse)
+  component
+    > div.card
+      > h2, > span.caption, > div.tags
+        display: none
+      > p.description
+        font-size: 1em
+        line-height: 1.4
+    > div.list > div.rows > div.entry > span.brief
+      overflow: hidden
+      text-overflow: ellipsis
+      white-space: nowrap
+      opacity: 0.75
+      font-size: 0.9em
