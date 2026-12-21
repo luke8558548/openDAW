@@ -126,7 +126,7 @@ const isVisible = (entry: DeviceEntry): boolean => {
         case "script":
             return filter.showScripts.getValue() && filter.showStock.getValue()
         case "wclap":
-            // Tablet DAW fork: only hero synths (Surge XT, OB-Xf) on touch, no plugin clutter
+            // Tablet DAW fork: only hero synths/bass (Surge XT, OB-Xf, MNO) on touch, no plugin clutter
             if (coarsePointer && heroOf(entry) === "") {return false}
             return filter.showWclaps.getValue() && (entry.local ? filter.showUser.getValue() : filter.showStock.getValue())
         case "soundfont":
@@ -153,6 +153,7 @@ const heroOf = (entry: DeviceEntry): string => {
     const name = entry.name.toLowerCase()
     if (entry.kind === "soundfont" && (name.includes("salamander") || name.includes("upright piano"))) {return "Hero Piano"}
     if (entry.kind === "device" && /^(vaporisateur|neon)$/.test(name)) {return "Hero Synth"}
+    if (entry.kind === "wclap" && name === "mno") {return "Hero Bass"}
     if (entry.kind === "wclap" && /^(surge xt|ob-xf)$/.test(name)) {return "Hero Synth"}
     if (name.includes("big rusty") || /drum kit|e-kit/.test(name)) {return "Hero Drums"}
     return ""
@@ -170,6 +171,8 @@ const heroBriefOf = (entry: DeviceEntry): string => {
             if (name === "vaporisateur") {return "Hero Synth: instant built-in synth, no download - great for quick ideas"}
             return "Hero Synth: instant built-in synth, no download - bright keys and leads"
         }
+        case "Hero Bass":
+            return "Moog-style mono bass - fat analog low end, glide between notes, made for basslines and leads, downloads once (~1 MB). For more Moog flavour try Surge XT Bass presets (ladder filter)"
         case "Hero Drums":
             return entry.name.toLowerCase().includes("big rusty")
                 ? "Real recorded kit - velocity layers, round-robins, hats choke, plays while it loads"
@@ -184,8 +187,9 @@ const touchRank = (entry: DeviceEntry): int => {
     const name = entry.name.toLowerCase()
     if (name.includes("salamander")) {return 0}
     if (name.includes("big rusty")) {return 1}
-    if (name === "surge xt") {return 2}
-    if (name === "ob-xf") {return 3}
+    if (name === "mno") {return 2}
+    if (name === "surge xt") {return 3}
+    if (name === "ob-xf") {return 4}
     if (hero === "Hero Piano") {return 4}
     if (hero === "Hero Synth") {return 5}
     if (hero === "Hero Drums") {return 6}
