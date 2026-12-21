@@ -90,7 +90,7 @@ describe("SamplerImport.apply", () => {
         }, [file("a.wav")]))
         const {delay, attack, hold, decay, sustain, release} = device.ampEnvelope
         expect([delay, attack, hold, decay, sustain, release].map(field => field.getValue()))
-            .toEqual([0.1, 0.2, 0.3, 2.5, 0.5, 1.5].map(value => expect.closeTo(value, 6))) // fork floors: decay >= 2.5, release >= 1.5
+            .toEqual([0.1, 0.2, 0.3, 2.5, 0.5, 4.0].map(value => expect.closeTo(value, 6))) // fork floors: decay >= 2.5, release >= 4.0
         expect([device.filterType.getValue(), device.cutoff.getValue(), device.resonance.getValue()]).toEqual([1, 1000, 0.25])
     })
     it("leaves envelope and filter alone without them, and keeps a zero attack audible", () => {
@@ -103,7 +103,7 @@ describe("SamplerImport.apply", () => {
             envelope: {delay: 0, attack: 0, hold: 0, decay: 0, sustain: 1, release: 0}
         }, [file("b.wav")]))
         expect(device.ampEnvelope.attack.getValue()).toBeCloseTo(0.001, 6)
-        expect(device.ampEnvelope.release.getValue()).toBeCloseTo(1.5, 6) // fork floor, notes linger
+        expect(device.ampEnvelope.release.getValue()).toBeCloseTo(4.0, 6) // fork floor, sample rings naturally
     })
 })
 
