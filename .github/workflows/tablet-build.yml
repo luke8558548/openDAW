@@ -48,8 +48,8 @@ jobs:
         run: node scripts/jazz-drums-tier.mjs packages/app/studio/dist/jazz-drums .jazz-drums-cache
       - name: Build Hero 808 tier
         run: node scripts/hero808-tier.mjs packages/app/studio/dist/hero808
-        - name: Trim oversized assets
-          run: rm -f packages/app/studio/dist/assets/ort-*.wasm && ls -la packages/app/studio/dist/assets | head -50
+      - name: Trim oversized assets
+        run: rm -f packages/app/studio/dist/assets/ort-*.wasm && ls -la packages/app/studio/dist/assets | head -50
       - name: Create Pages project
         continue-on-error: true
         uses: cloudflare/wrangler-action@v3
