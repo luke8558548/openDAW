@@ -20,7 +20,7 @@ type Construct = {
     service: StudioService
 }
 
-type MacroKey = "tone" | "space" | "echo" | "punch" | "warmth" | "air" | "volume" | "pan"
+type MacroKey = "tone" | "body" | "space" | "echo" | "punch" | "warmth" | "air" | "volume" | "pan"
 
 type Macro = {
     key: MacroKey
@@ -49,6 +49,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
     }
     const macros: ReadonlyArray<Macro> = [
         makeMacro("tone", "Tone", "Warm–Bright", -1, 1),
+        makeMacro("body", "Body", "Thin–Full", -1, 1),
         makeMacro("space", "Space", "Dry–Roomy", 0, 1),
         makeMacro("echo", "Echo", "Repeats", 0, 1),
         makeMacro("punch", "Punch", "76-style squash", 0, 1),
@@ -69,7 +70,10 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         <button className="region-button" data-strip={action}>{label}</button>
     const stripButtons: ReadonlyArray<HTMLButtonElement> = [
         stripButton("Studio Channel Strip", "strip"), stripButton("76 Punch", "punch"),
-        stripButton("Opto Warmth", "warmth"), stripButton("Air", "air")
+        stripButton("Opto Warmth", "warmth"), stripButton("Air", "air"),
+        stripButton("Vocal", "vocal"), stripButton("Piano", "piano"),
+        stripButton("Drums", "drums"), stripButton("Bass", "bass"),
+        stripButton("Worship Pad", "pad"), stripButton("808 Sub", "sub")
     ]
     const element: HTMLElement = (
         <div className={className}>
@@ -92,7 +96,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             </div>
             <div className="region">
                 <span className="name">Studio Channel Strip</span>
-                <span className="region-summary">One tap adds classic console colour: punch, warmth and air</span>
+                <span className="region-summary">One tap sets EQ, compression, saturation, echo and reverb for the part. Sliders above still adjust it after.</span>
                 <div className="region-buttons">{stripButtons}</div>
             </div>
             <div className="region">
@@ -152,10 +156,21 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                 }) : findBox<RevampDeviceBox>(RevampDeviceBox)
                 if (isDefined(eq)) {
                     eq.enabled.setValue(true)
+                    // Tone owns the top bands; Body owns the lows, so they never fight
                     eq.highShelf.gain.setValue(amount * 6)
                     eq.highBell.gain.setValue(amount * 3)
-                    eq.lowShelf.gain.setValue(amount * -4)
-                    eq.lowBell.gain.setValue(amount * -2)
+                }
+                break
+            }
+            case "body": {
+                const eq = create ? ensureBox<RevampDeviceBox>(RevampDeviceBox, "Revamp", box => {
+                    box.label.setValue("Tone EQ")
+                }) : findBox<RevampDeviceBox>(RevampDeviceBox)
+                if (isDefined(eq)) {
+                    eq.enabled.setValue(true)
+                    eq.lowShelf.gain.setValue(amount * 6)
+                    eq.lowBell.gain.setValue(amount * 3)
+                    eq.midBell.gain.setValue(amount * -1.5)
                 }
                 break
             }
@@ -220,7 +235,6 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                 if (isDefined(eq)) {
                     eq.enabled.setValue(true)
                     eq.highShelf.gain.setValue(amount * 8)
-                    eq.lowShelf.gain.setValue(amount * 2)
                 }
                 break
             }
@@ -240,6 +254,10 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             case "tone": {
                 const eq = findBox<RevampDeviceBox>(RevampDeviceBox)
                 return isDefined(eq) && eq.enabled.getValue() ? clamp(eq.highShelf.gain.getValue() / 6, -1, 1) : 0
+            }
+            case "body": {
+                const eq = findBox<RevampDeviceBox>(RevampDeviceBox)
+                return isDefined(eq) && eq.enabled.getValue() ? clamp(eq.lowShelf.gain.getValue() / 6, -1, 1) : 0
             }
             case "space": {
                 const reverb = findBox<ReverbDeviceBox>(ReverbDeviceBox)
@@ -280,6 +298,9 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             case "tone":
                 return Math.abs(amount) < 0.03 ? "Flat"
                     : amount < 0 ? `Warm ${Math.round(-amount * 100)}` : `Bright ${Math.round(amount * 100)}`
+            case "body":
+                return Math.abs(amount) < 0.03 ? "Flat"
+                    : amount < 0 ? `Thin ${Math.round(-amount * 100)}` : `Full ${Math.round(amount * 100)}`
             default:
                 return amount <= 0.01 ? "Off" : `${Math.round(amount * 100)}%`
         }
@@ -346,6 +367,8 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         applyMacro("echo", 0, false)
         applyMacro("punch", 0, false)
         applyMacro("warmth", 0, false)
+        applyMacro("body", 0, false)
+        applyMacro("air", 0, false)
         applyMacro("pan", 0)
         refresh()
     }))
@@ -355,6 +378,30 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             case "punch": applyMacro("punch", 0.65); break
             case "warmth": applyMacro("warmth", 0.55); applyMacro("punch", 0.25); break
             case "air": applyMacro("air", 0.5); break
+            case "vocal":
+                applyMacro("body", -0.25); applyMacro("tone", 0.3); applyMacro("air", 0.45)
+                applyMacro("punch", 0.5); applyMacro("warmth", 0.3)
+                applyMacro("echo", 0.25); applyMacro("space", 0.4); break
+            case "piano":
+                applyMacro("body", 0.2); applyMacro("tone", 0.1); applyMacro("air", 0.25)
+                applyMacro("punch", 0.2); applyMacro("warmth", 0.2)
+                applyMacro("echo", 0); applyMacro("space", 0.45); break
+            case "drums":
+                applyMacro("body", 0.35); applyMacro("tone", 0.25); applyMacro("air", 0.3)
+                applyMacro("punch", 0.65); applyMacro("warmth", 0.35)
+                applyMacro("echo", 0); applyMacro("space", 0.2); break
+            case "bass":
+                applyMacro("body", 0.5); applyMacro("tone", -0.2); applyMacro("air", 0)
+                applyMacro("punch", 0.45); applyMacro("warmth", 0.4)
+                applyMacro("echo", 0); applyMacro("space", 0); break
+            case "pad":
+                applyMacro("body", 0.1); applyMacro("tone", -0.15); applyMacro("air", 0.35)
+                applyMacro("punch", 0.15); applyMacro("warmth", 0.45)
+                applyMacro("echo", 0.45); applyMacro("space", 0.75); break
+            case "sub":
+                applyMacro("body", 0.6); applyMacro("tone", -0.4); applyMacro("air", 0)
+                applyMacro("punch", 0.35); applyMacro("warmth", 0.55)
+                applyMacro("echo", 0); applyMacro("space", 0); break
         }
         refresh()
     })))
