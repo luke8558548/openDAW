@@ -446,7 +446,7 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             })
         })
     )
-    const grip: HTMLElement = <div className="inspector-grip" title="Drag to resize"/>
+    const grip: HTMLElement = <div className="inspector-grip" title="Drag to resize" style={{touchAction: "none", minHeight: "28px", cursor: "ns-resize"}}/>
     if (coarsePointer) {
         let startY = 0
         let startHeight = 0
@@ -467,6 +467,7 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
                 panel.style.maxHeight = `${height}px`
                 panel.style.minHeight = `${height}px`
                 panel.style.flex = "0 0 auto"
+                panel.style.flexBasis = `${height}px`
             }
             localStorage.setItem("tablet-inspector-height", String(height))
         })
@@ -481,6 +482,7 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
                     panel.style.maxHeight = `${saved}px`
                     panel.style.minHeight = `${saved}px`
                     panel.style.flex = "0 0 auto"
+                panel.style.flexBasis = `${saved}px`
                 }
             })
         }

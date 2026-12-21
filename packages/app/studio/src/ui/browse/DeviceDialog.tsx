@@ -491,7 +491,7 @@ export namespace DeviceDialog {
             elementOf(entry).scrollIntoView({block: "nearest"})
         }
         const pendingPick = lifecycle.own(new Terminator())
-        const pick = (entry: DeviceEntry): void => {
+        const pick = (entry: DeviceEntry): Promise<void> => {
             pendingPick.terminate()
             select(entry)
             const large = DeviceCatalog.isLarge(entry)
@@ -500,7 +500,7 @@ export namespace DeviceDialog {
                 loadingKeys.add(entry.key)
                 renderBrief(entry)
             }
-            audition.pick(entry).then(cancelled => {
+            return audition.pick(entry).then(cancelled => {
                 if (large) {
                     loadingKeys.delete(entry.key)
                     if (!audition.applied.mapOr(({key}) => key === entry.key, false)) {requestedKeys.delete(entry.key)}
@@ -534,11 +534,12 @@ export namespace DeviceDialog {
             pendingPick.own(Runtime.scheduleTimeout(() => choose(entry), PickDelayMs))
         }
         const approve = async (): Promise<void> => {
-            selected.ifSome(entry => {
-                if (pendingPick.nonEmpty() || (needsLoad(entry) && !audition.applied.mapOr(({key}) => key === entry.key, false))) {
-                    pick(entry)
-                }
-            })
+            // Add must wait for the pick to actually apply (built-ins included),
+            // otherwise approve() runs before anything is loaded and closes empty.
+            const entry = selected.unwrapOrNull()
+            if (entry !== null && !audition.applied.mapOr(({key}) => key === entry.key, false)) {
+                await pick(entry)
+            }
             await audition.approve()
             approved.value = true
             dialog.close("approve")

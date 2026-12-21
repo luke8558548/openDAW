@@ -12,7 +12,7 @@ import {RelativeUnitValueDragging} from "@/ui/wrapper/RelativeUnitValueDragging.
 import {SnapCenter} from "@/ui/configs"
 import {StudioService} from "@/service/StudioService"
 import {AutoEqAction} from "@/ui/mixer/AutoEqAction.tsx"
-import {ChannelStripView, ContextMenu, MenuItem} from "@opendaw/studio-core"
+import {ChannelStripView, ContextMenu, EffectFactories, MenuItem} from "@opendaw/studio-core"
 import {AuxSendGroup} from "@/ui/mixer/AuxSendGroup.tsx"
 import {DblClckTextInput} from "@/ui/wrapper/DblClckTextInput.tsx"
 import {ChannelOutputSelector} from "@/ui/mixer/ChannelOutputSelector.tsx"
@@ -192,11 +192,26 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
     const eqTimer = window.setInterval(drawEqVisual, 1200)
     lifecycle.own({terminate: () => window.clearInterval(eqTimer)})
     eqVisual.addEventListener("click", () => {
-        const entry = adapter.audioEffects.mapOr(effects => effects.adapters(), [])
+        let entry = adapter.audioEffects.mapOr(effects => effects.adapters(), [])
             .find(candidate => candidate.box instanceof RevampDeviceBox)
+        if (entry === undefined) {
+            // No EQ yet: create one labelled EQ so the tap always lands somewhere real
+            project.editing.modify(() => {
+                const box = project.api.insertEffect(adapter.box.audioEffects,
+                    EffectFactories.AudioNamed.Revamp, 0)
+                if (box instanceof RevampDeviceBox) {box.label.setValue("EQ")}
+            })
+            entry = adapter.audioEffects.mapOr(effects => effects.adapters(), [])
+                .find(candidate => candidate.box instanceof RevampDeviceBox)
+            drawEqVisual()
+        }
         project.userEditingManager.audioUnit.editIfDifferent(adapter.box.editing)
-        service.panelLayout.showIfAvailable(PanelType.DevicePanel)
-        if (entry !== undefined) {DeviceNavigation.reveal(service, adapter, entry)}
+        if (service.layout.screen.getValue() !== "default") {service.switchScreen("default")}
+        setTimeout(() => {
+            service.panelLayout.showIfAvailable(PanelType.DevicePanel)
+            if (entry !== undefined) {DeviceNavigation.reveal(service, adapter, entry)}
+            window.dispatchEvent(new Event("tablet-open-eq"))
+        }, 90)
     })
     const element: HTMLElement = (
         <div className={classList} data-drag>

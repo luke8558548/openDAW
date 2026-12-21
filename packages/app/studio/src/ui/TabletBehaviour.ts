@@ -85,4 +85,10 @@ export namespace TabletBehaviour {
         const minor = /m/.test(match[2]) && !/maj/.test(match[2])
         return {root: Roots[match[1]], minor, label: `${match[1]} ${minor ? "minor" : "major"}`}
     }
+
+    // Range.scaleBy: negative zooms in, positive zooms out (both-positive was the bug)
+    export const zoomDelta = (direction: "in" | "out"): number => direction === "in" ? -0.2 : 0.25
+    // Volume lane 0..1 <-> dB -30..+6 (writing 0..1 into the dB field was near-silence)
+    export const volumeLaneToDb = (value: number): number => -30 + Math.min(1, Math.max(0, value)) * 36
+    export const volumeDbToLane = (db: number): number => Math.min(1, Math.max(0, (db + 30) / 36))
 }

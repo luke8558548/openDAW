@@ -65,3 +65,16 @@ describe("pass 54-57 vst windows, arrangement, logic, smart tempo", () => {
         expect(TabletBehaviour.keyFromName("Piano.wav")).toBeUndefined()
     })
 })
+
+describe("deep-test bug fixes", () => {
+    it("zoom in/out opposite signs", () => {
+        expect(TabletBehaviour.zoomDelta("in")).toBeLessThan(0)
+        expect(TabletBehaviour.zoomDelta("out")).toBeGreaterThan(0)
+    })
+    it("volume lane dB scaling round-trips", () => {
+        expect(TabletBehaviour.volumeLaneToDb(0)).toBe(-30)
+        expect(TabletBehaviour.volumeLaneToDb(1)).toBe(6)
+        expect(TabletBehaviour.volumeDbToLane(0)).toBeCloseTo(30 / 36)
+        expect(TabletBehaviour.volumeDbToLane(TabletBehaviour.volumeLaneToDb(0.5))).toBeCloseTo(0.5)
+    })
+})

@@ -82,7 +82,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
     // Tablet DAW fork: keyboard plays the selected (focused) instrument track immediately,
     // no manual connect step. Falls back to the first MIDI instrument track.
     const connectedLabel: HTMLElement = <span className="connected-label"/>
-    const autoArm = (preferDrums = false): void => {
+    const autoArm = (preferDrums = false, explicitFocus = false): void => {
         service.projectProfileService.getValue().ifSome(({project}) => {
             const midiCaptures = project.captureDevices.allCaptures()
                 .filter(capture => isInstanceOf(capture.captureBox, CaptureMidiBox))
@@ -93,9 +93,13 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             const focusedUuid = project.trackFocus.track
                 .mapOr(track => track.optAudioUnit.mapOr(unit => unit.address.uuid, null), null)
             const drumCapture = midiCaptures.find(capture => /drum|kit|808|percussion/i.test(capture.label))
+            const armed = midiCaptures.find(capture => capture.armed.getValue())
             const target = (preferDrums ? drumCapture : undefined)
+                // Pads -> Keyboard: keep the drum kit armed so keys play the kit,
+                // unless Luke explicitly focused another track.
+                ?? (!explicitFocus && armed !== undefined && /drum|kit|808|percussion/i.test(armed.label) ? armed : undefined)
                 ?? midiCaptures.find(capture => focusedUuid !== null && capture.uuid.join() === focusedUuid.join())
-                ?? midiCaptures.find(capture => capture.armed.getValue())
+                ?? armed
                 ?? midiCaptures[0]
             midiCaptures.forEach(capture => capture.armed.setValue(capture === target))
             connectedLabel.textContent = `Playing: ${target.label}`
@@ -104,7 +108,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
     }
     autoArm()
     service.projectProfileService.getValue().ifSome(({project}) =>
-        lifecycle.own(project.trackFocus.track.subscribe(() => autoArm())))
+        lifecycle.own(project.trackFocus.track.subscribe(() => autoArm(false, true))))
     const sustain = new DefaultObservableValue(false)
     lifecycle.own(sustain.subscribe(owner =>
         softwareMIDIInput.sendControlChange(64, owner.getValue() ? 127 : 0)))

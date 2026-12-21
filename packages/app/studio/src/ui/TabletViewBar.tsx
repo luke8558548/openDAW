@@ -636,7 +636,15 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 project.audioUnitSelection.select(unit)
                 // Pass 46: tuner slides up/down over the tracks, not in Inspector
                 const existing = document.querySelector("[data-tablet-tuner]")
-                if (existing !== null) {existing.remove(); return}
+                const tunerButton = buttons.get("tuner")
+                if (existing !== null) {
+                    existing.remove()
+                    tunerButton?.classList.remove("active")
+                    if (tunerButton !== undefined) {tunerButton.textContent = "▲ Tuner"}
+                    return
+                }
+                tunerButton?.classList.add("active")
+                if (tunerButton !== undefined) {tunerButton.textContent = "▼ Tuner"}
                 const tunerBox = [...unit.audioEffects.pointerHub.incoming()]
                     .find(pointer => pointer.box.name === "TunerDeviceBox")?.box
                 if (!isDefined(tunerBox)) {return}
@@ -648,7 +656,12 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 const close = document.createElement("button")
                 close.textContent = "▼ Tuner — tap to slide down"
                 close.style.cssText = "width:100%;min-height:3rem;font-size:1em;border-radius:0.6em"
-                close.onclick = () => strip.remove()
+                close.onclick = () => {
+                    strip.remove()
+                    const tunerButton = buttons.get("tuner")
+                    tunerButton?.classList.remove("active")
+                    if (tunerButton !== undefined) {tunerButton.textContent = "▲ Tuner"}
+                }
                 strip.append(close, TunerDeviceEditor({
                     lifecycle, service,
                     adapter: project.boxAdapters.adapterFor(tunerBox, TunerDeviceBoxAdapter),
@@ -662,6 +675,15 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     refresh()
     const toolsButton: HTMLButtonElement = <button className="tools-top"
         onclick={() => toolsRow.classList.toggle("hidden")}>✂ Tools</button>
+    const toolsClose: HTMLButtonElement = <button className="tools-close" title="Close tools"
+        onclick={() => toolsRow.classList.add("hidden")}>✕ Close tools</button>
+    toolsRow.prepend(toolsClose)
+    toolsRow.addEventListener("click", event => {
+        const target = event.target as HTMLElement
+        if (target.tagName === "BUTTON" && target !== toolsClose) {
+            setTimeout(() => toolsRow.classList.add("hidden"), 60)
+        }
+    })
     return (
         <div className={className}>
             {toolsButton}

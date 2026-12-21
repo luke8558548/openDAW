@@ -1,4 +1,5 @@
 import css from "./MidiLaneEditor.sass?inline"
+import {TabletBehaviour} from "@/ui/TabletBehaviour"
 import {Html} from "@opendaw/lib-dom"
 import {clamp, isDefined, Lifecycle, ObservableValue, UUID} from "@opendaw/lib-std"
 import {createElement} from "@opendaw/lib-jsx"
@@ -40,7 +41,7 @@ type Point = {position: number, value: number}
 const Hints: Record<Exclude<MidiLane, "velocity">, string> = {
     sustain: "Sustain pedal: drag in the top half to hold notes until pedal-up, drag in the bottom half to clear. Holds are baked into note lengths — Undo restores.",
     modulation: "Modulation: drag to draw. Drives the depth of a Modulation effect on this track (created on first draw).",
-    volume: "Volume: drag to draw this track's volume over time."
+    volume: "Volume: drag to draw this track's volume (-30 dB bottom, +6 dB top, 0 dB near the top)."
 }
 
 export const MidiLaneEditor = ({lifecycle, project, range, reader, lane}: Construct) => {
@@ -151,7 +152,7 @@ export const MidiLaneEditor = ({lifecycle, project, range, reader, lane}: Constr
         return regionEvents(region)
             .map(box => ({
                 position: region.position.getValue() + box.position.getValue(),
-                value: box.value.getValue()
+                value: lane.getValue() === "volume" ? TabletBehaviour.volumeDbToLane(box.value.getValue()) : box.value.getValue()
             }))
             .sort((left, right) => left.position - right.position)
     }
@@ -272,7 +273,7 @@ export const MidiLaneEditor = ({lifecycle, project, range, reader, lane}: Constr
             points.forEach(point => {
                 ValueEventBox.create(boxGraph, UUID.generate(), box => {
                     box.position.setValue(Math.max(0, Math.round(point.position - region.position.getValue())))
-                    box.value.setValue(sustain ? (point.value > 0.5 ? 1 : 0) : point.value)
+                    box.value.setValue(sustain ? (point.value > 0.5 ? 1 : 0) : lane.getValue() === "volume" ? TabletBehaviour.volumeLaneToDb(point.value) : point.value)
                     box.events.refer(eventsField)
                     InterpolationFieldAdapter.write(box.interpolation,
                         sustain ? Interpolation.None : Interpolation.Linear)

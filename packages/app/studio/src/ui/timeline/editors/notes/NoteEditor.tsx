@@ -415,8 +415,8 @@ export const NoteEditor =
                     ))}
                     <span className="lane-hint-short">Drag in the lane below to edit</span>
                     <span style={{marginLeft: "auto", display: "flex", columnGap: "0.4rem"}}>
-                        <button title="Zoom out" onclick={() => range.scaleBy(0.8, 0.5)}>Zoom −</button>
-                        <button title="Zoom in" onclick={() => range.scaleBy(1.25, 0.5)}>Zoom +</button>
+                        <button title="Zoom out" onclick={() => range.scaleBy(0.25, 0.5)}>Zoom −</button>
+                        <button title="Zoom in" onclick={() => range.scaleBy(-0.2, 0.5)}>Zoom +</button>
                         <button title="Make lane bigger or smaller" onclick={(event: MouseEvent) => {(event.currentTarget as HTMLElement).closest("component, div")?.parentElement?.classList.toggle("lane-big")}}>Lane ⇕</button>
                     </span>
                 </div>
