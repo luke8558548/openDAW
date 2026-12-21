@@ -6,12 +6,12 @@ import {AudioContentFactory} from "@opendaw/studio-core"
 import {StudioService} from "@/service/StudioService"
 import {TimelineDragAndDrop} from "@/ui/timeline/tracks/audio-unit/TimelineDragAndDrop"
 import {MidiImport} from "@/ui/timeline/MidiImport"
+import {TabletBehaviour} from "@/ui/TabletBehaviour"
+import {Harmony} from "@opendaw/lib-dsp"
 
 export namespace LogicImport {
     const AudioExtensions = [".wav", ".aif", ".aiff", ".mp3", ".m4a", ".flac", ".ogg"]
     const MidiExtensions = [".mid", ".midi"]
-    const hasExtension = (file: File, extensions: ReadonlyArray<string>): boolean =>
-        extensions.some(extension => file.name.toLowerCase().endsWith(extension))
     export const run = async (service: StudioService): Promise<void> => {
         RuntimeNotifier.notify({
             message: "In Logic: File > Export > All Tracks as Audio Files for stems, and File > Export > Selection as MIDI File for MIDI. Pick them here; each becomes its own track.",
@@ -27,8 +27,8 @@ export namespace LogicImport {
             input.click()
         })
         if (files.length === 0) {return}
-        const audioFiles = files.filter(file => hasExtension(file, AudioExtensions))
-        const midiFiles = files.filter(file => hasExtension(file, MidiExtensions))
+        const audioFiles = files.filter(file => TabletBehaviour.logicFileKind(file.name) === "audio")
+        const midiFiles = files.filter(file => TabletBehaviour.logicFileKind(file.name) === "midi")
         if (audioFiles.length === 0 && midiFiles.length === 0) {
             RuntimeNotifier.notify({message: "No audio stems or MIDI files could be imported from those files.", icon: "Warning"})
             return
@@ -37,6 +37,7 @@ export namespace LogicImport {
         if (!service.hasProfile) {return}
         const {project} = service
         let imported = 0
+        let detectedBpms: ReadonlyArray<number> = []
         if (audioFiles.length > 0) {
             const resolved = await TimelineDragAndDrop.resolveSamples(service, {type: "file", files: audioFiles, entries: []})
             project.editing.modify(() => resolved.forEach(({sample, audioFileBoxFactory}) => {
@@ -49,7 +50,50 @@ export namespace LogicImport {
                     position: 0
                 })
             }))
+            detectedBpms = resolved.map(({sample}) => sample.bpm)
             imported += resolved.length
+        }
+        // Smart tempo/key: filename hints + detected stem BPM, prompt to set or keep
+        if (audioFiles.length > 0) {
+            const detected = detectedBpms
+            const bpm = TabletBehaviour.smartBpm(files.map(file => file.name), detected)
+            const key = files.map(file => TabletBehaviour.keyFromName(file.name)).find(k => k !== undefined)
+            if (bpm > 0 || key !== undefined) {
+                const set = await new Promise<boolean>(resolve => {
+                    const overlay = document.createElement("div")
+                    overlay.style.cssText = "position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);" +
+                        "display:flex;align-items:center;justify-content:center"
+                    const card = document.createElement("div")
+                    card.style.cssText = "background:#14231a;color:#e8f2e9;border:2px solid #2e6b45;border-radius:18px;" +
+                        "padding:28px;max-width:560px;font-size:20px;text-align:center"
+                    const text = document.createElement("p")
+                    text.textContent = `Smart tempo detected${bpm > 0 ? ` ${bpm} BPM` : ""}` +
+                        `${key !== undefined ? ` in ${key.label}` : ""} from your Logic stems. Set the project to match?`
+                    const yes = document.createElement("button")
+                    yes.textContent = "Set tempo" + (key !== undefined ? " and key" : "")
+                    yes.style.cssText = "font-size:20px;padding:14px 22px;margin:12px;border-radius:12px"
+                    const no = document.createElement("button")
+                    no.textContent = "Keep current"
+                    no.style.cssText = yes.style.cssText
+                    yes.onclick = () => {overlay.remove(); resolve(true)}
+                    no.onclick = () => {overlay.remove(); resolve(false)}
+                    card.append(text, yes, no)
+                    overlay.append(card)
+                    document.body.append(overlay)
+                })
+                if (set) {
+                    project.editing.modify(() => {
+                        if (bpm > 0) {project.api.setBpm(bpm)}
+                        if (key !== undefined) {
+                            const {root, scale} = project.timelineBoxAdapter.keyTrack.object
+                            root.setValue(key.root)
+                            scale.setValue(key.minor ? Harmony.NaturalMinorBits : Harmony.MajorBits)
+                        }
+                    })
+                    RuntimeNotifier.notify({message: `Project set to ${bpm > 0 ? `${bpm} BPM` : "current tempo"}` +
+                        `${key !== undefined ? `, ${key.label}` : ""}. Undo restores.`, icon: "Info"})
+                }
+            }
         }
         // Tablet DAW fork: MIDI tracks land on a real piano by default, not a placeholder synth
         const piano = await OpenSoundfontAPI.get().all()
@@ -73,7 +117,7 @@ export namespace LogicImport {
         RuntimeNotifier.notify({
             message: imported === 0
                 ? "Nothing could be imported from those files."
-                : `Imported ${imported} track${imported === 1 ? "" : "s"} from Logic. Set the tempo to match your Logic project, MIDI tracks play on the piano; swap any track in the Library.`,
+                : `Imported ${imported} track${imported === 1 ? "" : "s"} from Logic. MIDI tracks play on the piano; swap any track in the Library.`,
             icon: "Info"
         })
     }

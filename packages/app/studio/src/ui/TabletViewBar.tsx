@@ -10,6 +10,7 @@ import {AudioUnitGroups, Devices, RegionEditing, TunerDeviceBoxAdapter} from "@o
 import {TunerDeviceEditor} from "@/ui/devices/audio-effects/TunerDeviceEditor"
 import {AudioUnitBox, MarkerBox} from "@opendaw/studio-boxes"
 import {TrackColours} from "@/ui/timeline/TrackColours"
+import {TabletBehaviour} from "@/ui/TabletBehaviour"
 
 const className = Html.adoptStyleSheet(css, "TabletViewBar")
 const coarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches
@@ -472,6 +473,37 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             })}
             {toolButton("◀ Prev marker", () => jumpMarker(-1))}
             {toolButton("Next marker ▶", () => jumpMarker(1))}
+            {toolButton("Swap section ▶", () => {
+                if (!service.hasProfile) {return}
+                const {project} = service
+                const markers = project.timelineBoxAdapter.markerTrack.events.asArray()
+                    .toSorted((a, b) => a.position - b.position)
+                if (markers.length < 2) {notify("Add at least two section markers first (Intro, Verse, Chorus...), then Swap section reorders them."); return}
+                const at = project.engine.position.getValue()
+                const index = Math.max(0, markers.findLastIndex(marker => marker.position <= at))
+                if (index + 1 >= markers.length) {notify("Playhead is in the last section - move it into an earlier section to swap."); return}
+                const end = project.timelineBox.durationInPulses.getValue()
+                const sections = markers.map((marker, i) => ({label: marker.label, from: marker.position,
+                    to: markers[i + 1]?.position ?? Math.max(end, marker.position + 3840)}))
+                const swapped = TabletBehaviour.swapSections(sections, index)
+                project.editing.modify(() => {
+                    allRegions().forEach(region => {
+                        const shift = TabletBehaviour.sectionShift(sections, index, region.position)
+                        if (shift !== 0) {region.box.position.setValue(region.position + shift)}
+                    })
+                    markers.forEach((marker, i) => {
+                        marker.box.position.setValue(swapped[i].from)
+                        marker.box.label.setValue(swapped[i].label)
+                    })
+                })
+                notify(`Arrangement: "${sections[index + 1].label}" now plays before "${sections[index].label}". Undo restores.`)
+            })}
+            {toolButton("Sends / Buses", () => {
+                if (!service.hasProfile) {return}
+                service.switchScreen("mixer")
+                notify("Mixer sends: each strip sends to " + TabletBehaviour.sendTargets.join(", ") +
+                    ". Tap a send knob on a strip to add reverb, delay or parallel punch; bus strips sit on the right.")
+            })}
             {toolButton("● Capture what I just played", () => {
                 if (!service.hasProfile) {return}
                 const {project} = service

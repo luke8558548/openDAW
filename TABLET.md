@@ -586,3 +586,6 @@ yellow end grips wider/narrower, drag middle to move, Loop On/Off.
   drum pads 12 bigger; tuner full width; Library double titles removed,
   tap selects only and Add loads (Sample auditions); plugin row
   scrolls sideways on touch.
+
+## Pass 54-57
+Floating VST windows (drag, preset browser+search, Tone/Space/Pedal/Velocity), Sends/Buses tool, arrangement Swap section, smart tempo/key prompt on Logic import (set or keep), Logic import/export regression-tested. Logic iPad research in Tablet-daw docs.

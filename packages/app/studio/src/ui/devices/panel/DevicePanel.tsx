@@ -52,6 +52,7 @@ import {InsertButton} from "@/ui/devices/panel/InsertButton"
 import {DeviceDialog} from "@/ui/browse/DeviceDialog"
 import {DeviceSlot} from "@/ui/browse/DeviceSlot"
 import {SmartControls} from "@/ui/devices/panel/SmartControls"
+import {TabletBehaviour} from "@/ui/TabletBehaviour"
 
 const className = Html.adoptStyleSheet(css, "DevicePanel")
 
@@ -117,20 +118,113 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
         </div>
     )
     if (coarsePointer) {
-        // Pass 50: Inspector stays simple - instrument editor is collapsed
-        // until Luke taps Open plugin (VST-style), not a wall of information.
+        // Pass 54: floating VST-style window. The live instrument editor
+        // (real Surge/OB-Xf GUI, or sampled instrument editor) moves into
+        // the window; Keyscape-style header adds preset browser + Tone/
+        // Space/Pedal/Velocity. Close returns the editor to the Inspector.
         instrumentContainer.style.display = "none"
         const openButton: HTMLButtonElement = <button className="open-instrument">Open instrument plugin</button>
-        openButton.onclick = () => {
-            const showing = instrumentContainer.style.display !== "none"
-            instrumentContainer.style.display = showing ? "none" : ""
-            openButton.textContent = showing ? "Open instrument plugin" : "Close instrument plugin"
+        let pluginWindow: HTMLElement | undefined
+        const closeWindow = (): void => {
+            if (pluginWindow === undefined) {return}
+            instrumentContainer.style.display = "none"
+            instrumentSection.append(instrumentContainer)
+            pluginWindow.remove()
+            pluginWindow = undefined
+            openButton.textContent = "Open instrument plugin"
         }
-        instrumentSection.append(openButton)
-        window.addEventListener("tablet-open-instrument", () => {
+        const openWindow = (): void => {
+            if (pluginWindow !== undefined) {closeWindow(); return}
+            const label = service.hasProfile
+                ? service.project.userEditingManager.audioUnit.get()
+                    .map(unit => service.project.boxAdapters.adapterFor(unit.box, Devices.isHost).audioUnitBoxAdapter().label).unwrapOrElse("Instrument") : "Instrument"
+            const kind = TabletBehaviour.pluginWindowKind(label)
+            const win = document.createElement("div")
+            win.className = "tablet-plugin-window"
+            win.style.cssText = "position:fixed;left:6%;top:8%;width:88%;max-height:84%;z-index:9998;" +
+                "background:linear-gradient(160deg,#17301f,#101613);border:2px solid #2e6b45;" +
+                "border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.6);color:#e8f2e9;" +
+                "display:flex;flex-direction:column;overflow:hidden;touch-action:none"
+            const head = document.createElement("div")
+            head.style.cssText = "display:flex;align-items:center;gap:12px;padding:14px 18px;cursor:grab"
+            const title = document.createElement("strong")
+            title.style.cssText = "font-size:26px;flex:1"
+            title.textContent = label
+            const kindLabel = document.createElement("span")
+            kindLabel.textContent = kind === "wclap" ? "Plugin" : kind === "sampled" ? "Sampled instrument" : "Synth"
+            const close = document.createElement("button")
+            close.textContent = "✕ Close"
+            close.style.cssText = "font-size:18px;padding:10px 16px;border-radius:12px"
+            close.onclick = closeWindow
+            head.append(title, kindLabel, close)
+            let drag: {x: number, y: number, left: number, top: number} | undefined
+            head.onpointerdown = event => {
+                drag = {x: event.clientX, y: event.clientY, left: win.offsetLeft, top: win.offsetTop}
+                head.setPointerCapture(event.pointerId)
+            }
+            head.onpointermove = event => {
+                if (drag === undefined) {return}
+                win.style.left = `${Math.max(0, drag.left + event.clientX - drag.x)}px`
+                win.style.top = `${Math.max(0, drag.top + event.clientY - drag.y)}px`
+            }
+            head.onpointerup = () => {drag = undefined}
+            const presets = document.createElement("div")
+            presets.style.cssText = "display:flex;gap:10px;overflow-x:auto;padding:0 18px 12px"
+            const presetSearch = document.createElement("input")
+            presetSearch.placeholder = "Search presets…"
+            presetSearch.style.cssText = "margin:0 18px 10px;padding:12px 16px;border-radius:12px;font-size:18px"
+            presetSearch.oninput = () => presets.querySelectorAll("button").forEach(chip =>
+                (chip as HTMLElement).style.display =
+                    chip.textContent.toLowerCase().includes(presetSearch.value.toLowerCase()) ? "" : "none")
+            TabletBehaviour.presetsFor(label).forEach(preset => {
+                const chip = document.createElement("button")
+                chip.textContent = preset
+                chip.style.cssText = "font-size:18px;padding:10px 16px;border-radius:999px;white-space:nowrap"
+                chip.onclick = () => {
+                    presets.querySelectorAll("button").forEach(b => b.classList.remove("active"))
+                    chip.classList.add("active")
+                    window.dispatchEvent(new CustomEvent("tablet-preset", {detail: {label, preset}}))
+                }
+                presets.append(chip)
+            })
+            const controls = document.createElement("div")
+            controls.style.cssText = "display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:0 18px 14px"
+            TabletBehaviour.windowControls.forEach(name => {
+                const wrap = document.createElement("label")
+                wrap.style.cssText = "display:flex;flex-direction:column;gap:6px;font-size:17px"
+                const slider = document.createElement("input")
+                slider.type = "range"; slider.min = "0"; slider.max = "100"; slider.value = "50"
+                slider.style.cssText = "width:100%;height:36px"
+                slider.oninput = () => {
+                    const value = Number(slider.value) / 100
+                    if (name === "Velocity") {localStorage.setItem("tablet-velocity-curve", String(value))}
+                    // Drive the matching Smart Controls macro (Tone/Space/Pedal->Space)
+                    const macroName = name === "Pedal" ? "Space" : name
+                    document.querySelectorAll(".macro").forEach(macro => {
+                        if (macro.querySelector(".name")?.textContent === macroName) {
+                            const input = macro.querySelector("input")
+                            if (input !== null) {
+                                input.valueAsNumber = macroName === "Tone" ? value * 2 - 1 : value
+                                input.dispatchEvent(new Event("input", {bubbles: true}))
+                            }
+                        }
+                    })
+                }
+                wrap.append(name, slider)
+                controls.append(wrap)
+            })
+            const body = document.createElement("div")
+            body.style.cssText = "overflow:auto;padding:0 12px 16px"
             instrumentContainer.style.display = ""
+            body.append(instrumentContainer)
+            win.append(head, presetSearch, presets, controls, body)
+            document.body.append(win)
+            pluginWindow = win
             openButton.textContent = "Close instrument plugin"
-        })
+        }
+        openButton.onclick = openWindow
+        instrumentSection.append(openButton)
+        window.addEventListener("tablet-open-instrument", openWindow)
     }
     const devices: HTMLElement = (
         <div className="editors">

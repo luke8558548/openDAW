@@ -32,3 +32,36 @@ describe("tablet behaviour (Luke pass 53)", () => {
         expect(TabletBehaviour.stripMenuOptions).toHaveLength(10)
     })
 })
+
+describe("pass 54-57 vst windows, arrangement, logic, smart tempo", () => {
+    it("plugin window kind + presets per instrument", () => {
+        expect(TabletBehaviour.pluginWindowKind("Surge XT")).toBe("wclap")
+        expect(TabletBehaviour.pluginWindowKind("Salamander Piano")).toBe("sampled")
+        expect(TabletBehaviour.presetsFor("Steinway Piano")).toContain("Concert")
+        expect(TabletBehaviour.presetsFor("808 Kit")).toHaveLength(4)
+        expect(TabletBehaviour.windowControls).toEqual(["Tone", "Space", "Pedal", "Velocity"])
+        expect(TabletBehaviour.sendTargets).toContain("Reverb Bus")
+    })
+    it("arrangement swap moves sections and shifts regions", () => {
+        const sections = [{label: "Verse", from: 0, to: 3840}, {label: "Chorus", from: 3840, to: 7680}]
+        const swapped = TabletBehaviour.swapSections(sections, 0)
+        expect(swapped.map(s => s.label)).toEqual(["Chorus", "Verse"])
+        expect(TabletBehaviour.sectionShift(sections, 0, 100)).toBe(3840)
+        expect(TabletBehaviour.sectionShift(sections, 0, 4000)).toBe(-3840)
+        expect(TabletBehaviour.swapSections(sections, 5)).toBe(sections)
+    })
+    it("logic import/export file kinds preserved", () => {
+        expect(TabletBehaviour.logicFileKind("Piano.wav")).toBe("audio")
+        expect(TabletBehaviour.logicFileKind("Keys.MIDI")).toBe("midi")
+        expect(TabletBehaviour.logicFileKind("notes.txt")).toBe("ignore")
+    })
+    it("smart tempo: filename wins, median detected, half/double folded", () => {
+        expect(TabletBehaviour.smartBpm(["Song 120 BPM Piano.wav"], [90])).toBe(120)
+        expect(TabletBehaviour.smartBpm(["Piano.wav", "Drums.wav"], [72, 74, 73])).toBe(73)
+        expect(TabletBehaviour.smartBpm(["Piano.wav"], [240])).toBe(120)
+        expect(TabletBehaviour.smartBpm(["Piano.wav"], [])).toBe(0)
+        expect(TabletBehaviour.keyFromName("Worship G major Piano.wav")?.label).toBe("G major")
+        expect(TabletBehaviour.keyFromName("Beat Am Drums.wav")?.root).toBe(9)
+        expect(TabletBehaviour.keyFromName("Piano.wav")).toBeUndefined()
+    })
+})

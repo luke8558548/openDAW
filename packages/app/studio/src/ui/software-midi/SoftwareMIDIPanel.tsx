@@ -360,7 +360,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                 // Pass 46: much wider dynamics - top of key whispers, bottom
                 // of key hits hard; flat finger / pressure adds on top.
                 const velocity = fullVelocity ? 100 / 127 : Math.min(1, Math.max(0.02,
-                    0.02 + Math.pow(depth, 3.2) * 0.94 + contact * 0.3 + pressure * 0.3))
+                    0.02 + Math.pow(depth, 4.4 - 2.4 * Number(localStorage.getItem("tablet-velocity-curve") ?? 0.5)) * 0.94 + contact * 0.3 + pressure * 0.3))
                 velocityLabel.textContent = `Velocity ${Math.round(velocity * 127)}`
                 softwareMIDIInput.sendNoteOn(pitch, velocity)
                 rect.classList.remove("sustained")
