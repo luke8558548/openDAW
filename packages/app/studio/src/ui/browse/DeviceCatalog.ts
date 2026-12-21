@@ -259,7 +259,8 @@ export namespace DeviceCatalog {
     // the list's one line: the description's first sentence, the vendor while the catalogue has none
     const firstSentence = (text: string): string => text.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? text
 
-    const wclapEntry = (wclap: SpotlightCreate.Wclap, kind: WclapDescriber.Kind): DeviceEntry => ({
+    const wclapEntry = (wclap: SpotlightCreate.Wclap, kind: WclapDescriber.Kind,
+                        label: string = wclap.info.name): DeviceEntry => ({
         key: `wclap:${wclap.id}:${wclap.info.clapId}`, kind: "wclap", local: wclap.local, name: wclap.name,
         brief: wclap.description.length > 0 ? firstSentence(wclap.description) : wclap.info.vendor,
         caption: `WebCLAP ${kind === "instrument" ? "instrument" : kind === "note-effect" ? "note effect" : "audio effect"} by ${wclap.info.vendor}`,
@@ -275,7 +276,7 @@ export namespace DeviceCatalog {
         download: wclap.local ? Option.None : Option.wrap({size: wclap.size, stored: () => WclapStorage.exists(wclap.id)}),
         prepare: async () => {
             const url = await SpotlightCreate.storeWclap(wclap)
-            const {clapId, name} = wclap.info
+            const {clapId} = wclap.info
             return plainCandidate((project, slot) => {
                 const box: Option<WclapBoxes.Any> = kind === "instrument"
                     ? DeviceSlot.placeInstrument(project, slot, InstrumentFactories.Wclap)
@@ -290,12 +291,81 @@ export namespace DeviceCatalog {
                 box.ifSome(box => {
                     box.url.setValue(url)
                     box.clapId.setValue(clapId)
-                    WclapStates.name(project, box, undefined, name)
+                    WclapStates.name(project, box, undefined, label)
                 })
                 return box.nonEmpty()
             })
         }
     })
+
+    // Tablet DAW fork: curated preset shortlists for the hero synths. An entry loads
+    // the synth itself (named for the shortlist) and says where to start browsing;
+    // the exact patch is picked in the plugin's own preset browser, not faked here.
+    type SynthShortlist = {
+        readonly plugin: string
+        readonly title: string
+        readonly brief: string
+        readonly startWith: string
+        readonly tags: ReadonlyArray<string>
+    }
+    const SynthShortlists: ReadonlyArray<SynthShortlist> = [
+        {plugin: "surge xt", title: "Worship Pads",
+            brief: "Surge XT shortlist - big slow worship pads that sit under a band",
+            startWith: "Surge XT preset browser, Pads category",
+            tags: ["pads", "pad", "worship", "synth", "surge"]},
+        {plugin: "surge xt", title: "Keys",
+            brief: "Surge XT shortlist - electric-piano keys, plucks and soft leads for chords",
+            startWith: "Surge XT preset browser, Keys category",
+            tags: ["keys", "electric piano", "synth", "surge"]},
+        {plugin: "surge xt", title: "Strings",
+            brief: "Surge XT shortlist - lush string ensembles and string pads",
+            startWith: "Surge XT preset browser, Strings category",
+            tags: ["strings", "string", "pads", "synth", "surge"]},
+        {plugin: "surge xt", title: "Bass",
+            brief: "Surge XT shortlist - ladder-filter basses, from round sub to Moog-style growl",
+            startWith: "Surge XT preset browser, Bass category",
+            tags: ["bass", "synth", "surge"]},
+        {plugin: "surge xt", title: "Leads",
+            brief: "Surge XT shortlist - singing mono and poly leads that cut through",
+            startWith: "Surge XT preset browser, Leads category",
+            tags: ["leads", "lead", "synth", "surge"]},
+        {plugin: "ob-xf", title: "Pads",
+            brief: "OB-Xf shortlist - warm Oberheim pads, the classic worship wash",
+            startWith: "OB-Xf preset browser, pad sounds",
+            tags: ["pads", "pad", "worship", "synth", "oberheim"]},
+        {plugin: "ob-xf", title: "Strings",
+            brief: "OB-Xf shortlist - Oberheim string ensembles, smooth and wide",
+            startWith: "OB-Xf preset browser, string sounds",
+            tags: ["strings", "string", "synth", "oberheim"]},
+        {plugin: "ob-xf", title: "Brass",
+            brief: "OB-Xf shortlist - Oberheim brass swells and stabs",
+            startWith: "OB-Xf preset browser, brass sounds",
+            tags: ["brass", "synth", "oberheim"]},
+        {plugin: "ob-xf", title: "Bass",
+            brief: "OB-Xf shortlist - fat analog bass with that Oberheim filter",
+            startWith: "OB-Xf preset browser, bass sounds",
+            tags: ["bass", "synth", "oberheim"]}
+    ]
+    const shortlistEntry = (wclap: SpotlightCreate.Wclap, kind: WclapDescriber.Kind,
+                            shortlist: SynthShortlist): DeviceEntry => {
+        const name = `${wclap.name} · ${shortlist.title}`
+        const base = wclapEntry(wclap, kind, name)
+        return {
+            ...base,
+            key: `wclap-shortlist:${wclap.id}:${shortlist.title.toLowerCase()}`,
+            name, brief: shortlist.brief,
+            caption: `Preset shortlist - WebCLAP instrument by ${wclap.info.vendor}`,
+            description: `${shortlist.brief}. Picking this loads ${wclap.name} on your track, ` +
+                `named "${name}". Then open its preset browser and start with: ${shortlist.startWith}. ` +
+                "The exact patch is chosen inside the plugin - this shortlist is the curated way in, " +
+                "so you are not scrolling thousands of presets from a blank start.",
+            facts: [{label: "Start with", value: shortlist.startWith}, ...base.facts],
+            tags: [...shortlist.tags, ...base.tags]
+        }
+    }
+    const shortlistsFor = (wclap: SpotlightCreate.Wclap): ReadonlyArray<SynthShortlist> =>
+        SynthShortlists.filter(shortlist =>
+            [wclap.name, wclap.info.name].some(name => name.toLowerCase() === shortlist.plugin))
 
     const soundfontEntry = ({soundfont, local, stored}: SoundfontSource, player: Stock): DeviceEntry => ({
         key: `soundfont:${soundfont.uuid}`, kind: "soundfont", local, name: soundfont.name,
@@ -480,35 +550,11 @@ export namespace DeviceCatalog {
     })
 
 
-    // Tablet DAW fork: Hero 808 kit + tuned bass, synthesized in-project (see Hero808)
-    const hero808Entry = (player: Stock, kind: Hero808.Kind): DeviceEntry => ({
-        key: kind === "kit" ? "hero-808-kit" : "hero-808-bass", kind: "soundfont", local: false,
-        name: kind === "kit" ? Hero808.KitName : Hero808.BassName,
-        brief: kind === "kit"
-            ? "808-style kit for the pads - tuned kick, snare, clap, hats, cowbell, plays while it loads"
-            : "Tuned 808 sub bass - every semitone, long saturated tail, new note cuts the old",
-        caption: `Synthesized ${kind === "kit" ? "drum kit" : "bass"} (plays in ${player.name})`,
-        description: kind === "kit"
-            ? `${Hero808.Credit}. Kick, snare, clap, hats, toms, crash, ride, cowbell, congas, ` +
-                "maracas and claves on the GM pad notes, three velocity layers that change the " +
-                "sound (not just the volume), round-robins on the noise voices, hats choke each " +
-                "other. Core pads load first so you can groove straight away."
-            : `${Hero808.Credit}. A tuned long 808 kick on every semitone from F1 to F3, ` +
-                "saturated so the note still reads on tablet speakers. Play it like a bassline: " +
-                "each new note cuts the previous tail, letting go fades it out.",
-        icon: player.icon, iconUrl: Option.None, deviceKey: player.key,
-        facts: [
-            {label: "Author", value: "Tablet DAW (synthesized)"},
-            {label: "License", value: "CC0"},
-            {label: "Size", value: Bytes.toString(kind === "kit" ? 1042091 : 569223)},
-            {label: "Stored", value: "Tablet DAW (streams per piece)"}
-        ],
-        tags: kind === "kit"
-            ? ["drums", "drum kit", "808", "trap", "percussion", "soundfont"]
-            : ["bass", "808", "sub", "trap", "soundfont"],
-        preset: Option.None, bundle: Option.None,
-        download: Option.wrap({size: kind === "kit" ? 1042091 : 569223, stored: () => Promise.resolve(false)}),
-        prepare: async () => {
+    // Tablet DAW fork: Hero 808 kit + tuned bass, synthesized in-project (see
+    // Hero808). The tier renders the bass clean/saturated x short/long, so all four
+    // flavours are selectable entries; Saturated Long is the default hero.
+    const hero808Prepare = (kind: Hero808.Kind, flavour?: string, decay?: string): DeviceEntry["prepare"] =>
+        async () => {
             const created: { box: Option<SamplerDeviceBox> } = {box: Option.None}
             return {
                 offersTimeline: false,
@@ -521,11 +567,75 @@ export namespace DeviceCatalog {
                     const {SamplerImporter} = await import("@/ui/devices/instruments/SamplerDeviceEditor/SamplerImporter")
                     await created.box.match({
                         none: () => Promise.resolve(),
-                        some: box => SamplerImporter.loadHero808(service, box, kind)
+                        some: box => SamplerImporter.loadHero808(service, box, kind, flavour, decay)
                     })
                 }
             }
         }
+    const hero808KitEntry = (player: Stock): DeviceEntry => ({
+        key: "hero-808-kit", kind: "soundfont", local: false, name: Hero808.KitName,
+        brief: "808-style kit for the pads - tuned kick, snare, clap, hats, cowbell, plays while it loads",
+        caption: `Synthesized drum kit (plays in ${player.name})`,
+        description: `${Hero808.Credit}. Kick, snare, clap, hats, toms, crash, ride, cowbell, congas, ` +
+            "maracas and claves on the GM pad notes, three velocity layers that change the " +
+            "sound (not just the volume), round-robins on the noise voices, hats choke each " +
+            "other. Core pads load first so you can groove straight away.",
+        icon: player.icon, iconUrl: Option.None, deviceKey: player.key,
+        facts: [
+            {label: "Author", value: "Tablet DAW (synthesized)"},
+            {label: "License", value: "CC0"},
+            {label: "Size", value: Bytes.toString(1042091)},
+            {label: "Stored", value: "Tablet DAW (streams per piece)"}
+        ],
+        tags: ["drums", "drum kit", "808", "trap", "percussion", "soundfont"],
+        preset: Option.None, bundle: Option.None,
+        download: Option.wrap({size: 1042091, stored: () => Promise.resolve(false)}),
+        prepare: hero808Prepare("kit")
+    })
+    type Hero808BassFlavour = {
+        readonly flavour: string
+        readonly decay: string
+        readonly label: string
+        readonly size: int
+        readonly brief: string
+    }
+    const Hero808BassFlavours: ReadonlyArray<Hero808BassFlavour> = [
+        {flavour: "saturated", decay: "long", label: "Saturated Long", size: 569223,
+            brief: "Tuned 808 sub bass, the default - every semitone, long saturated tail, new note cuts the old"},
+        {flavour: "clean", decay: "long", label: "Clean Long", size: 570000,
+            brief: "Tuned 808 sub bass - pure clean sine, long tail, sits under a kick without grit"},
+        {flavour: "saturated", decay: "short", label: "Saturated Short", size: 175000,
+            brief: "Tuned 808 sub bass - saturated and tight, short tail for fast basslines"},
+        {flavour: "clean", decay: "short", label: "Clean Short", size: 175000,
+            brief: "Tuned 808 sub bass - clean and tight, short tail, punchy and round"}
+    ]
+    const hero808BassEntry = (player: Stock, {flavour, decay, label, size, brief}: Hero808BassFlavour): DeviceEntry => ({
+        key: flavour === Hero808.BassFlavour && decay === Hero808.BassDecay
+            ? "hero-808-bass" : `hero-808-bass-${flavour}-${decay}`,
+        kind: "soundfont", local: false, name: `${Hero808.BassName} · ${label}`, brief,
+        caption: `Synthesized bass, ${label.toLowerCase()} flavour (plays in ${player.name})`,
+        description: `${Hero808.Credit}. A tuned 808 kick on every semitone from F1 to F3, ` +
+            (flavour === "saturated"
+                ? "saturated with extra harmonics so the note still reads on tablet speakers. "
+                : "kept clean and pure, a round sine sub that layers under a kick. ") +
+            (decay === "long"
+                ? "The long tail rings for about three seconds. "
+                : "The short tail is tight, under a second, for fast patterns. ") +
+            "Play it like a bassline: each new note cuts the previous tail, letting go fades it out. " +
+            "The other flavours (clean/saturated, short/long) are separate entries - search 808 to compare.",
+        icon: player.icon, iconUrl: Option.None, deviceKey: player.key,
+        facts: [
+            {label: "Flavour", value: label},
+            {label: "Range", value: "F1 to F3, every semitone"},
+            {label: "Author", value: "Tablet DAW (synthesized)"},
+            {label: "License", value: "CC0"},
+            {label: "Size", value: Bytes.toString(size)},
+            {label: "Stored", value: "Tablet DAW (streams per note)"}
+        ],
+        tags: ["bass", "808", "sub", "trap", flavour, decay, "soundfont"],
+        preset: Option.None, bundle: Option.None,
+        download: Option.wrap({size, stored: () => Promise.resolve(false)}),
+        prepare: hero808Prepare("bass", flavour, decay)
     })
 
     export const entriesFor = (slot: DeviceSlot, {presets, scripts, wclaps, soundfonts}: Sources): ReadonlyArray<DeviceEntry> => {
@@ -564,9 +674,14 @@ export namespace DeviceCatalog {
             ...(isDefined(samplerStock)
                 ? [salamanderEntry(samplerStock), heroDrumsEntry(samplerStock),
                     steinwayEntry(samplerStock), jazzDrumsEntry(samplerStock),
-                    hero808Entry(samplerStock, "kit"), hero808Entry(samplerStock, "bass")] : []),
+                    hero808KitEntry(samplerStock),
+                    ...Hero808BassFlavours.map(flavour => hero808BassEntry(samplerStock, flavour))] : []),
             ...(stockByKey.has(wclapStock)
-                ? wclaps.filter(({info}) => WclapDescriber.kindOf(info) === wclapKind).map(wclap => wclapEntry(wclap, wclapKind))
+                ? wclaps.filter(({info}) => WclapDescriber.kindOf(info) === wclapKind)
+                    .flatMap(wclap => [wclapEntry(wclap, wclapKind),
+                        ...(wclapKind === "instrument"
+                            ? shortlistsFor(wclap).map(shortlist => shortlistEntry(wclap, wclapKind, shortlist))
+                            : [])])
                 : [])
         ].toSorted(compare)
     }
