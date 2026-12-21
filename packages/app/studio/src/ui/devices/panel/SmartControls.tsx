@@ -8,7 +8,8 @@ import {
     CompressorDeviceBox,
     DelayDeviceBox,
     ReverbDeviceBox,
-    RevampDeviceBox
+    RevampDeviceBox,
+    WaveshaperDeviceBox
 } from "@opendaw/studio-boxes"
 import {EffectFactories, Project, ProjectProfile} from "@opendaw/studio-core"
 
@@ -19,7 +20,7 @@ type Construct = {
     service: StudioService
 }
 
-type MacroKey = "tone" | "space" | "echo" | "punch" | "volume" | "pan"
+type MacroKey = "tone" | "space" | "echo" | "punch" | "warmth" | "air" | "volume" | "pan"
 
 type Macro = {
     key: MacroKey
@@ -50,7 +51,9 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         makeMacro("tone", "Tone", "Warm–Bright", -1, 1),
         makeMacro("space", "Space", "Dry–Roomy", 0, 1),
         makeMacro("echo", "Echo", "Repeats", 0, 1),
-        makeMacro("punch", "Punch", "Squash", 0, 1),
+        makeMacro("punch", "Punch", "76-style squash", 0, 1),
+        makeMacro("warmth", "Warmth", "Opto glow", 0, 1),
+        makeMacro("air", "Air", "Silky top", 0, 1),
         makeMacro("volume", "Volume", "Level", -36, 6),
         makeMacro("pan", "Pan", "L–R", -1, 1)
     ]
@@ -61,6 +64,12 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
     const regionButtons: ReadonlyArray<HTMLButtonElement> = [
         regionButton("Quantize", "quantize"), regionButton("Key −", "down"), regionButton("Key +", "up"),
         regionButton("Softer", "softer"), regionButton("Louder", "louder"), regionButton("Humanise", "humanise")
+    ]
+    const stripButton = (label: string, action: string): HTMLButtonElement =>
+        <button className="region-button" data-strip={action}>{label}</button>
+    const stripButtons: ReadonlyArray<HTMLButtonElement> = [
+        stripButton("Studio Channel Strip", "strip"), stripButton("76 Punch", "punch"),
+        stripButton("Opto Warmth", "warmth"), stripButton("Air", "air")
     ]
     const element: HTMLElement = (
         <div className={className}>
@@ -80,6 +89,11 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                         </span>
                     </label>
                 ))}
+            </div>
+            <div className="region">
+                <span className="name">Studio Channel Strip</span>
+                <span className="region-summary">One tap adds classic console colour: punch, warmth and air</span>
+                <div className="region-buttons">{stripButtons}</div>
             </div>
             <div className="region">
                 <span className="name">Region</span>
@@ -171,14 +185,42 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             }
             case "punch": {
                 const compressor = create ? ensureBox<CompressorDeviceBox>(CompressorDeviceBox, "Compressor", box => {
-                    box.label.setValue("Punch")
+                    box.label.setValue("76 Punch")
                     box.mix.setValue(1)
                 }) : findBox<CompressorDeviceBox>(CompressorDeviceBox)
                 if (isDefined(compressor)) {
                     compressor.enabled.setValue(amount > 0.01)
                     compressor.threshold.setValue(-6 - amount * 24)
-                    compressor.ratio.setValue(1 + amount * 5)
+                    compressor.ratio.setValue(1 + amount * 11)
+                    compressor.attack.setValue(0.1 + (1 - amount) * 2)
+                    compressor.release.setValue(60 + amount * 140)
+                    compressor.knee.setValue(2)
                     compressor.makeup.setValue(amount * 4)
+                }
+                break
+            }
+            case "warmth": {
+                const sat = create ? ensureBox<WaveshaperDeviceBox>(WaveshaperDeviceBox, "Waveshaper", box => {
+                    box.label.setValue("Opto Warmth")
+                    box.equation.setValue("tanh")
+                }) : findBox<WaveshaperDeviceBox>(WaveshaperDeviceBox)
+                if (isDefined(sat)) {
+                    sat.enabled.setValue(amount > 0.01)
+                    sat.equation.setValue("tanh")
+                    sat.inputGain.setValue(amount * 14)
+                    sat.outputGain.setValue(amount * -7)
+                    sat.mix.setValue(0.3 + amount * 0.5)
+                }
+                break
+            }
+            case "air": {
+                const eq = create ? ensureBox<RevampDeviceBox>(RevampDeviceBox, "Revamp", box => {
+                    box.label.setValue("Air EQ")
+                }) : findBox<RevampDeviceBox>(RevampDeviceBox)
+                if (isDefined(eq)) {
+                    eq.enabled.setValue(true)
+                    eq.highShelf.gain.setValue(amount * 8)
+                    eq.lowShelf.gain.setValue(amount * 2)
                 }
                 break
             }
@@ -212,7 +254,15 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             case "punch": {
                 const compressor = findBox<CompressorDeviceBox>(CompressorDeviceBox)
                 return isDefined(compressor) && compressor.enabled.getValue()
-                    ? clamp((compressor.ratio.getValue() - 1) / 5, 0, 1) : 0
+                    ? clamp((compressor.ratio.getValue() - 1) / 11, 0, 1) : 0
+            }
+            case "warmth": {
+                const sat = findBox<WaveshaperDeviceBox>(WaveshaperDeviceBox)
+                return isDefined(sat) && sat.enabled.getValue() ? clamp(sat.inputGain.getValue() / 14, 0, 1) : 0
+            }
+            case "air": {
+                const eq = findBox<RevampDeviceBox>(RevampDeviceBox)
+                return isDefined(eq) && eq.enabled.getValue() ? clamp(eq.highShelf.gain.getValue() / 8, 0, 1) : 0
             }
             case "volume":
                 return clamp(unit.volume.getValue(), -36, 6)
@@ -295,9 +345,19 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         applyMacro("space", 0, false)
         applyMacro("echo", 0, false)
         applyMacro("punch", 0, false)
+        applyMacro("warmth", 0, false)
         applyMacro("pan", 0)
         refresh()
     }))
+    stripButtons.forEach(button => lifecycle.own(Events.subscribe(button, "click", () => {
+        switch (button.dataset.strip) {
+            case "strip": applyMacro("punch", 0.45); applyMacro("warmth", 0.4); applyMacro("air", 0.35); break
+            case "punch": applyMacro("punch", 0.65); break
+            case "warmth": applyMacro("warmth", 0.55); applyMacro("punch", 0.25); break
+            case "air": applyMacro("air", 0.5); break
+        }
+        refresh()
+    })))
     const selectedNotes = () => {
         const profile = service.projectProfileService.getValue()
         if (profile.isEmpty()) {return {project: undefined, notes: [] as Array<any>}}
