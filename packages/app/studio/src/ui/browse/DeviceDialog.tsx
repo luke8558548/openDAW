@@ -151,11 +151,11 @@ const relevanceOf = (entry: DeviceEntry, query: string): int => {
 // Tablet DAW fork: hero shortlist on touch - a few great piano/synth/drums, labelled plainly
 const heroOf = (entry: DeviceEntry): string => {
     const name = entry.name.toLowerCase()
-    if (entry.kind === "soundfont" && (name.includes("salamander") || name.includes("upright piano"))) {return "Hero Piano"}
+    if (entry.kind === "soundfont" && (name.includes("salamander") || name.includes("steinway") || name.includes("upright piano"))) {return "Hero Piano"}
     if (entry.kind === "device" && /^(vaporisateur|neon)$/.test(name)) {return "Hero Synth"}
     if (entry.kind === "wclap" && name === "mno") {return "Hero Bass"}
     if (entry.kind === "wclap" && /^(surge xt|ob-xf)$/.test(name)) {return "Hero Synth"}
-    if (name.includes("big rusty") || /drum kit|e-kit/.test(name)) {return "Hero Drums"}
+    if (name.includes("big rusty") || name.includes("jazz drums") || name.includes("virtuosity") || /drum kit|e-kit/.test(name)) {return "Hero Drums"}
     return ""
 }
 const heroBriefOf = (entry: DeviceEntry): string => {
@@ -186,7 +186,7 @@ const touchRank = (entry: DeviceEntry): int => {
     const hero = heroOf(entry)
     const name = entry.name.toLowerCase()
     if (name.includes("salamander")) {return 0}
-    if (name.includes("big rusty")) {return 1}
+    if (name.includes("big rusty") || name.includes("jazz drums") || name.includes("virtuosity")) {return 1}
     if (name === "mno") {return 2}
     if (name === "surge xt") {return 3}
     if (name === "ob-xf") {return 4}
