@@ -524,3 +524,5 @@ Test: piano top vs bottom of key velocity readout + tone, drums track pads
 only, piano track keys only, Strip button, Tools list, Tuner up/down.
 - Pass 47: Library simpler/cleaner, no Hero in names/titles (808 Kit/Bass,
   Piano/Synth/Bass/Drums), short briefs, Click/Count-in smaller, LCD bigger.
+- Pass 48: Keyboard window keys only, Pads window pads only (separate),
+  pad pointer-capture/double-trigger guards, Pitch (spring) + Mod wheels.

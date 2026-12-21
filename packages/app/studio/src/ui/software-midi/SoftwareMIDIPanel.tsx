@@ -107,19 +107,68 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
         softwareMIDIInput.sendControlChange(64, owner.getValue() ? 127 : 0)))
     const midiIndicator: DomElement = <Icon symbol={IconSymbol.Connected}/>
     const velocityLabel: HTMLElement = <span className="velocity-label">Tap low on a key = loud, high = soft</span>
+    const wheel = (label: string, onValue: (value: number) => void, spring: boolean): HTMLElement => {
+        const strip: HTMLElement = <div className="wheel" style={{
+            display: "flex", flexDirection: "column", alignItems: "center", gap: "0.3em",
+            touchAction: "none", userSelect: "none"
+        }}/>
+        const track: HTMLElement = <div style={{
+            width: "3.2rem", height: "9rem", borderRadius: "1rem", position: "relative",
+            background: "linear-gradient(hsl(140,18%,16%),hsl(140,18%,10%))",
+            border: "1px solid hsl(145,40%,35%)", touchAction: "none"
+        }}/>
+        const thumb: HTMLElement = <div style={{
+            position: "absolute", left: "0.3rem", right: "0.3rem", height: "2rem",
+            borderRadius: "0.7rem", background: "hsl(145,55%,38%)", top: spring ? "3.5rem" : "6.7rem"
+        }}/>
+        track.append(thumb)
+        const caption: HTMLElement = <span>{label}</span>
+        strip.append(track, caption)
+        const apply = (event: PointerEvent): void => {
+            const rect = track.getBoundingClientRect()
+            const ratio = clamp((event.clientY - rect.top) / rect.height, 0, 1)
+            thumb.style.top = `${ratio * (rect.height - 32)}px`
+            onValue(spring ? (0.5 - ratio) * 2 : 1 - ratio)
+        }
+        track.addEventListener("pointerdown", event => {
+            track.setPointerCapture(event.pointerId); apply(event); event.preventDefault()
+        })
+        track.addEventListener("pointermove", event => {if (event.buttons > 0) {apply(event)}})
+        const release = (): void => {
+            if (spring) {thumb.style.top = "3.5rem"; onValue(0)}
+        }
+        track.addEventListener("pointerup", release)
+        track.addEventListener("pointercancel", release)
+        return strip
+    }
+    const wheels: HTMLElement = <div style={{display: "flex", gap: "0.8em", padding: "0.4em 0.8em"}}/>
+    wheels.append(
+        wheel("Pitch", value => softwareMIDIInput.sendPitchBend(value), true),
+        wheel("Mod", value => softwareMIDIInput.sendControlChange(1, Math.round(clamp(value, 0, 1) * 127)), false))
     const pianoSection: HTMLElement = <div className="piano-section"/>
     const chordSection: HTMLElement = <div className="chord-section"/>
     const drumSection: HTMLElement = <div className="drum-section"/>
     // Pass 46: panel adapts to the patch - drums get pads only, piano gets
     // keys only, other instruments get keys + chord pads (Luke feedback).
+    let playMode = sessionStorage.getItem("tablet-play-mode") ?? "keyboard"
     const adaptToPatch = (label: string): void => {
         const name = label.toLowerCase()
         const isDrums = /drum|808|kit|rusty|virtuosity|percussion/.test(name)
-        const isPiano = /piano|steinway|salamander|upright|grand|keys/.test(name)
-        pianoSection.style.display = isDrums ? "none" : ""
-        chordSection.style.display = isDrums || isPiano ? "none" : ""
-        drumSection.style.display = isDrums ? "" : "none"
+        // Pass 48: separate windows - Keyboard is keys only, Pads is pads only
+        if (playMode === "pads") {
+            pianoSection.style.display = "none"
+            chordSection.style.display = isDrums ? "none" : ""
+            drumSection.style.display = ""
+        } else {
+            pianoSection.style.display = ""
+            chordSection.style.display = "none"
+            drumSection.style.display = "none"
+        }
     }
+    window.addEventListener("tablet-play-mode", event => {
+        playMode = (event as CustomEvent<string>).detail
+        adaptToPatch(connectedLabel.textContent ?? "")
+    })
     const element: HTMLElement = <div className={className} data-play-surface>
         <header>
             <span>{coarsePointer ? "Keyboard" : "MIDI Keyboard"}</span>
@@ -210,6 +259,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             }}>{midiIndicator}</MenuButton>
         </div>
         {velocityLabel}
+        {wheels}
         {pianoSection}
         {chordSection}
         {drumSection}
@@ -219,20 +269,31 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                     ["Open Hat", 46], ["Tom", 45], ["Crash", 49], ["Ride", 51]] as ReadonlyArray<readonly [string, int]>)
                     .map(([label, pitch]) => (
                         <button className="drum-pad"
+                                style={{touchAction: "none"}}
                                 onpointerdown={(event: PointerEvent) => {
                                     event.preventDefault()
+                                    const pad = event.currentTarget as HTMLElement
+                                    if (pad.dataset.playing === "1") {return}
+                                    pad.dataset.playing = "1"
+                                    pad.setPointerCapture(event.pointerId)
                                     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
                                     const depth = clamp((event.clientY - rect.top) / rect.height, 0, 1)
                                     softwareMIDIInput.sendNoteOn(pitch, Math.min(1, 0.12 + Math.pow(depth, 1.9) * 0.88)); velocityLabel.textContent = `Velocity ${Math.round(Math.min(1, 0.12 + Math.pow(depth, 1.9) * 0.88) * 127)}`
                                     ;(event.currentTarget as HTMLElement).classList.add("active")
                                 }}
                                 onpointerup={(event: PointerEvent) => {
+                                    const pad = event.currentTarget as HTMLElement
+                                    if (pad.dataset.playing !== "1") {return}
+                                    pad.dataset.playing = ""
                                     softwareMIDIInput.sendNoteOff(pitch)
-                                    ;(event.currentTarget as HTMLElement).classList.remove("active")
+                                    pad.classList.remove("active")
                                 }}
                                 onpointercancel={(event: PointerEvent) => {
+                                    const pad = event.currentTarget as HTMLElement
+                                    if (pad.dataset.playing !== "1") {return}
+                                    pad.dataset.playing = ""
                                     softwareMIDIInput.sendNoteOff(pitch)
-                                    ;(event.currentTarget as HTMLElement).classList.remove("active")
+                                    pad.classList.remove("active")
                                 }}>{label}</button>
                     ))}
             </div>

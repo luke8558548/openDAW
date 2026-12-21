@@ -557,12 +557,20 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 service.switchScreen(service.layout.screen.getValue() === "mixer" ? "default" : "mixer")
             })}
             {make("keyboard", "Keyboard", () => {
+                const wasOpen = service.isSoftwareKeyboardVisible() && lastKeyboardKey === "keyboard"
                 lastKeyboardKey = "keyboard"
-                toggleKeyboard()
+                sessionStorage.setItem("tablet-play-mode", "keyboard")
+                window.dispatchEvent(new CustomEvent("tablet-play-mode", {detail: "keyboard"}))
+                if (!wasOpen && !service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
+                else if (wasOpen) {toggleKeyboard()}
             })}
             {make("pads", "Pads", () => {
+                const wasOpen = service.isSoftwareKeyboardVisible() && lastKeyboardKey === "pads"
                 lastKeyboardKey = "pads"
-                toggleKeyboard()
+                sessionStorage.setItem("tablet-play-mode", "pads")
+                window.dispatchEvent(new CustomEvent("tablet-play-mode", {detail: "pads"}))
+                if (!wasOpen && !service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
+                else if (wasOpen) {toggleKeyboard()}
             })}
             {make("inspector", "Inspector", () => togglePanel(PanelType.DevicePanel))}
             {make("strip", "Strip", () => togglePanel(PanelType.DevicePanel))}

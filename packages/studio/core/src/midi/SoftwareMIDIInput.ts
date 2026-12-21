@@ -66,6 +66,12 @@ export class SoftwareMIDIInput implements MIDIInput {
         this.#sendMIDIMessageData(MidiData.control(this.#channel, controller, value))
     }
 
+    // Tablet DAW fork: touch pitch-bend wheel, -1 (down) .. 0 (centre) .. 1 (up)
+    sendPitchBend(value: number): void {
+        const bend = Math.round((clamp(value, -1, 1) + 1) / 2 * 16383)
+        this.#sendMIDIMessageData(new Uint8Array([0xE0 | this.#channel, bend & 0x7F, (bend >> 7) & 0x7F]))
+    }
+
     releaseAllNotes(): void {
         this.#activeNotes.forEach((count, note) => {
             for (let i = 0; i < count; i++) {
