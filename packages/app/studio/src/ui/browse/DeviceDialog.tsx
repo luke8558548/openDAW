@@ -39,6 +39,7 @@ import {PresetCategoryKey} from "@/ui/browse/PresetService"
 import {DevicePiano} from "@/ui/browse/DevicePiano"
 import {MidiAccessButton} from "@/ui/header/MidiAccessButton"
 import {Runtime} from "@opendaw/lib-runtime"
+import {TabletBehaviour} from "@/ui/TabletBehaviour"
 
 const className = Html.adoptStyleSheet(css, "DeviceDialog")
 
@@ -135,12 +136,11 @@ const isVisible = (entry: DeviceEntry): boolean => {
     }
 }
 
-const matches = (entry: DeviceEntry, query: string): boolean => {
-    const words = query.toLowerCase().split(/\s+/).filter(word => word.length > 0)
-    if (words.length === 0) {return true}
-    const text = [entry.name, entry.brief, ...entry.tags, ...entry.facts.map(({value}) => value)].join(" ").toLowerCase()
-    return words.every(word => text.includes(word))
-}
+const entryText = (entry: DeviceEntry): string =>
+    [entry.name, entry.brief, heroOf(entry), ...entry.tags, ...entry.facts.map(({value}) => value)].join(" ")
+// Pass 59: feel search - "warm", "worship", "punchy" find sounds by vibe
+const matches = (entry: DeviceEntry, query: string): boolean =>
+    TabletBehaviour.feelMatches(entryText(entry), query)
 
 const relevanceOf = (entry: DeviceEntry, query: string): int => {
     const name = entry.name.toLowerCase()
@@ -216,7 +216,8 @@ const byTouchRank = (left: DeviceEntry, right: DeviceEntry): int =>
     touchRank(left) - touchRank(right) || DeviceCatalog.compare(left, right)
 
 const byRelevance = (query: string) => (left: DeviceEntry, right: DeviceEntry): int =>
-    Number(right.kind === "device") - Number(left.kind === "device")
+    TabletBehaviour.feelScore(entryText(right), query) - TabletBehaviour.feelScore(entryText(left), query)
+    || Number(right.kind === "device") - Number(left.kind === "device")
     || relevanceOf(left, query) - relevanceOf(right, query)
     || DeviceCatalog.rankOf[left.kind] - DeviceCatalog.rankOf[right.kind]
     || DeviceCatalog.compare(left, right)
@@ -326,7 +327,7 @@ export namespace DeviceDialog {
         const card: HTMLElement = (
             <div className="card" onConnect={element => lifecycle.own(installScrollbars(element))}/>
         )
-        const search: HTMLElement = <SearchInput lifecycle={lifecycle} model={searchText} placeholder="Search names and tags"/>
+        const search: HTMLElement = <SearchInput lifecycle={lifecycle} model={searchText} placeholder="Search by feel: warm, bright, worship…"/>
         const count: HTMLElement = <span className="count"/>
         const toggle = (model: DefaultObservableValue<boolean>, tooltip: string, symbol: IconSymbol) => (
             <Checkbox lifecycle={lifecycle} model={model}
@@ -478,7 +479,7 @@ export namespace DeviceDialog {
                 .toSorted(query.length > 0 ? byRelevance(query) : coarsePointer ? byTouchRank : () => 0))
             count.textContent = `${visible.length} / ${entries.length}`
             rows.replaceChildren(...visible.map(elementOf))
-            if (visible.length === 0) {rows.appendChild(<span className="empty">Nothing matches.</span>)}
+            if (visible.length === 0) {rows.appendChild(<span className="empty">Nothing matches that feel yet - try warm, bright, worship, or clear the search.</span>)}
             markSelection()
             if (!selected.mapOr(entry => visible.some(({key}) => key === entry.key), false)) {pendingPick.terminate()}
             if (query.length > 0 && visible.length === 1 && !cancelledKeys.has(visible[0].key)
@@ -597,6 +598,15 @@ export namespace DeviceDialog {
                         {search}
                         {count}
                     </div>
+                    {coarsePointer && category === "instrument" && (
+                        <div className="feel-chips" aria-label="Search by feel">
+                            {TabletBehaviour.FeelChips.map(feel => (
+                                <button className="feel-chip" onclick={() => {
+                                    searchText.setValue(searchText.getValue() === feel ? "" : feel)
+                                }}>{feel}</button>
+                            ))}
+                        </div>
+                    )}
                 </div>
                 {tagList}
                 {list}

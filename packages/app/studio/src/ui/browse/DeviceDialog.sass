@@ -319,3 +319,43 @@ component
       white-space: nowrap
       opacity: 0.75
       font-size: 0.9em
+
+@media (pointer: coarse)
+  component
+    letter-spacing: 0.01em
+    > div.filter-bar > div.feel-chips
+      grid-column: 1 / -1
+      display: flex
+      flex-wrap: wrap
+      gap: 0.5em
+      padding: 0.35em 0 0.15em
+      > button.feel-chip
+        min-height: 2.7rem
+        padding: 0 1.05em
+        border-radius: 999px
+        border: 1px solid hsla(145, 40%, 55%, 0.4)
+        background: hsla(145, 45%, 32%, 0.16)
+        color: hsl(145, 50%, 80%)
+        font-size: 0.98rem
+        font-weight: 550
+        transition: background-color 160ms ease, transform 90ms ease
+        &:active
+          background: hsla(145, 48%, 36%, 0.45)
+          transform: scale(0.97)
+    > div.tag-list > button
+      border-radius: 0.85rem
+    > div.list > div.rows > div.entry
+      border-radius: 0.85rem
+      transition: background-color 160ms ease
+    > div.card
+      line-height: 1.6
+      > div.tags > button.tag
+        border-radius: 999px
+        padding: 0.45em 0.95em
+
+@media (prefers-reduced-motion: reduce)
+  component
+    > div.filter-bar > div.feel-chips > button.feel-chip
+      transition: none
+    > div.list > div.rows > div.entry
+      transition: none

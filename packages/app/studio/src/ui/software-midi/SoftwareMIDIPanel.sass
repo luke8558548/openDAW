@@ -194,3 +194,100 @@ component
       > div.piano-section
         flex: 1 1 0
         width: 100%
+
+@media (pointer: coarse)
+  component
+    border-radius: 1.15rem
+    box-shadow: 0 1.2rem 3rem rgba(0, 0, 0, 0.5), 0 0.2rem 0.6rem rgba(0, 0, 0, 0.35)
+    letter-spacing: 0.01em
+    animation: tablet-play-in 240ms cubic-bezier(0.22, 0.9, 0.28, 1)
+    > header .help-button
+      pointer-events: all
+      width: 2.6rem
+      height: 2.6rem
+      border-radius: 50%
+      font-size: 1.15rem
+      font-weight: 700
+    > div.controls .kb-button
+      border-radius: 0.85rem
+      transition: background-color 160ms ease, transform 90ms ease
+      &:active
+        transform: scale(0.97)
+    > div.fret-section
+      width: 100%
+      .fretboard
+        display: flex
+        flex-direction: column
+        row-gap: 0.45em
+        padding: 0.4em 0.2em
+        .fret-row
+          display: flex
+          align-items: stretch
+          column-gap: 0.35em
+          .string-name
+            flex: 0 0 1.6em
+            display: flex
+            align-items: center
+            justify-content: center
+            font-weight: 700
+            color: hsl(145, 45%, 72%)
+          .fret-cell
+            flex: 1 1 0
+            min-height: 3.4em
+            border-radius: 0.6em
+            border: 1px solid rgba(255, 255, 255, 0.14)
+            border-right: 3px solid rgba(255, 255, 255, 0.28)
+            background: linear-gradient(hsl(28, 22%, 24%), hsl(28, 20%, 17%))
+            color: hsl(40, 30%, 88%)
+            font-size: 0.85em
+            touch-action: none
+            transition: background-color 90ms ease, transform 90ms ease
+            &.open
+              background: linear-gradient(hsl(140, 18%, 28%), hsl(140, 18%, 19%))
+              font-weight: 650
+            &.in-key
+              color: hsl(145, 60%, 68%)
+            &.root
+              box-shadow: 0 0 0 2px hsl(145, 55%, 50%) inset
+            &.active
+              background: hsl(35, 90%, 45%)
+              color: white
+              transform: scale(0.96)
+        .strum-button
+          min-height: 3.2rem
+          border-radius: 0.85rem
+          font-size: 1.02em
+          font-weight: 600
+        .fret-hint
+          text-align: center
+          opacity: 0.72
+          font-size: 0.92em
+          line-height: 1.45
+    > div.drum-section div.drum-pads .drum-pad
+      border-radius: 1rem
+      box-shadow: 0 0.35rem 0.9rem rgba(0, 0, 0, 0.3)
+      transition: background-color 90ms ease, transform 90ms ease
+      &.active
+        transform: scale(0.97)
+
+@keyframes tablet-play-in
+  from
+    opacity: 0
+    transform: translateY(0.6rem)
+  to
+    opacity: 1
+    transform: translateY(0)
+
+@media (prefers-reduced-motion: reduce)
+  component
+    animation: none
+    > div.controls .kb-button
+      transition: none
+    > div.fret-section .fretboard .fret-row .fret-cell
+      transition: none
+      &.active
+        transform: none
+    > div.drum-section div.drum-pads .drum-pad
+      transition: none
+      &.active
+        transform: none

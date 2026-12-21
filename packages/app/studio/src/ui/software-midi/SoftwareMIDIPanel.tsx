@@ -166,6 +166,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
     const pianoSection: HTMLElement = <div className="piano-section"/>
     const chordSection: HTMLElement = <div className="chord-section"/>
     const drumSection: HTMLElement = <div className="drum-section"/>
+    const fretSection: HTMLElement = <div className="fret-section"/>
     // Pass 46: panel adapts to the patch - drums get pads only, piano gets
     // keys only, other instruments get keys + chord pads (Luke feedback).
     let playMode = sessionStorage.getItem("tablet-play-mode") ?? "keyboard"
@@ -177,22 +178,117 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             pianoSection.style.display = "none"
             chordSection.style.display = "none"
             drumSection.style.display = ""
+            fretSection.style.display = "none"
             wheels.style.display = "none"
+        } else if (playMode === "fretboard") {
+            // Pass 59: Fretboard window is strings only, big frets for thumbs
+            pianoSection.style.display = "none"
+            chordSection.style.display = "none"
+            drumSection.style.display = "none"
+            fretSection.style.display = ""
+            wheels.style.display = "none"
+            renderFretboard()
         } else {
             wheels.style.display = "flex"
             pianoSection.style.display = ""
             chordSection.style.display = "none"
             drumSection.style.display = "none"
+            fretSection.style.display = "none"
         }
     }
     window.addEventListener("tablet-play-mode", event => {
         playMode = (event as CustomEvent<string>).detail
         adaptToPatch(connectedLabel.textContent ?? "")
     })
+
+    // Pass 59: fretboard - tap a fret, hear that string; dots = song key
+    const fretboard: HTMLElement = <div className="fretboard"/>
+    const renderFretboard = (): void => {
+        const {root, bits} = service.projectProfileService.getValue()
+            .mapOr(({project: {engine, timelineBoxAdapter: {keyTrack}}}) =>
+                keyTrack.keyAt(engine.position.getValue()), Harmony.DefaultKey)
+        const minor = (bits & (1 << 3)) !== 0 && (bits & (1 << 4)) === 0
+        const shift = octave.getValue() - 5
+        const rows = TabletBehaviour.FretboardStrings.map(([name], stringIndex) => {
+            const row: HTMLElement = <div className="fret-row"/>
+            const label: HTMLElement = <span className="string-name">{name}</span>
+            row.append(label)
+            for (let fret = 0; fret < TabletBehaviour.FretCount; fret++) {
+                const pitch = TabletBehaviour.fretPitch(stringIndex, fret, shift)
+                const inKey = TabletBehaviour.inScale(pitch, root, minor)
+                const isRoot = TabletBehaviour.isRootNote(pitch, root)
+                const cell: HTMLButtonElement = <button
+                    className={`fret-cell${fret === 0 ? " open" : ""}${inKey ? " in-key" : ""}${isRoot ? " root" : ""}`}
+                    style={{touchAction: "none"}}
+                    onpointerdown={(event: PointerEvent) => {
+                        event.preventDefault()
+                        cell.setPointerCapture(event.pointerId)
+                        autoArm()
+                        const rect = cell.getBoundingClientRect()
+                        const depth = clamp((event.clientY - rect.top) / rect.height, 0, 1)
+                        const fretVelocity = fullVelocity ? 100 / 127
+                            : Math.min(1, 0.15 + Math.pow(depth, 2) * 0.85)
+                        softwareMIDIInput.sendNoteOn(pitch, fretVelocity)
+                        velocityLabel.textContent = `${TabletBehaviour.noteName(pitch)} · Velocity ${Math.round(fretVelocity * 127)}`
+                        cell.classList.add("active")
+                    }}
+                    onpointerup={() => {softwareMIDIInput.sendNoteOff(pitch); cell.classList.remove("active")}}
+                    onpointercancel={() => {softwareMIDIInput.sendNoteOff(pitch); cell.classList.remove("active")}}>
+                    {fret === 0 ? TabletBehaviour.noteName(pitch) : inKey ? "●" : ""}
+                </button>
+                row.append(cell)
+            }
+            return row
+        })
+        const strum: HTMLButtonElement = <button className="kb-button strum-button" onclick={() => {
+            autoArm()
+            TabletBehaviour.strumPlan([0, 0, 0, 0, 0, 0], shift).forEach(({pitch, delayMs}) => {
+                setTimeout(() => softwareMIDIInput.sendNoteOn(pitch, 0.8), delayMs)
+                setTimeout(() => softwareMIDIInput.sendNoteOff(pitch), delayMs + 1600)
+            })
+            velocityLabel.textContent = "Strum: open strings, low to high"
+        }}>Strum open strings</button>
+        const hint: HTMLElement = <span className="fret-hint">
+            Tap a fret to play · ● = in the song key · ring = root note · Oct −/+ shifts the neck
+        </span>
+        fretboard.replaceChildren(...rows, strum, hint)
+    }
+    fretSection.append(fretboard)
+    // Pass 59: ? help overlay for the play surfaces
+    const showPlayHelp = (): void => {
+        document.querySelector("[data-tablet-help]")?.remove()
+        const overlay = document.createElement("div")
+        overlay.dataset.tabletHelp = ""
+        overlay.className = "tablet-help-overlay"
+        const card = document.createElement("div")
+        card.className = "tablet-help-card"
+        const title = document.createElement("h2")
+        title.textContent = "Playing help"
+        card.append(title)
+        TabletBehaviour.helpTopics.forEach(([heading, tip]) => {
+            const row = document.createElement("p")
+            const strong = document.createElement("strong")
+            strong.textContent = `${heading}: `
+            row.append(strong, document.createTextNode(tip))
+            card.append(row)
+        })
+        const close = document.createElement("button")
+        close.textContent = "Got it"
+        close.className = "tablet-help-close"
+        close.onclick = () => overlay.remove()
+        card.append(close)
+        overlay.append(card)
+        overlay.addEventListener("pointerdown", event => {
+            if (event.target === overlay) {overlay.remove()}
+        })
+        document.body.append(overlay)
+    }
     const element: HTMLElement = <div className={className} data-play-surface>
         <header>
-            <span>{coarsePointer ? "Keyboard" : "MIDI Keyboard"}</span>
+            <span>{coarsePointer ? "Play" : "MIDI Keyboard"}</span>
             {connectedLabel}
+            {coarsePointer && <button className="kb-button help-button" aria-label="Help"
+                onclick={showPlayHelp}>?</button>}
             <Button lifecycle={lifecycle} onClick={() => service.toggleSoftwareKeyboard()}
                     appearance={{color: Colors.shadow, tooltip: "Close MIDI Keyboard"}}>
                 <Icon symbol={IconSymbol.Close}/>
@@ -250,6 +346,16 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                     svg.querySelectorAll(".sustained").forEach(keyElement => keyElement.classList.remove("sustained"))
                 }
             }}>Sustain</button>}
+            {coarsePointer && <button className="kb-button slices-button" onclick={(event: MouseEvent) => {
+                const on = sessionStorage.getItem("tablet-chop-pads") === "1"
+                sessionStorage.setItem("tablet-chop-pads", on ? "0" : "1")
+                const button = event.currentTarget as HTMLElement
+                button.classList.toggle("active", !on)
+                button.textContent = !on ? "Slices On" : "Slices"
+                velocityLabel.textContent = !on
+                    ? "Pads play chopped slices (Tools > Chop to pads first)"
+                    : "Pads play drums again"
+            }}>Slices</button>}
             <FlexSpacer/>
             <MenuButton root={MenuItem.root()
                 .setRuntimeChildrenProcedure(parent => parent.addMenuItem(
@@ -283,10 +389,11 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
         <div className="piano-row">{wheels}{pianoSection}</div>
         {chordSection}
         {drumSection}
+        {fretSection}
         {coarsePointer && (
             <div className="drum-pads">
                 {TabletBehaviour.DrumPads
-                    .map(([label, pitch]) => (
+                    .map(([label, pitch], padIndex) => (
                         <button className="drum-pad"
                                 style={{touchAction: "none"}}
                                 onpointerdown={(event: PointerEvent) => {
@@ -297,7 +404,15 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                                     pad.setPointerCapture(event.pointerId)
                                     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
                                     const depth = clamp((event.clientY - rect.top) / rect.height, 0, 1)
-                                    const padVelocity = fullVelocity ? 100 / 127 : Math.min(1, 0.03 + Math.pow(depth, 3.0) * 0.97); autoArm(true); softwareMIDIInput.sendNoteOn(pitch, padVelocity); velocityLabel.textContent = `Velocity ${Math.round(padVelocity * 127)}`
+                                    const padVelocity = fullVelocity ? 100 / 127 : Math.min(1, 0.03 + Math.pow(depth, 3.0) * 0.97)
+                                    if (sessionStorage.getItem("tablet-chop-pads") === "1"
+                                        && localStorage.getItem("tablet-chop-slices") !== null) {
+                                        window.dispatchEvent(new CustomEvent("tablet-chop-pad", {detail: padIndex}))
+                                        velocityLabel.textContent = `Slice ${padIndex + 1}`
+                                    } else {
+                                        autoArm(true); softwareMIDIInput.sendNoteOn(pitch, padVelocity)
+                                        velocityLabel.textContent = `Velocity ${Math.round(padVelocity * 127)}`
+                                    }
                                     ;(event.currentTarget as HTMLElement).classList.add("active")
                                 }}
                                 onpointerup={(event: PointerEvent) => {
