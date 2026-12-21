@@ -522,3 +522,5 @@ other takes; tap a region then Next region repeatedly to the end.
   Software Instrument / Audio Effects.
 Test: piano top vs bottom of key velocity readout + tone, drums track pads
 only, piano track keys only, Strip button, Tools list, Tuner up/down.
+- Pass 47: Library simpler/cleaner, no Hero in names/titles (808 Kit/Bass,
+  Piano/Synth/Bass/Drums), short briefs, Click/Count-in smaller, LCD bigger.

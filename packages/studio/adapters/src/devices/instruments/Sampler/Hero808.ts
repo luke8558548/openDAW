@@ -23,8 +23,8 @@ export namespace Hero808 {
         readonly totalBytes: int
         readonly files: ReadonlyArray<TierFile>
     }
-    export const KitName = "Hero 808 Kit"
-    export const BassName = "Hero 808 Bass"
+    export const KitName = "808 Kit"
+    export const BassName = "808 Bass"
     export const Credit = "Synthesized in-project for Tablet DAW, CC0. " +
         "808-style drums; not affiliated with or endorsed by Roland"
     export const ManifestUrl = "/hero808/manifest.json"

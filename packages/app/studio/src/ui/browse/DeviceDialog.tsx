@@ -152,38 +152,38 @@ const relevanceOf = (entry: DeviceEntry, query: string): int => {
 // Tablet DAW fork: hero shortlist on touch - a few great piano/synth/drums, labelled plainly
 const heroOf = (entry: DeviceEntry): string => {
     const name = entry.name.toLowerCase()
-    if (entry.kind === "soundfont" && (name.includes("salamander") || name.includes("steinway") || name.includes("upright piano"))) {return "Hero Piano"}
-    if (entry.kind === "device" && /^(vaporisateur|neon)$/.test(name)) {return "Hero Synth"}
-    if (entry.kind === "wclap" && name === "mno") {return "Hero Bass"}
-    if (entry.kind === "wclap" && /^(surge xt|ob-xf)$/.test(name)) {return "Hero Synth"}
+    if (entry.kind === "soundfont" && (name.includes("salamander") || name.includes("steinway") || name.includes("upright piano"))) {return "Piano"}
+    if (entry.kind === "device" && /^(vaporisateur|neon)$/.test(name)) {return "Synth"}
+    if (entry.kind === "wclap" && name === "mno") {return "Bass"}
+    if (entry.kind === "wclap" && /^(surge xt|ob-xf)$/.test(name)) {return "Synth"}
     // only the default 808 flavour is a hero; clean/short flavours live under the 808 chip and Bass tag
-    if (name.includes("808 bass")) {return name.includes("saturated long") ? "Hero Bass" : ""}
-    if (name.includes("808") || name.includes("big rusty") || name.includes("jazz drums") || name.includes("virtuosity") || /drum kit|e-kit/.test(name)) {return "Hero Drums"}
+    if (name.includes("808 bass")) {return name.includes("saturated long") ? "Bass" : ""}
+    if (name.includes("808") || name.includes("big rusty") || name.includes("jazz drums") || name.includes("virtuosity") || /drum kit|e-kit/.test(name)) {return "Drums"}
     return ""
 }
 const heroBriefOf = (entry: DeviceEntry): string => {
     switch (heroOf(entry)) {
-        case "Hero Piano":
+        case "Piano":
             return entry.name.toLowerCase().includes("salamander")
-                ? "Yamaha C5 grand - soft to loud layers, long ring, plays while it loads"
-                : "Warm upright piano - character piano, plays across the whole keyboard"
-        case "Hero Synth": {
+                ? "Yamaha C5 grand · long natural ring"
+                : "Warm upright piano"
+        case "Synth": {
             const name = entry.name.toLowerCase()
             if (name === "surge xt") {return "Hero Synth: worship pads and keys first - tap the Pads/Keys chips for the curated shortlists, then Bass/Leads - 2,800+ patches, downloads once (~46 MB)"}
             if (name === "ob-xf") {return "Hero Synth: warm Oberheim pads, strings and brass - tap the Pads/Strings/Brass chips for the curated shortlists, downloads once (~12 MB)"}
             if (name === "vaporisateur") {return "Hero Synth: instant built-in synth, no download - great for quick ideas"}
             return "Hero Synth: instant built-in synth, no download - bright keys and leads"
         }
-        case "Hero Bass":
+        case "Bass":
             return entry.name.toLowerCase().includes("808")
-                ? "Tuned 808 sub bass, Saturated Long - play it like a bassline, every semitone, tail cuts on the next note. Clean/Short flavours: tap the 808 chip"
-                : "Moog-style mono bass - fat analog low end, glide between notes, made for basslines and leads, downloads once (~1 MB). For more Moog flavour try Surge XT Bass presets (ladder filter)"
-        case "Hero Drums":
+                ? "Tuned 808 sub bass"
+                : "Moog-style mono bass · glide"
+        case "Drums":
             return entry.name.toLowerCase().includes("808")
-                ? "808-style kit for the pads - tuned kick, snare, clap, hats and cowbell, plays while it loads"
+                ? "808 kit for the pads"
                 : entry.name.toLowerCase().includes("big rusty")
-                ? "Real recorded kit - velocity layers, round-robins, hats choke, plays while it loads"
-                : "Full drum kit for the pads - ready to play, no download"
+                ? "Real recorded kit"
+                : "Drum kit for the pads"
         default:
             return entry.brief.length > 0 ? entry.brief : "curated for Tablet DAW"
     }
@@ -199,9 +199,9 @@ const touchRank = (entry: DeviceEntry): int => {
     if (name === "surge xt") {return 3}
     if (name === "ob-xf") {return 4}
     if (entry.key.startsWith("wclap-shortlist:")) {return 5}
-    if (hero === "Hero Piano") {return 4}
-    if (hero === "Hero Synth") {return 5}
-    if (hero === "Hero Drums") {return 6}
+    if (hero === "Piano") {return 4}
+    if (hero === "Synth") {return 5}
+    if (hero === "Drums") {return 6}
     const text = [entry.name, ...entry.tags].join(" ").toLowerCase()
     if (text.includes("piano") && !/electric|toy/.test(text)) {return 3}
     if (/electric piano|keys|organ|clav|harpsichord/.test(text)) {return 4}
@@ -417,8 +417,7 @@ export namespace DeviceDialog {
                         none: () => <div className="icon"><Icon symbol={entry.icon}/></div>,
                         some: url => <div className="icon external"><img src={url} alt=""/></div>
                     })}
-                    <span className="name">{coarsePointer && heroOf(entry).length > 0
-                        ? `${entry.name} · ${heroOf(entry)}` : entry.name}</span>
+                    <span className="name">{entry.name.replace(/^Hero /, "")}</span>
                     {brief}
                     {coarsePointer && category === "instrument" && (
                         <button className="sample-button" onclick={(event: MouseEvent) => {
