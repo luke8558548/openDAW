@@ -509,3 +509,16 @@ Test: Tools Marquee select, drag a box across two tracks (both regions
 select, tap cancels); select piano+bass headers, Group tracks, then Group
 mute/vol +; record cycle takes, Prev/Next take, Mark best, Hear all, Delete
 other takes; tap a region then Next region repeatedly to the end.
+- Pass 46 (2026-12-22, Luke feedback): piano feel good, velocity was
+  non-existent - keyboard velocity now much wider (top of key ~pp, bottom
+  ~ff, flat finger/pressure adds, live Velocity readout; drum pads same
+  curve). Panel adapts per patch: drums = pads only, piano = keys only,
+  other instruments = keys + chord pads. Studio Channel Strip moved to top
+  of Inspector (title + presets first) plus Strip button in bottom bar.
+  Tools is now a Logic-style dropdown list beside the transport with
+  symbols (Select/Marquee/Split/Glue/Mute/Duplicate/Delete, More tools for
+  the rest), not a bottom row. Tuner slides up/down as a floating strip
+  over tracks, not in Inspector. Device panel sections labelled MIDI /
+  Software Instrument / Audio Effects.
+Test: piano top vs bottom of key velocity readout + tone, drums track pads
+only, piano track keys only, Strip button, Tools list, Tuner up/down.

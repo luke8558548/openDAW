@@ -6,7 +6,8 @@ import {Html} from "@opendaw/lib-dom"
 import {StudioService} from "@/service/StudioService"
 import {PanelType} from "@/ui/workspace/PanelType.ts"
 import {CreateTrack} from "@/ui/browse/CreateTrackButtons"
-import {AudioUnitGroups, RegionEditing} from "@opendaw/studio-adapters"
+import {AudioUnitGroups, Devices, RegionEditing, TunerDeviceBoxAdapter} from "@opendaw/studio-adapters"
+import {TunerDeviceEditor} from "@/ui/devices/audio-effects/TunerDeviceEditor"
 import {AudioUnitBox, MarkerBox} from "@opendaw/studio-boxes"
 import {TrackColours} from "@/ui/timeline/TrackColours"
 
@@ -330,7 +331,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     }
     const toolsRow: HTMLElement = (
         <div className="tools hidden">
-            {toolButton("Select all regions", () => {
+            {toolButton("▦ Select all", () => {
                 if (!service.hasProfile) {return}
                 const {project} = service
                 const regions = project.rootBoxAdapter.audioUnits.adapters()
@@ -352,7 +353,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 notify(cut.count === 0 ? "The playhead is not inside the selected region."
                     : `Split ${cut.count} region${cut.count === 1 ? "" : "s"} at the playhead.`)
             })}
-            {toolButton("Glue regions", () => {
+            {toolButton("⧉ Glue", () => {
                 const regions = selectedRegions().filter(region => region.isNoteRegion())
                 if (regions.length < 2) {notify("Select two or more note regions on one track, then Glue."); return}
                 const first = regions[0]
@@ -362,7 +363,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 })
                 notify(glued.done ? "Glued into one region." : "Those regions cannot glue - same track, notes only.")
             })}
-            {toolButton("Mute region", () => {
+            {toolButton("⊘ Mute", () => {
                 const regions = selectedRegions()
                 if (regions.length === 0) {notify("Tap a region first, then Mute."); return}
                 const unmute = regions.every(region => region.mute)
@@ -370,14 +371,14 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                     regions.forEach(region => region.box.mute.setValue(!unmute)))
                 notify(unmute ? "Region unmuted." : "Region muted - it stays, but stays silent.")
             })}
-            {toolButton("Duplicate region", () => {
+            {toolButton("⧉ Duplicate", () => {
                 const regions = selectedRegions()
                 if (regions.length === 0) {notify("Tap a region first, then Duplicate."); return}
                 service.project.editing.modify(() =>
                     regions.forEach(region => service.project.api.duplicateRegion(region)))
                 notify("Duplicated after the original.")
             })}
-            {toolButton("Delete region", () => {
+            {toolButton("✕ Delete", () => {
                 const regions = selectedRegions()
                 if (regions.length === 0) {notify("Tap a region first, then Delete."); return}
                 service.project.editing.modify(() => regions.forEach(region => region.box.delete()))
@@ -533,6 +534,13 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             })}
         </div>
     )
+    // Pass 46: Logic-style Tools list - seven main tools with symbols,
+    // the rest behind More tools. List drops beside the transport/playhead.
+    const moreTools: HTMLButtonElement = <button onclick={() => {
+        const expanded = toolsRow.classList.toggle("expanded")
+        moreTools.textContent = expanded ? "▴ Fewer tools" : "▾ More tools…"
+    }}>▾ More tools…</button>
+    toolsRow.append(moreTools)
     const bar: HTMLElement = (
         <nav className="bar" data-tablet-view-bar>
             {make("tracks", "Tracks", () => {
@@ -557,6 +565,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 toggleKeyboard()
             })}
             {make("inspector", "Inspector", () => togglePanel(PanelType.DevicePanel))}
+            {make("strip", "Strip", () => togglePanel(PanelType.DevicePanel))}
             {make("takes", "Takes", () => {
                 if (!service.hasProfile) {return}
                 const {recording} = service.engine.preferences.settings
@@ -568,7 +577,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                     icon: "Info"
                 })
             })}
-            {make("tuner", "Tuner", () => {
+            {make("tuner", "▲ Tuner", () => {
                 if (!service.hasProfile) {return}
                 const {project} = service
                 const selected = project.audioUnitSelection.selected().at(0)
@@ -586,11 +595,27 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 }
                 project.audioUnitSelection.deselectAll()
                 project.audioUnitSelection.select(unit)
-                togglePanel(PanelType.DevicePanel)
-                RuntimeNotifier.notify({
-                    message: "Tuner is on the selected track in the Inspector. Play one note at a time.",
-                    icon: "Info"
-                })
+                // Pass 46: tuner slides up/down over the tracks, not in Inspector
+                const existing = document.querySelector("[data-tablet-tuner]")
+                if (existing !== null) {existing.remove(); return}
+                const tunerBox = [...unit.audioEffects.pointerHub.incoming()]
+                    .find(pointer => pointer.box.name === "TunerDeviceBox")?.box
+                if (!isDefined(tunerBox)) {return}
+                const strip = document.createElement("div")
+                strip.dataset.tabletTuner = ""
+                strip.style.cssText = "position:fixed;left:50%;transform:translateX(-50%);" +
+                    "bottom:5.5rem;z-index:9998;width:min(92vw,34rem);max-height:46vh;overflow:auto;" +
+                    "background:hsl(140,18%,14%);border:1px solid hsl(145,40%,35%);border-radius:1em;padding:0.6em"
+                const close = document.createElement("button")
+                close.textContent = "▼ Tuner — tap to slide down"
+                close.style.cssText = "width:100%;min-height:3rem;font-size:1em;border-radius:0.6em"
+                close.onclick = () => strip.remove()
+                strip.append(close, TunerDeviceEditor({
+                    lifecycle, service,
+                    adapter: project.boxAdapters.adapterFor(tunerBox, TunerDeviceBoxAdapter),
+                    deviceHost: project.boxAdapters.adapterFor(unit, Devices.isHost)
+                }))
+                document.body.append(strip)
             })}
             {make("tools", "Tools", () => toolsRow.classList.toggle("hidden"))}
             {make("library", "Library", () => {if (service.hasProfile) {CreateTrack.instrument(service)}})}
