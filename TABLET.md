@@ -540,3 +540,18 @@ only, piano track keys only, Strip button, Tools list, Tuner up/down.
   grid side. Library card cleaner (panel, facts hidden, big actions).
 Test: Inspector preset tap (notice + sliders move), Mixer EQ tap,
 Tools at top, drag ruler by arrow, drag Inspector grip, Open plugin.
+
+- Pass 50 (2026-12-22, Luke feedback): EQ mixer visual clean line only
+  (no dots), bigger, tap opens graphic EQ (bigger graph); velocity wider
+  (depth^3.2) + Velocity 100 toggle; Tools tiny borderless above ruler;
+  mixer strips wider (150px), grid rows fixed for EQ row (duplicate/compact
+  volume knob gone), audio effects + sends bigger; keyboard big full-width
+  keys with Pitch/Mod wheels left (+/- steppers, drag scroll), Oct -/+
+  smaller; Pads = 4x4 MPC solid drum pads only (16 pads, no chords);
+  Inspector top drag resize robust, MIDI section removed on touch,
+  Instrument collapsed behind Open instrument plugin, Add plugin naming;
+  Studio Channel Strip applies inside one edit transaction with plain
+  failure notice; Library labels de-duplicated/cleaner.
+Test: velocity top/bottom + Velocity 100, Pads 4x4, Keyboard full width,
+wheels +/-, Mixer EQ line tap, Tools tiny, Inspector drag + strip preset,
+Open instrument plugin, Library labels once.
