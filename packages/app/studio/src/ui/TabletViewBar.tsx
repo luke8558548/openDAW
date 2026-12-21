@@ -527,6 +527,10 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 service.project.editing.modify(() => regions.forEach(region => region.box.delete()))
                 notify("Deleted. Undo brings it back.")
             })}
+            {toolButton("✂ Chop to pads ×8", () => chopToPads(8))}
+            {toolButton("✂ Chop to pads ×12", () => chopToPads(12))}
+            {toolButton("↯ Beat breaker stutter", beatBreaker)}
+            {toolButton("? Help", showHelp)}
             {toolButton("Colour tracks", () => {
                 if (!service.hasProfile) {return}
                 const {project} = service
@@ -699,10 +703,6 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             })}
             {toolButton("◀ Prev region", () => playlistStep(-1))}
             {toolButton("Next region ▶", () => playlistStep(1))}
-            {toolButton("✂ Chop to pads ×8", () => chopToPads(8))}
-            {toolButton("✂ Chop to pads ×12", () => chopToPads(12))}
-            {toolButton("↯ Beat breaker stutter", beatBreaker)}
-            {toolButton("? Help", showHelp)}
             {toolButton("Record guard", () => {
                 if (!service.hasProfile) {return}
                 const {recording} = service.engine.preferences.settings
