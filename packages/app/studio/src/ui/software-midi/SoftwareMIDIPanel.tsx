@@ -81,7 +81,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
     // Tablet DAW fork: keyboard plays the selected (focused) instrument track immediately,
     // no manual connect step. Falls back to the first MIDI instrument track.
     const connectedLabel: HTMLElement = <span className="connected-label"/>
-    const autoArm = (): void => {
+    const autoArm = (preferDrums = false): void => {
         service.projectProfileService.getValue().ifSome(({project}) => {
             const midiCaptures = project.captureDevices.allCaptures()
                 .filter(capture => isInstanceOf(capture.captureBox, CaptureMidiBox))
@@ -91,7 +91,9 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             }
             const focusedUuid = project.trackFocus.track
                 .mapOr(track => track.optAudioUnit.mapOr(unit => unit.address.uuid, null), null)
-            const target = midiCaptures.find(capture => focusedUuid !== null && capture.uuid.join() === focusedUuid.join())
+            const drumCapture = midiCaptures.find(capture => /drum|kit|808|percussion/i.test(capture.label))
+            const target = (preferDrums ? drumCapture : undefined)
+                ?? midiCaptures.find(capture => focusedUuid !== null && capture.uuid.join() === focusedUuid.join())
                 ?? midiCaptures.find(capture => capture.armed.getValue())
                 ?? midiCaptures[0]
             midiCaptures.forEach(capture => capture.armed.setValue(capture === target))
@@ -292,7 +294,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                                     pad.setPointerCapture(event.pointerId)
                                     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
                                     const depth = clamp((event.clientY - rect.top) / rect.height, 0, 1)
-                                    const padVelocity = fullVelocity ? 100 / 127 : Math.min(1, 0.03 + Math.pow(depth, 3.0) * 0.97); softwareMIDIInput.sendNoteOn(pitch, padVelocity); velocityLabel.textContent = `Velocity ${Math.round(padVelocity * 127)}`
+                                    const padVelocity = fullVelocity ? 100 / 127 : Math.min(1, 0.03 + Math.pow(depth, 3.0) * 0.97); autoArm(true); softwareMIDIInput.sendNoteOn(pitch, padVelocity); velocityLabel.textContent = `Velocity ${Math.round(padVelocity * 127)}`
                                     ;(event.currentTarget as HTMLElement).classList.add("active")
                                 }}
                                 onpointerup={(event: PointerEvent) => {
