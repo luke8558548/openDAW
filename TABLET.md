@@ -467,3 +467,15 @@ colour stripes match instruments.
   (Scale tab + follow-key), so no duplicate was built.
 Test: Library Start here Hero 808 Kit/Bass (after workflow step), Inspector
 presets on piano/pad, Editor Tools on a chord, bottom Tools split/glue/marker.
+- Pass 43 (2026-12-21, Luke): Logic track colours - one distinct palette hue
+  per track by track order on the header stripe/tint, full named palette in
+  region/clip colour menus, Tools "Colour tracks" recolours every region to
+  match its header. Markers refined: section names (Intro/Verse/Pre-Chorus/
+  Chorus/Bridge/Outro) with section colours, marker strip auto-shows, Prev/
+  Next marker jump (memory-location style). Software-instrument dialog and
+  menus get forest/dark-grey Logic look with clear labelled rows on touch.
+  Pro Tools consensus researched into logic-missing-features.md; top feasible
+  shipped: Tools Region gain -/+ (clip gain: audio dB, notes velocity) and
+  Fade in/out toggle on audio regions.
+Test: headers each a different colour, Tools Colour tracks, Add marker x3 +
+Prev/Next, select audio region Region gain+/Fade, open Library + a menu.

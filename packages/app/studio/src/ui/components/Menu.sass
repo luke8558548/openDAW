@@ -229,11 +229,16 @@ component
       color: var(--color-bright)
 @media (pointer: coarse)
   component
-    min-width: 280px
+    min-width: 300px
     font-size: 17px
     border-radius: 12px
+    background: linear-gradient(hsl(140, 14%, 20%), hsl(0, 0%, 16%))
+    border: 1px solid hsl(140, 20%, 30%)
+    box-shadow: 0 12px 32px rgba(black, 0.55)
+    padding: 6px
     > div.container > div.item
-      flex-basis: 48px
+      flex-basis: 52px
       > div.default
-        padding: 0 12px
+        padding: 0 14px
         border-radius: 8px
+        align-items: center

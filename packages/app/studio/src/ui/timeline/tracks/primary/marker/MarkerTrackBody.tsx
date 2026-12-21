@@ -8,6 +8,7 @@ import {MarkerBox} from "@opendaw/studio-boxes"
 import {MarkerRenderer} from "@/ui/timeline/tracks/primary/marker/MarkerRenderer"
 import {MarkerContextMenu} from "@/ui/timeline/tracks/primary/marker/MarkerContextMenu"
 import {Markers} from "@/ui/timeline/tracks/primary/marker/Markers"
+import {TrackColours} from "@/ui/timeline/TrackColours"
 import {Dragging, Events, Html} from "@opendaw/lib-dom"
 
 const className = Html.adoptStyleSheet(css, "marker-track-body")
@@ -68,7 +69,7 @@ export const MarkerTrackBody = ({lifecycle, service}: Construct) => {
                     editing.modify(() => MarkerBox.create(boxGraph, UUID.generate(), box => {
                         box.position.setValue(position)
                         box.label.setValue(label)
-                        box.hue.setValue(190)
+                        box.hue.setValue(TrackColours.hueForMarker(label))
                         box.track.refer(markerTrackAdapter.object.markers)
                     }))
                 }

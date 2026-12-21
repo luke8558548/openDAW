@@ -20,6 +20,7 @@ import {DragAndDrop} from "@/ui/DragAndDrop"
 import {AnyDragData} from "@/ui/AnyDragData"
 import {createHoverEditSwitch, isDeviceDrag} from "./HoverEditSwitch"
 import {SpotlightCreate} from "@/ui/spotlight/SpotlightCreate"
+import {TrackColours} from "@/ui/timeline/TrackColours"
 
 type Construct = {
     lifecycle: Lifecycle
@@ -46,10 +47,13 @@ export const AudioUnitTrackHeader = ({lifecycle, service, trackManager, trackBox
                 nameLabel.textContent = device
                 controlLabel.textContent = target
                 const name = `${device} ${target}`.toLowerCase()
-                const hue = /piano|keys|grand/.test(name) ? 145 : /drum|kit|beat/.test(name) ? 28
-                    : /bass/.test(name) ? 265 : /guitar/.test(name) ? 45 : /vocal|voice|mic/.test(name) ? 340
-                    : /synth|pad|string/.test(name) ? 200 : [...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 360
-                colourStripe.style.background = `hsl(${hue}, 55%, 45%)`
+                // Logic-style: one distinct palette colour per track, by track order,
+                // matching the regions when Colour tracks is tapped in the Tools palette
+                const units = project.rootBoxAdapter.audioUnits.adapters()
+                    .filter(unit => !unit.isOutput)
+                const index = Math.max(0, units.indexOf(audioUnitBoxAdapter))
+                colourStripe.style.background = TrackColours.cssForIndex(index)
+                colourStripe.parentElement?.style.setProperty("background", TrackColours.tintForIndex(index))
                 colourStripe.textContent = /piano|keys|grand/.test(name) ? "♪" : /drum|kit|beat/.test(name) ? "●"
                     : /bass/.test(name) ? "𝄢" : /guitar/.test(name) ? "♫" : /vocal|voice|mic/.test(name) ? "◉" : "♩"
             }

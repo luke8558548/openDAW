@@ -243,6 +243,30 @@ input[type="range"]
     min-height: 3rem
     padding: 0.4em 1em
 
+  // Software instrument + editor menus: Logic-style forest/dark-grey, clear rows
+  dialog
+    background: linear-gradient(hsl(140, 14%, 19%), hsl(0, 0%, 15%))
+    border: 1px solid hsl(140, 18%, 28%)
+    border-radius: 1em
+    box-shadow: 0 18px 48px rgba(black, 0.6)
+
+  dialog .entry
+    border-radius: 0.7em
+    border-left: 4px solid transparent
+    padding: 0.35em 0.7em
+    &:hover, &.selected, &[aria-selected="true"]
+      background: hsl(145, 35%, 26%)
+      border-left-color: hsl(145, 55%, 55%)
+      color: white
+
+  dialog .tag-list button, dialog .tags button
+    border-radius: 999px
+    background: hsl(0, 0%, 24%)
+    border: 1px solid hsl(0, 0%, 10%)
+    &.active, &[aria-pressed="true"]
+      background: hsl(145, 48%, 32%)
+      color: white
+
 @media (pointer: coarse)
   // Logic-style LCD: dark inset display, amber-green digits, centred transport
   [data-lcd]

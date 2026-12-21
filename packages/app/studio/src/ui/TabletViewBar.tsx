@@ -8,6 +8,7 @@ import {PanelType} from "@/ui/workspace/PanelType.ts"
 import {CreateTrack} from "@/ui/browse/CreateTrackButtons"
 import {RegionEditing} from "@opendaw/studio-adapters"
 import {MarkerBox} from "@opendaw/studio-boxes"
+import {TrackColours} from "@/ui/timeline/TrackColours"
 
 const className = Html.adoptStyleSheet(css, "TabletViewBar")
 const coarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches
@@ -80,6 +81,38 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     const selectedRegions = () => service.hasProfile ? service.project.regionSelection.selected() : []
     const toolButton = (label: string, action: Exec): HTMLButtonElement =>
         <button onclick={action}>{label}</button>
+
+    // Pro Tools-style clip gain: audio regions move in dB, note regions scale velocity
+    const regionGain = (step: number): void => {
+        const regions = selectedRegions()
+        if (regions.length === 0) {notify("Tap a region first, then Region gain."); return}
+        service.project.editing.modify(() => regions.forEach(region => {
+            if (region.isAudioRegion()) {
+                region.gain.setValue(Math.min(12, Math.max(-24, region.gain.getValue() + step)))
+            } else if (region.isNoteRegion()) {
+                region.optCollection.ifSome(collection => collection.events.asArray().forEach(note =>
+                    note.box.velocity.setValue(Math.min(1, Math.max(0.05, note.velocity + step * 0.08)))))
+            }
+        }))
+        const audio = regions.find(region => region.isAudioRegion())
+        notify(audio !== undefined && audio.isAudioRegion()
+            ? `Region gain ${audio.gain.getValue().toFixed(0)} dB.`
+            : step > 0 ? "Notes louder." : "Notes softer.")
+    }
+    // memory-location style jump between section markers
+    const jumpMarker = (direction: number): void => {
+        if (!service.hasProfile) {return}
+        const {project} = service
+        const markers = project.timelineBoxAdapter.markerTrack.events.asArray()
+        if (markers.length === 0) {notify("No markers yet - Add marker first."); return}
+        const at = project.engine.position.getValue()
+        const target = direction > 0
+            ? markers.find(marker => marker.position > at + 1) ?? markers[0]
+            : [...markers].reverse().find(marker => marker.position < at - 1) ?? markers[markers.length - 1]
+        service.timeline.primaryVisibility.markers.setValue(true)
+        project.engine.setPosition(target.position)
+        notify(`Jumped to "${target.label}".`)
+    }
     const toolsRow: HTMLElement = (
         <div className="tools hidden">
             {toolButton("Select all regions", () => {
@@ -134,18 +167,56 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 service.project.editing.modify(() => regions.forEach(region => region.box.delete()))
                 notify("Deleted. Undo brings it back.")
             })}
+            {toolButton("Colour tracks", () => {
+                if (!service.hasProfile) {return}
+                const {project} = service
+                const units = project.rootBoxAdapter.audioUnits.adapters()
+                    .filter(unit => !unit.isOutput)
+                let coloured = 0
+                project.editing.modify(() => units.forEach((unit, index) => {
+                    const hue = TrackColours.hueForIndex(index)
+                    ;[...unit.tracks.values()].forEach(track =>
+                        track.regions.collection.asArray().forEach(region => {
+                            region.box.hue.setValue(hue)
+                            coloured++
+                        }))
+                }))
+                notify(coloured === 0 ? "No regions to colour yet - track headers already show their colours."
+                    : `Coloured ${coloured} regions to match their track headers.`)
+            })}
+            {toolButton("Region gain −", () => regionGain(-1))}
+            {toolButton("Region gain +", () => regionGain(1))}
+            {toolButton("Fade in/out", () => {
+                const regions = selectedRegions().filter(region => region.isAudioRegion())
+                if (regions.length === 0) {notify("Tap an audio region first, then Fade in/out."); return}
+                service.project.editing.modify(() => regions.forEach(region => {
+                    if (!region.isAudioRegion()) {return}
+                    const fade = region.fading.in > 0 || region.fading.out > 0 ? 0 : 240
+                    region.fading.inField.setValue(Math.min(fade, region.duration / 2))
+                    region.fading.outField.setValue(Math.min(fade, region.duration / 2))
+                }))
+                notify("Fades toggled on the selected audio region.")
+            })}
             {toolButton("Add marker", () => {
                 if (!service.hasProfile) {return}
                 const {project} = service
                 const at = Math.round(project.engine.position.getValue())
-                const count = project.timelineBoxAdapter.markerTrack.events.asArray().length
+                const names = ["Intro", "Verse", "Pre-Chorus", "Chorus", "Bridge", "Outro"]
+                const existing = project.timelineBoxAdapter.markerTrack.events.asArray()
+                const label = names.find(name => !existing.some(marker => marker.label === name))
+                    ?? `Section ${existing.length + 1}`
+                service.timeline.primaryVisibility.markers.setValue(true)
                 project.editing.modify(() => MarkerBox.create(project.boxGraph, UUID.generate(), box => {
                     box.track.refer(project.timelineBox.markerTrack.markers)
                     box.position.setValue(at)
-                    box.label.setValue(`Section ${count + 1}`)
+                    box.label.setValue(label)
+                    box.hue.setValue(TrackColours.hueForMarker(label))
                 }))
-                notify(`Marker "Section ${count + 1}" added at the playhead.`)
+                notify(`Marker "${label}" added. Tap it in the marker strip to jump there; ` +
+                    "long-press it to rename.")
             })}
+            {toolButton("◀ Prev marker", () => jumpMarker(-1))}
+            {toolButton("Next marker ▶", () => jumpMarker(1))}
             {toolButton("Record guard", () => {
                 if (!service.hasProfile) {return}
                 const {recording} = service.engine.preferences.settings
