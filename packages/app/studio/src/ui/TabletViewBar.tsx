@@ -36,7 +36,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 || (key === "editor" && panelVisible(PanelType.ContentEditor))
                 || (key === "inspector" && panelVisible(PanelType.DevicePanel))
                 || (key === "mixer" && screen === "mixer")
-                || (key === lastKeyboardKey && (key === "keyboard" || key === "pads") && keyboardVisible)
+                || (key === lastKeyboardKey && (key === "keyboard" || key === "pads" || key === "fretboard") && keyboardVisible)
             button.classList.toggle("active", isActive)
             button.setAttribute("aria-pressed", String(isActive))
         })
@@ -330,6 +330,148 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         notify(`Playlist: region ${nextIndex + 1} of ${pool.length} - "${next.label}", playhead moved there.` +
             (nextIndex === current ? direction > 0 ? " That is the last one." : " That is the first one." : ""))
     }
+
+    // Pass 59: quick sampler chop - slice the selected audio region into pads
+    const chopToPads = (slices: number): void => {
+        const region = selectedRegions().find(candidate => candidate.isAudioRegion())
+        if (!isDefined(region) || !region.isAudioRegion()) {
+            notify("Tap an audio region first, then Chop to pads slices it for the pads.")
+            return
+        }
+        const plan = TabletBehaviour.chopPlan(region.position, region.duration, slices)
+        if (plan.length === 0) {notify("That region is too short to chop - pick a longer one."); return}
+        const {project} = service
+        const created = project.editing.modify(() => {
+            const parts = [region]
+            // cut from the end backwards so earlier boundaries stay valid
+            ;[...plan.slice(1)].reverse().forEach(slice =>
+                RegionEditing.cut(region, slice.position, true)
+                    .ifSome(right => parts.push(right)))
+            const ordered = parts.toSorted((left, right) => left.position - right.position)
+            ordered.forEach((part, index) => part.box.label.setValue(`Slice ${index + 1}`))
+            return ordered
+        }).unwrapOrUndefined() ?? []
+        if (created.length === 0) {notify("Could not chop that region."); return}
+        localStorage.setItem("tablet-chop-slices", JSON.stringify(
+            created.map(part => ({position: part.position, duration: part.duration}))))
+        sessionStorage.setItem("tablet-chop-pads", "1")
+        project.regionSelection.deselectAll()
+        created.forEach(part => project.regionSelection.select(part))
+        lastKeyboardKey = "pads"
+        sessionStorage.setItem("tablet-play-mode", "pads")
+        window.dispatchEvent(new CustomEvent("tablet-play-mode", {detail: "pads"}))
+        if (!service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
+        notify(`Chopped into ${created.length} slices - tap the pads to play each slice. ` +
+            "Slices off in Pads goes back to drums. Undo un-chops.")
+        refresh()
+    }
+    // Pads play chopped slices: seek to the slice, play, stop at its end
+    const chopPlayback = {timer: 0}
+    window.addEventListener("tablet-chop-pad", event => {
+        if (!service.hasProfile) {return}
+        const index = (event as CustomEvent<number>).detail
+        const slices = JSON.parse(localStorage.getItem("tablet-chop-slices") ?? "[]") as
+            ReadonlyArray<{position: number, duration: number}>
+        const slice = slices[index]
+        if (!isDefined(slice)) {return}
+        const {project} = service
+        window.clearInterval(chopPlayback.timer)
+        project.engine.setPosition(slice.position)
+        project.engine.play()
+        chopPlayback.timer = window.setInterval(() => {
+            if (project.engine.position.getValue() >= slice.position + slice.duration - 10) {
+                window.clearInterval(chopPlayback.timer)
+                project.engine.stop()
+                project.engine.setPosition(slice.position)
+            }
+        }, 30)
+    })
+    // Pass 59: beat breaker - first 16th stutters across the bar (audio + notes)
+    const beatBreaker = (): void => {
+        const region = selectedRegions().at(0)
+        if (!isDefined(region)) {
+            notify("Tap a region first, then Beat breaker stutters its first slice.")
+            return
+        }
+        const plan = TabletBehaviour.stutterPlan(region.duration)
+        if (plan.length < 2) {notify("That region is too short to stutter - pick at least a beat."); return}
+        const {project} = service
+        if (region.isAudioRegion()) {
+            const start = region.position
+            const baseGain = region.gain.getValue()
+            project.editing.modify(() => {
+                const parts = [region]
+                ;[...plan.slice(1)].reverse().forEach(step =>
+                    RegionEditing.cut(region, start + step.offset, true)
+                        .ifSome(right => parts.push(right)))
+                const ordered = parts.toSorted((left, right) => left.position - right.position)
+                const first = ordered[0]
+                ordered.slice(1, plan.length).forEach((part, index) => {
+                    const at = part.position
+                    part.box.delete()
+                    const copy = first.copyTo({position: at})
+                    copy.box.label.setValue(`Stutter ${index + 2}`)
+                    copy.gain.setValue(baseGain + plan[index + 1].gainDb)
+                })
+                first.box.label.setValue("Stutter 1")
+            })
+            notify(`Beat breaker: first slice stutters ${plan.length} times across the bar. Undo restores.`)
+        } else if (region.isNoteRegion()) {
+            const done = {value: false}
+            project.editing.modify(() => region.optCollection.ifSome(collection => {
+                const start = region.loopOffset
+                const source = collection.events.asArray()
+                    .filter(note => note.position >= start
+                        && note.position < start + TabletBehaviour.StutterStep)
+                if (source.length === 0) {return}
+                const barEnd = start + plan.length * TabletBehaviour.StutterStep
+                collection.events.asArray()
+                    .filter(note => note.position >= start + TabletBehaviour.StutterStep
+                        && note.position < barEnd)
+                    .forEach(note => note.box.delete())
+                plan.slice(1).forEach(step => source.forEach(note => note.copyTo({
+                    position: note.position + step.offset,
+                    duration: Math.min(note.duration, TabletBehaviour.StutterStep),
+                    velocity: Math.min(1, note.velocity * step.velocityScale)
+                })))
+                done.value = true
+            }))
+            notify(done.value
+                ? `Beat breaker: the first slice of notes stutters ${plan.length} times. Undo restores.`
+                : "No notes in the first slice of that region - move notes to its start, then stutter.")
+        } else {
+            notify("Beat breaker works on audio and note regions.")
+        }
+    }
+    // Pass 59: ? help overlay, plain tips, one tap to close
+    const showHelp = (): void => {
+        document.querySelector("[data-tablet-help]")?.remove()
+        const overlay = document.createElement("div")
+        overlay.dataset.tabletHelp = ""
+        overlay.className = "tablet-help-overlay"
+        const card = document.createElement("div")
+        card.className = "tablet-help-card"
+        const title = document.createElement("h2")
+        title.textContent = "Quick help"
+        card.append(title)
+        TabletBehaviour.helpTopics.forEach(([heading, tip]) => {
+            const row = document.createElement("p")
+            const strong = document.createElement("strong")
+            strong.textContent = `${heading}: `
+            row.append(strong, document.createTextNode(tip))
+            card.append(row)
+        })
+        const close = document.createElement("button")
+        close.textContent = "Got it"
+        close.className = "tablet-help-close"
+        close.onclick = () => overlay.remove()
+        card.append(close)
+        overlay.append(card)
+        overlay.addEventListener("pointerdown", event => {
+            if (event.target === overlay) {overlay.remove()}
+        })
+        document.body.append(overlay)
+    }
     const toolsRow: HTMLElement = (
         <div className="tools hidden">
             {toolButton("▦ Select all", () => {
@@ -557,6 +699,10 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             })}
             {toolButton("◀ Prev region", () => playlistStep(-1))}
             {toolButton("Next region ▶", () => playlistStep(1))}
+            {toolButton("✂ Chop to pads ×8", () => chopToPads(8))}
+            {toolButton("✂ Chop to pads ×12", () => chopToPads(12))}
+            {toolButton("↯ Beat breaker stutter", beatBreaker)}
+            {toolButton("? Help", showHelp)}
             {toolButton("Record guard", () => {
                 if (!service.hasProfile) {return}
                 const {recording} = service.engine.preferences.settings
@@ -604,7 +750,16 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 if (!wasOpen && !service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
                 else if (wasOpen) {toggleKeyboard()}
             })}
+            {make("fretboard", "Fretboard", () => {
+                const wasOpen = service.isSoftwareKeyboardVisible() && lastKeyboardKey === "fretboard"
+                lastKeyboardKey = "fretboard"
+                sessionStorage.setItem("tablet-play-mode", "fretboard")
+                window.dispatchEvent(new CustomEvent("tablet-play-mode", {detail: "fretboard"}))
+                if (!wasOpen && !service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
+                else if (wasOpen) {toggleKeyboard()}
+            })}
             {make("inspector", "Inspector", () => togglePanel(PanelType.DevicePanel))}
+            {make("help", "?", showHelp)}
             {make("takes", "Takes", () => {
                 if (!service.hasProfile) {return}
                 const {recording} = service.engine.preferences.settings

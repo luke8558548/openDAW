@@ -589,3 +589,17 @@ yellow end grips wider/narrower, drag middle to move, Loop On/Off.
 
 ## Pass 54-57
 Floating VST windows (drag, preset browser+search, Tone/Space/Pedal/Velocity), Sends/Buses tool, arrangement Swap section, smart tempo/key prompt on Logic import (set or keep), Logic import/export regression-tested. Logic iPad research in Tablet-daw docs.
+
+- Pass 59 (2026-12-22): Fretboard play surface (bottom bar Fretboard: tap
+  frets, song-key dots, root rings, Strum open strings, Oct shifts neck);
+  sound browser feel search (Warm/Bright/Worship/Soft/Punchy/Dark/Airy/
+  Church/Cinematic/Lo-fi chips + synonym search, ranked by feel);
+  Tools Chop to pads x8/x12 (slices selected audio region, pads play each
+  slice, Slices toggle in play panel returns pads to drums) and Beat
+  breaker stutter (first 16th repeats across the bar, audio + notes,
+  shaped, one Undo); ? help overlays (bottom bar, play panel, Tools) with
+  plain tips; aesthetic polish: shared radius/shadow/spacing language,
+  calmer typography, panel/press transitions respecting reduced motion.
+Test: Fretboard tap frets + Strum; Library tap Worship/Warm chips and type
+"soft piano"; select audio region Tools Chop to pads x8 then tap pads,
+Slices off; select region Beat breaker then Undo; tap ? top/bottom.

@@ -91,4 +91,102 @@ export namespace TabletBehaviour {
     // Volume lane 0..1 <-> dB -30..+6 (writing 0..1 into the dB field was near-silence)
     export const volumeLaneToDb = (value: number): number => -30 + Math.min(1, Math.max(0, value)) * 36
     export const volumeDbToLane = (db: number): number => Math.min(1, Math.max(0, (db + 30) / 36))
+
+    // Pass 59: fretboard play surface (standard tuning, high string on top)
+    export const FretboardStrings: ReadonlyArray<readonly [string, number]> = [
+        ["e", 64], ["B", 59], ["G", 55], ["D", 50], ["A", 45], ["E", 40]
+    ]
+    export const FretCount = 13
+    const NoteNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+    export const noteName = (pitch: number): string =>
+        `${NoteNames[((pitch % 12) + 12) % 12]}${Math.floor(pitch / 12) - 1}`
+    export const fretPitch = (stringIndex: number, fret: number, octaveShift = 0): number =>
+        FretboardStrings[Math.min(5, Math.max(0, stringIndex))][1]
+        + Math.min(FretCount - 1, Math.max(0, fret)) + octaveShift * 12
+    export const inScale = (pitch: number, root: number, minor: boolean): boolean => {
+        const steps = minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]
+        return steps.includes(((pitch - root) % 12 + 12) % 12)
+    }
+    export const isRootNote = (pitch: number, root: number): boolean =>
+        ((pitch - root) % 12 + 12) % 12 === 0
+    // Strum low-to-high with a gentle stagger, like a thumb across the strings
+    export const strumPlan = (frets: ReadonlyArray<number>, octaveShift = 0):
+        ReadonlyArray<{pitch: number, delayMs: number}> =>
+        frets.map((fret, index) => ({fret, stringIndex: 5 - index}))
+            .filter(({fret}) => fret >= 0)
+            .map(({fret, stringIndex}, order) =>
+                ({pitch: fretPitch(stringIndex, fret, octaveShift), delayMs: order * 45}))
+    // Pass 59: sound-browser feel search - plain words find sounds by vibe
+    export const FeelChips = ["Warm", "Bright", "Worship", "Soft", "Punchy",
+        "Dark", "Airy", "Church", "Cinematic", "Lo-fi"] as const
+    const FeelSynonyms: Record<string, ReadonlyArray<string>> = {
+        warm: ["warm", "mellow", "round", "felt", "upright", "oberheim", "analog", "vintage", "steinway", "salamander"],
+        bright: ["bright", "pop", "neon", "clear", "crisp", "sparkle", "glass", "fm"],
+        worship: ["worship", "pad", "church", "strings", "surge", "ambient", "swell", "organ"],
+        church: ["church", "worship", "organ", "pad", "choir", "piano", "strings"],
+        soft: ["soft", "felt", "gentle", "mellow", "ballad", "quiet", "upright"],
+        punchy: ["punchy", "punch", "808", "drum", "kit", "kick", "mono", "moog", "bass"],
+        dark: ["dark", "deep", "sub", "808", "moog", "bass", "minor"],
+        airy: ["airy", "ambient", "pad", "strings", "swell", "reverb", "glass"],
+        cinematic: ["cinematic", "strings", "orchestra", "pad", "choir", "film", "ambient"],
+        "lo-fi": ["lo-fi", "lofi", "vintage", "upright", "felt", "rusty", "jazz", "warm"],
+        lofi: ["lo-fi", "lofi", "vintage", "upright", "felt", "rusty", "jazz", "warm"],
+        happy: ["bright", "pop", "neon", "major"],
+        sad: ["soft", "felt", "minor", "ballad", "mellow"],
+        big: ["grand", "salamander", "steinway", "strings", "808", "surge"]
+    }
+    export const feelWords = (query: string): ReadonlyArray<ReadonlyArray<string>> =>
+        query.toLowerCase().split(/\s+/).filter(word => word.length > 0)
+            .map(word => FeelSynonyms[word] ?? [word])
+    export const feelMatches = (text: string, query: string): boolean => {
+        const lowered = text.toLowerCase()
+        return feelWords(query).every(alternatives =>
+            alternatives.some(alternative => lowered.includes(alternative)))
+    }
+    export const feelScore = (text: string, query: string): number => {
+        const lowered = text.toLowerCase()
+        return feelWords(query).reduce((score, alternatives) =>
+            score + alternatives.filter(alternative => lowered.includes(alternative)).length, 0)
+    }
+    // Pass 59: quick sampler chop - equal slices mapped to pads in order
+    export const chopBoundaries = (position: number, duration: number, slices: number):
+        ReadonlyArray<number> => {
+        const count = Math.max(2, Math.min(16, Math.floor(slices)))
+        if (duration < count * 60) {return []}
+        return Array.from({length: count - 1}, (_, index) =>
+            Math.round(position + duration * (index + 1) / count))
+    }
+    export const chopPlan = (position: number, duration: number, slices: number):
+        ReadonlyArray<{index: number, position: number, duration: number, label: string}> => {
+        const bounds = [position, ...chopBoundaries(position, duration, slices), position + duration]
+        if (bounds.length < 3) {return []}
+        return bounds.slice(0, -1).map((start, index) => ({
+            index, position: start, duration: bounds[index + 1] - start,
+            label: `Slice ${index + 1}`
+        }))
+    }
+    // Pass 59: beat breaker - first 16th repeats across the bar, gain/velocity shaped
+    export const StutterStep = 240
+    export const stutterPlan = (duration: number):
+        ReadonlyArray<{offset: number, gainDb: number, velocityScale: number}> => {
+        const steps = Math.min(16, Math.floor(Math.min(duration, 3840) / StutterStep))
+        if (steps < 2) {return []}
+        return Array.from({length: steps}, (_, index) => ({
+            offset: index * StutterStep,
+            gainDb: index === 0 ? 0 : -6 + index * (6 / Math.max(1, steps - 1)),
+            velocityScale: index === 0 ? 1 : 0.45 + 0.55 * index / Math.max(1, steps - 1)
+        }))
+    }
+    // Pass 59: plain-language help topics for the ? overlays
+    export const helpTopics: ReadonlyArray<readonly [string, string]> = [
+        ["Play", "Keyboard, Pads and Fretboard all play the selected track. Tap low on a key or pad for loud, high for soft."],
+        ["Sounds", "Library is the sound browser. Try feel words like warm, bright or worship, or tap a feel chip. Tap selects, Sample hears it, Add loads it."],
+        ["Chop to pads", "Tap an audio region, then Tools > Chop to pads. It slices the region and the pads play each slice. Tap Slices off in Pads to go back to drums."],
+        ["Beat breaker", "Tap a region, then Tools > Beat breaker stutter. The first slice repeats across the bar like a stutter. Undo brings the original back."],
+        ["Fretboard", "Tap any fret to play that string. Dots show notes in the song key, ringed notes are the root. Strum plays open strings low to high."],
+        ["Safe to try", "Almost everything is one Undo step. Nothing here deletes your takes unless you tap a Delete tool."]
+    ]
+    // Pass 59: motion polish respects reduced-motion, one shared timing scale
+    export const motionMs = (reducedMotion: boolean, kind: "panel" | "press" | "fade"): number =>
+        reducedMotion ? 0 : kind === "panel" ? 240 : kind === "press" ? 90 : 160
 }
