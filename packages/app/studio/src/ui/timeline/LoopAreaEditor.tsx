@@ -33,12 +33,15 @@ export const LoopAreaEditor = ({lifecycle, editing, range, snapping, loopArea}: 
     const capturing = new ElementCapturing<Target>(canvas, {
         capture: (x: number, _y: number): Nullable<Target> => {
             const {clientHeight: height} = canvas
-            const handleSize = height
+            // Tablet DAW fork: wide touch handles at both ends, checked
+            // before the body so edge drags resize the cycle (Logic-style)
+            // instead of moving it.
+            const handleSize = Math.max(height, 36)
             const x0 = range.unitToX(loopFrom.getValue())
             const x1 = range.unitToX(loopTo.getValue())
-            if (x0 < x && x < x1) {return "loop-body"}
-            if (Math.abs(x0 - x) < handleSize) {return "loop-start"}
+            if (Math.abs(x0 - x) < handleSize && Math.abs(x0 - x) <= Math.abs(x1 - x)) {return "loop-start"}
             if (Math.abs(x1 - x) < handleSize) {return "loop-end"}
+            if (x0 < x && x < x1) {return "loop-body"}
             return null
         }
     })
@@ -61,6 +64,15 @@ export const LoopAreaEditor = ({lifecycle, editing, range, snapping, loopArea}: 
         context.roundRect(x0 - handleSize, handleY, handleSize, handleSize, radiiLeft)
         context.roundRect(x1, handleY, handleSize, handleSize, radiiRight)
         context.fill()
+        context.fillStyle = "rgba(0, 0, 0, 0.55)"
+        const grip = (centerX: number): void => {
+            for (let line = -1; line <= 1; line++) {
+                context.fillRect(centerX + line * 4 * devicePixelRatio - devicePixelRatio,
+                    handleY + handleSize * 0.25, 2 * devicePixelRatio, handleSize * 0.5)
+            }
+        }
+        grip(x0 - handleSize / 2)
+        grip(x1 + handleSize / 2)
         context.globalAlpha = 1.0
     }))
     lifecycle.ownAll(
@@ -83,9 +95,9 @@ export const LoopAreaEditor = ({lifecycle, editing, range, snapping, loopArea}: 
                         const delta = snapping.computeDelta(pointerPulse, event.clientX, referencePulse)
                         const position = Math.max(0, referencePulse + delta)
                         if (target === "loop-start") {
-                            loopFrom.setValue(position)
+                            loopFrom.setValue(Math.min(position, wasLoopTo - 240))
                         } else if (target === "loop-end") {
-                            loopTo.setValue(position)
+                            loopTo.setValue(Math.max(position, wasLoopFrom + 240))
                         } else if (target === "loop-body") {
                             loopFrom.setValue(position)
                             loopTo.setValue(position + length)

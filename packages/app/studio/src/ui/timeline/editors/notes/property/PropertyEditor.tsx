@@ -125,7 +125,13 @@ export const PropertyEditor =
             }),
             Dragging.attach(canvas, (event: PointerEvent) => {
                 const target: Nullable<NoteEventBoxAdapter> = capturing.captureEvent(event)
-                if (target === null || selection.isEmpty()) {return Option.None}
+                if (target === null) {return Option.None}
+                // Tablet DAW fork: dragging a velocity bar edits that note
+                // directly (Logic-style), no pre-selection tap needed.
+                if (!selection.isSelected(target)) {
+                    selection.deselectAll()
+                    selection.select(target)
+                }
                 const clientRect = canvas.getBoundingClientRect()
                 return modifyContext.startModifier(PropertyNodeModifier.create({
                     editing,

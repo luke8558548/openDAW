@@ -555,3 +555,26 @@ Tools at top, drag ruler by arrow, drag Inspector grip, Open plugin.
 Test: velocity top/bottom + Velocity 100, Pads 4x4, Keyboard full width,
 wheels +/-, Mixer EQ line tap, Tools tiny, Inspector drag + strip preset,
 Open instrument plugin, Library labels once.
+
+- Pass 51 (2026-12-22): Loop button beside Click toggles cycle; editor
+  Tools gained lane buttons (velocity real, others were info notices).
+- Pass 52 (2026-12-22, Luke deferred list): real editor lanes. Labelled
+  Velocity / Sustain / Modulation / Volume selector above the lane, big
+  touch targets, lane taller. Velocity: per-note bars, now drag a bar
+  directly to edit that note (no pre-select tap). Volume: drag-drawn
+  automation region on the track volume. Modulation: drag-drawn
+  automation of a labelled Modulation effect depth (Tidal tremolo/
+  autopan, created silent on first draw) - the engine has no CC events
+  in note regions, so this is not CC1 to the instrument. Sustain:
+  pedal on/off spans stored as automation on a labelled Sustain pedal
+  macro; drawing a span holds notes ending inside it until pedal-up by
+  extending note lengths (baked, like recording with pedal; Undo
+  restores; clearing a span does not shorten notes). One undo step per
+  drag. Cycle: Loop button label now follows external toggles; cycle
+  strip end handles are wide touch grips checked before the body, so
+  edge drags resize bigger/smaller (min 16th), body drag moves, double-
+  tap toggles - Logic-style.
+Test: Editor lane buttons switch; drag a velocity bar; draw Volume dip
+(playback dips); draw Modulation hump (tremolo grows); draw Sustain span
+over short notes (they ring to pedal-up, Undo restores); drag cycle
+yellow end grips wider/narrower, drag middle to move, Loop On/Off.

@@ -153,6 +153,7 @@ export const TransportGroup = ({lifecycle, service}: Construct) => {
         }),
         engine.isCountingIn.subscribe(recordingObserver),
         engine.isRecording.subscribe(recordingObserver),
+        loop.subscribe(refreshRecordState),
         engine.preferences.subscribe(refreshRecordState, "metronome", "enabled"),
         engine.preferences.subscribe(refreshRecordState, "recording", "countInBars"),
         engine.isCountingIn.subscribe(owner => {

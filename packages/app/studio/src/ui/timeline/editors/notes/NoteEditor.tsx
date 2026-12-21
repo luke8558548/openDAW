@@ -40,7 +40,7 @@ import {NoteGrouping} from "@/ui/timeline/editors/notes/NoteGrouping.ts"
 import {EditWrapper} from "@/ui/wrapper/EditWrapper.ts"
 import {NoteDrawDefaults} from "@/ui/timeline/editors/notes/NoteDrawDefaults.ts"
 import {ghostNotesVisible} from "@/ui/timeline/editors/notes/pitch/PitchPainter.ts"
-import {RuntimeNotifier} from "@opendaw/lib-std"
+import {MidiLane, MidiLaneEditor} from "@/ui/timeline/editors/notes/MidiLaneEditor.tsx"
 
 const className = Html.adoptStyleSheet(css, "NoteEditor")
 
@@ -135,6 +135,7 @@ export const NoteEditor =
         const stepRecording = lifecycle.own(new DefaultObservableValue(false))
         const modifyContext = new ObservableModifyContext<NoteModifier>()
         const propertyOwner = new DefaultObservableValue<PropertyAccessor>(NotePropertyVelocity)
+        const lane = new DefaultObservableValue<MidiLane>("velocity")
         const eventsField = reader.content.box.events
         const selection: FilteredSelection<NoteEventBoxAdapter> = lifecycle.own(project.selection
             .createFilteredSelection(box => box instanceof NoteEventBox
@@ -305,10 +306,6 @@ export const NoteEditor =
                             const collapsed = button.parentElement?.classList.toggle("collapsed") ?? true
                             button.textContent = collapsed ? "Tools" : "✕"
                         }}>Tools</button>
-                        <button onclick={() => propertyOwner.setValue(NotePropertyVelocity)}>Velocity lane</button>
-                        <button onclick={() => RuntimeNotifier.notify({icon: "Info", message: "Sustain lane: record with Sustain held, or draw pedal automation on the track automation lane below the region."})}>Sustain lane</button>
-                        <button onclick={() => RuntimeNotifier.notify({icon: "Info", message: "Modulation lane: play the Mod wheel while recording, or draw modulation on the track automation lane."})}>Modulation lane</button>
-                        <button onclick={() => RuntimeNotifier.notify({icon: "Info", message: "Volume lane: use the track automation lane for volume rides; Velocity lane edits each note here."})}>Volume lane</button>
                         <button onclick={() => transformNotes(({box, position}) =>
                             box.position.setValue(snapping.round(position)))}>Quantize</button>
                         <button onclick={humaniseNotes}>Humanise</button>
@@ -406,8 +403,26 @@ export const NoteEditor =
             }}>
                 {pitchHeader}
                 {pitchBody}
+                <div className="lane-selector">
+                    {(["velocity", "sustain", "modulation", "volume"] as const).map(name => (
+                        <button data-lane={name}
+                                onclick={() => {
+                                    lane.setValue(name)
+                                    if (name === "velocity") {propertyOwner.setValue(NotePropertyVelocity)}
+                                }}>
+                            {name.charAt(0).toUpperCase() + name.slice(1)}
+                        </button>
+                    ))}
+                    <span className="lane-hint-short">Drag in the lane below to edit</span>
+                </div>
                 <PropertyHeader lifecycle={lifecycle}
                                 propertyOwner={propertyOwner}/>
+                <div className="lane-body">
+                <MidiLaneEditor lifecycle={lifecycle}
+                                project={project}
+                                range={range}
+                                reader={reader}
+                                lane={lane}/>
                 <PropertyEditor lifecycle={lifecycle}
                                 range={range}
                                 editing={editing}
@@ -416,8 +431,19 @@ export const NoteEditor =
                                 propertyOwner={propertyOwner}
                                 modifyContext={modifyContext}
                                 reader={reader}/>
+                </div>
             </div>
         )
+        lifecycle.own(lane.catchupAndSubscribe(owner => {
+            const current = owner.getValue()
+            element.querySelectorAll("[data-lane]").forEach(button =>
+                button.classList.toggle("active", button.getAttribute("data-lane") === current))
+            const laneBody = element.querySelector(".lane-body")
+            const midiLane = laneBody?.children.item(0)
+            const velocityLane = laneBody?.children.item(1)
+            velocityLane?.classList.toggle("hidden", current !== "velocity")
+            midiLane?.classList.toggle("hidden", current === "velocity")
+        }))
         const shortcuts = ShortcutManager.get().createContext(element, "NoteEditor (Main)")
         const clipboardHandler = NotesClipboard.createHandler({
             getEnabled: () => !engine.isPlaying.getValue(),
