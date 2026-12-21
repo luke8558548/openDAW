@@ -6,6 +6,10 @@ on:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,18 +38,20 @@ jobs:
           key: drums-tier-${{ hashFiles('scripts/drums-tier.mjs') }}
       - name: Build Big Rusty Drums tier
         run: node scripts/drums-tier.mjs packages/app/studio/dist/drums .drums-cache
-      - name: Trim oversized assets
-        run: rm -f packages/app/studio/dist/assets/ort-*.wasm && ls -la packages/app/studio/dist/assets | head -50
-      - name: Create Pages project
-        continue-on-error: true
-        uses: cloudflare/wrangler-action@v3
+      - uses: actions/cache@v4
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages project create tablet-daw --production-branch=main
-      - name: Deploy to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v3
+          path: .steinway-cache
+          key: steinway-tier-${{ hashFiles('scripts/steinway-tier.mjs') }}
+      - name: Build Steinway B piano tier
+        run: node scripts/steinway-tier.mjs packages/app/studio/dist/steinway .steinway-cache
+      - uses: actions/cache@v4
         with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy packages/app/studio/dist --project-name=tablet-daw --branch=main --commit-dirty=true
+          path: .jazz-drums-cache
+          key: jazz-drums-tier-${{ hashFiles('scripts/jazz-drums-tier.mjs') }}
+      - name: Build Virtuosity Jazz Drums tier
+        run: node scripts/jazz-drums-tier.mjs packages/app/studio/dist/jazz-drums .jazz-drums-cache
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: packages/app/studio/dist
+      - uses: actions/deploy-pages@v4
