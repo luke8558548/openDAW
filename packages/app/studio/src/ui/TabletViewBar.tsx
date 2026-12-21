@@ -1,13 +1,13 @@
 import css from "./TabletViewBar.sass?inline"
 import {createElement} from "@opendaw/lib-jsx"
-import {Exec, isDefined, Lifecycle, RuntimeNotifier, UUID} from "@opendaw/lib-std"
+import {Exec, isDefined, Lifecycle, Optional, RuntimeNotifier, UUID} from "@opendaw/lib-std"
 import {EffectFactories} from "@opendaw/studio-core"
 import {Html} from "@opendaw/lib-dom"
 import {StudioService} from "@/service/StudioService"
 import {PanelType} from "@/ui/workspace/PanelType.ts"
 import {CreateTrack} from "@/ui/browse/CreateTrackButtons"
-import {RegionEditing} from "@opendaw/studio-adapters"
-import {MarkerBox} from "@opendaw/studio-boxes"
+import {AudioUnitGroups, RegionEditing} from "@opendaw/studio-adapters"
+import {AudioUnitBox, MarkerBox} from "@opendaw/studio-boxes"
 import {TrackColours} from "@/ui/timeline/TrackColours"
 
 const className = Html.adoptStyleSheet(css, "TabletViewBar")
@@ -113,6 +113,221 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         project.engine.setPosition(target.position)
         notify(`Jumped to "${target.label}".`)
     }
+    // Touch marquee: one-shot overlay, drag a box over the timeline, regions inside select live.
+    // Rows come from the [data-unit] track elements, time from the timeline range, so no
+    // timeline internals are needed. A tap (or cancel) restores the previous selection.
+    const marquee: {overlay?: HTMLElement} = {}
+    const startMarquee = (): void => {
+        if (isDefined(marquee.overlay)) {
+            marquee.overlay.remove()
+            marquee.overlay = undefined
+            notify("Marquee off.")
+            return
+        }
+        if (!service.hasProfile) {return}
+        const regionsElement = document.querySelector<HTMLElement>("[data-scope=\"regions\"]")
+        if (!isDefined(regionsElement)) {
+            notify("Open Tracks first, then Marquee select.")
+            return
+        }
+        const {project} = service
+        const previous = [...selectedRegions()]
+        const overlay = document.createElement("div")
+        overlay.style.cssText = "position:fixed;inset:0;z-index:9999;touch-action:none;" +
+            "background:rgba(0,0,0,0.08);cursor:crosshair"
+        const hint = document.createElement("div")
+        hint.textContent = "Drag a box around the regions you want — tap to cancel"
+        hint.style.cssText = "position:absolute;top:1rem;left:50%;transform:translateX(-50%);" +
+            "padding:0.6em 1.2em;border-radius:2em;background:hsla(145,45%,22%,0.92);color:white;" +
+            "font-size:1em;pointer-events:none;white-space:nowrap"
+        const rectangle = document.createElement("div")
+        rectangle.style.cssText = "position:absolute;display:none;border:2px solid hsl(145,65%,55%);" +
+            "background:hsla(145,65%,55%,0.18);border-radius:0.3em;pointer-events:none"
+        overlay.append(hint, rectangle)
+        document.body.append(overlay)
+        marquee.overlay = overlay
+        const drag = {active: false, startX: 0, startY: 0, lastKey: ""}
+        const finish = (restore: boolean, message: string): void => {
+            if (restore) {
+                project.regionSelection.deselectAll()
+                previous.forEach(region => project.regionSelection.select(region))
+            }
+            overlay.remove()
+            if (marquee.overlay === overlay) {marquee.overlay = undefined}
+            notify(message)
+        }
+        const applySelection = (clientX: number, clientY: number): number => {
+            const xMin = Math.min(drag.startX, clientX)
+            const xMax = Math.max(drag.startX, clientX)
+            const yMin = Math.min(drag.startY, clientY)
+            const yMax = Math.max(drag.startY, clientY)
+            rectangle.style.display = "block"
+            rectangle.style.left = `${xMin}px`
+            rectangle.style.top = `${yMin}px`
+            rectangle.style.width = `${xMax - xMin}px`
+            rectangle.style.height = `${yMax - yMin}px`
+            const regionsRect = regionsElement.getBoundingClientRect()
+            const {range} = service.timeline
+            const unitMin = Math.max(0, range.xToUnit(xMin - regionsRect.left))
+            const unitMax = Math.max(0, range.xToUnit(xMax - regionsRect.left))
+            const rowUuids = new Set(Array.from(document.querySelectorAll<HTMLElement>("[data-unit]"))
+                .filter(row => {
+                    const bounds = row.getBoundingClientRect()
+                    return bounds.height > 0 && bounds.bottom > yMin && bounds.top < yMax
+                })
+                .map(row => row.dataset.unit))
+            const enclosed = xMax < regionsRect.left || xMin > regionsRect.right ? []
+                : project.rootBoxAdapter.audioUnits.adapters()
+                    .filter(unit => rowUuids.has(UUID.toString(unit.uuid)))
+                    .flatMap(unit => [...unit.tracks.values()]
+                        .flatMap(track => track.regions.collection.asArray()))
+                    .filter(region => region.position < unitMax && region.complete > unitMin)
+            const key = enclosed.map(region => UUID.toString(region.uuid)).join(",")
+            if (key !== drag.lastKey) {
+                drag.lastKey = key
+                project.regionSelection.deselectAll()
+                enclosed.forEach(region => project.regionSelection.select(region))
+            }
+            return enclosed.length
+        }
+        overlay.addEventListener("pointerdown", event => {
+            drag.active = true
+            drag.startX = event.clientX
+            drag.startY = event.clientY
+            overlay.setPointerCapture(event.pointerId)
+            event.preventDefault()
+        })
+        overlay.addEventListener("pointermove", event => {
+            if (drag.active) {applySelection(event.clientX, event.clientY)}
+        })
+        overlay.addEventListener("pointerup", event => {
+            if (!drag.active) {finish(true, "Marquee cancelled."); return}
+            drag.active = false
+            if (Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 12) {
+                finish(true, "Marquee cancelled - drag a box around regions to select them together.")
+                return
+            }
+            const count = applySelection(event.clientX, event.clientY)
+            finish(false, count === 0 ? "No regions in that box - nothing selected."
+                : `${count} region${count === 1 ? "" : "s"} selected. Tools actions now apply to all of them.`)
+        })
+        overlay.addEventListener("pointercancel", () => finish(true, "Marquee cancelled."))
+        notify("Marquee: drag a box around regions on the timeline.")
+    }
+    // Track grouping: real group buses (project.grouping), plus group-aware mute/solo/volume
+    // acting on every member track so the headers show the state, Logic-group style.
+    const selectedUnits = (): ReadonlyArray<AudioUnitBox> =>
+        service.hasProfile ? service.project.audioUnitSelection.selected() : []
+    const resolveGroup = (): Optional<AudioUnitBox> => {
+        const selected = selectedUnits().at(0)
+        if (!isDefined(selected)) {return undefined}
+        return AudioUnitGroups.isGroup(selected) ? selected
+            : AudioUnitGroups.parent(selected).unwrapOrUndefined()
+    }
+    const groupMembers = (group: AudioUnitBox): Array<AudioUnitBox> =>
+        AudioUnitGroups.subtree(service.project.rootBox, group)
+            .filter(unit => unit !== group && !AudioUnitGroups.isGroup(unit))
+    const groupLabel = (group: AudioUnitBox): string =>
+        AudioUnitGroups.bus(group).mapOr(bus => bus.label.getValue(), "Group")
+    const needGroup = (): Optional<AudioUnitBox> => {
+        const group = resolveGroup()
+        if (!isDefined(group)) {
+            notify("Select a grouped track (or its group) first - or select tracks and tap Group tracks.")
+        }
+        return group
+    }
+    const groupToggle = (field: "mute" | "solo"): void => {
+        const group = needGroup()
+        if (!isDefined(group)) {return}
+        const members = groupMembers(group)
+        if (members.length === 0) {notify(`"${groupLabel(group)}" has no tracks in it yet.`); return}
+        const target = !members.every(unit => unit[field].getValue())
+        service.project.editing.modify(() => members.forEach(unit => unit[field].setValue(target)))
+        notify(`${groupLabel(group)}: ${members.length} tracks ${field === "mute"
+            ? target ? "muted" : "unmuted" : target ? "soloed" : "unsoloed"}.`)
+    }
+    const groupVolume = (step: number): void => {
+        const group = needGroup()
+        if (!isDefined(group)) {return}
+        const members = groupMembers(group)
+        if (members.length === 0) {notify(`"${groupLabel(group)}" has no tracks in it yet.`); return}
+        service.project.editing.modify(() => members.forEach(unit =>
+            unit.volume.setValue(Math.min(6, Math.max(-60, unit.volume.getValue() + step)))))
+        notify(`${groupLabel(group)} volume ${step > 0 ? "+" : "−"}1 dB on ${members.length} tracks - balance kept.`)
+    }
+    // Take lanes / playlist picker: overlapping "Take N" regions on one track, in take order.
+    const takePattern = /^(★ )?Take (\d+)/
+    const allRegions = () => service.project.rootBoxAdapter.audioUnits.adapters()
+        .flatMap(unit => [...unit.tracks.values()]
+            .flatMap(track => track.regions.collection.asArray()))
+    const takeLane = () => {
+        const takes = allRegions().filter(region => takePattern.test(region.label))
+        if (takes.length < 2) {return undefined}
+        const anchor = selectedRegions().find(region => takes.includes(region))
+            ?? takes.find(region => !region.mute)
+            ?? takes.find(region => region.label.startsWith("★"))
+            ?? takes[0]
+        const anchorTrack = anchor.trackBoxAdapter.unwrapOrUndefined()
+        const overlapping = takes.filter(region =>
+            region.trackBoxAdapter.unwrapOrUndefined() === anchorTrack
+            && region.position < anchor.complete && region.complete > anchor.position)
+        const group = (overlapping.length > 1 ? overlapping : takes
+            .filter(region => region.trackBoxAdapter.unwrapOrUndefined() === anchorTrack))
+            .toSorted((left, right) =>
+                Number(takePattern.exec(left.label)?.[2] ?? 0) - Number(takePattern.exec(right.label)?.[2] ?? 0)
+                || left.position - right.position)
+        return group.length < 2 ? undefined : {group, anchor}
+    }
+    const needTakeLane = () => {
+        const lane = takeLane()
+        if (!isDefined(lane)) {
+            notify("Record in a cycle with Takes on first - then the take picker auditions each pass.")
+        }
+        return lane
+    }
+    const cycleTake = (direction: number): void => {
+        if (!service.hasProfile) {return}
+        const lane = needTakeLane()
+        if (!isDefined(lane)) {return}
+        const {project} = service
+        const current = lane.group.findIndex(region => !region.mute)
+        const anchorIndex = lane.group.indexOf(lane.anchor)
+        const nextIndex = current < 0 ? anchorIndex
+            : (current + direction + lane.group.length) % lane.group.length
+        const next = lane.group[nextIndex]
+        project.editing.modify(() => lane.group.forEach(region =>
+            region.box.mute.setValue(region !== next)))
+        project.regionSelection.deselectAll()
+        project.regionSelection.select(next)
+        notify(`Comp: take ${nextIndex + 1} of ${lane.group.length} - hearing "${next.label}". ` +
+            "Prev/Next take to audition, ★ marks the keeper. Others stay muted, nothing deleted.")
+    }
+    const playlistStep = (direction: number): void => {
+        if (!service.hasProfile) {return}
+        const {project} = service
+        const selected = selectedRegions().at(0)
+        const track = selected?.trackBoxAdapter.unwrapOrUndefined()
+        const pool = (isDefined(track) ? track.regions.collection.asArray()
+            : selectedUnits().length > 0 ? allRegions().filter(region => {
+                const owner = region.trackBoxAdapter.unwrapOrUndefined()
+                return isDefined(owner) && [...project.rootBoxAdapter.audioUnits.adapters()]
+                    .filter(unit => selectedUnits().includes(unit.box))
+                    .some(unit => [...unit.tracks.values()].includes(owner))
+            }) : allRegions())
+            .toSorted((left, right) => left.position - right.position)
+        if (pool.length === 0) {notify("No regions yet - record or add one first."); return}
+        const at = project.engine.position.getValue()
+        const current = isDefined(selected) ? pool.indexOf(selected)
+            : direction > 0 ? pool.findIndex(region => region.position > at) - 1
+                : pool.findLastIndex(region => region.position < at) + 1
+        const nextIndex = Math.min(pool.length - 1, Math.max(0, current + direction))
+        const next = pool[nextIndex]
+        project.regionSelection.deselectAll()
+        project.regionSelection.select(next)
+        project.engine.setPosition(next.position)
+        notify(`Playlist: region ${nextIndex + 1} of ${pool.length} - "${next.label}", playhead moved there.` +
+            (nextIndex === current ? direction > 0 ? " That is the last one." : " That is the first one." : ""))
+    }
     const toolsRow: HTMLElement = (
         <div className="tools hidden">
             {toolButton("Select all regions", () => {
@@ -126,6 +341,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 notify(regions.length === 0 ? "No regions yet - record or add one first."
                     : `${regions.length} regions selected.`)
             })}
+            {toolButton("▭ Marquee select", startMarquee)}
             {toolButton("✂ Split at playhead", () => {
                 const regions = selectedRegions()
                 if (regions.length === 0) {notify("Tap a region first, move the playhead, then Split."); return}
@@ -184,6 +400,44 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 notify(coloured === 0 ? "No regions to colour yet - track headers already show their colours."
                     : `Coloured ${coloured} regions to match their track headers.`)
             })}
+            {toolButton("Group tracks", () => {
+                if (!service.hasProfile) {return}
+                const {project} = service
+                const units = selectedUnits()
+                if (units.length === 0) {
+                    notify("Select the tracks to group first (tap their headers), then Group tracks.")
+                    return
+                }
+                const created = project.editing.modify(() => {
+                    const group = project.grouping.create(units).unwrapOrUndefined()
+                    if (isDefined(group)) {
+                        project.audioUnitSelection.deselectAll()
+                        project.audioUnitSelection.select(group)
+                    }
+                    return group
+                }).unwrapOrUndefined()
+                notify(isDefined(created)
+                    ? `Grouped into "${groupLabel(created)}" - Group mute/solo/vol now act on all its tracks. Undo ungroups.`
+                    : "Those tracks cannot be grouped - the output track cannot join a group.")
+            })}
+            {toolButton("Ungroup", () => {
+                if (!service.hasProfile) {return}
+                const group = needGroup()
+                if (!isDefined(group)) {return}
+                const {project} = service
+                const label = groupLabel(group)
+                const members = AudioUnitGroups.children(project.rootBox, group)
+                project.editing.modify(() => {
+                    project.grouping.ungroup(group)
+                    project.audioUnitSelection.deselectAll()
+                    members.forEach(member => project.audioUnitSelection.select(member))
+                })
+                notify(`Ungrouped "${label}" - tracks kept, group bus removed. Undo brings it back.`)
+            })}
+            {toolButton("Group mute", () => groupToggle("mute"))}
+            {toolButton("Group solo", () => groupToggle("solo"))}
+            {toolButton("Group vol −", () => groupVolume(-1))}
+            {toolButton("Group vol +", () => groupVolume(1))}
             {toolButton("Region gain −", () => regionGain(-1))}
             {toolButton("Region gain +", () => regionGain(1))}
             {toolButton("Fade in/out", () => {
@@ -230,31 +484,46 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 project.commitMidiCapture()
                 notify("Captured - what you just played is now a region on the track.")
             })}
-            {toolButton("Next take (comp)", () => {
+            {toolButton("◀ Prev take (comp)", () => cycleTake(-1))}
+            {toolButton("Next take (comp)", () => cycleTake(1))}
+            {toolButton("★ Mark best take", () => {
                 if (!service.hasProfile) {return}
-                const {project} = service
-                const all = project.rootBoxAdapter.audioUnits.adapters()
-                    .flatMap(unit => [...unit.tracks.values()]
-                        .flatMap(track => track.regions.collection.asArray()))
-                const takes = all.filter(region => /^Take \d+/.test(region.label))
-                if (takes.length < 2) {
-                    notify("Record in a cycle with Takes on first - then Next take auditions each pass.")
-                    return
-                }
-                const selected = selectedRegions().find(region => takes.includes(region))
-                const anchor = selected ?? takes.find(region => !region.mute) ?? takes[0]
-                const overlapping = takes.filter(region =>
-                    region.position < anchor.complete && region.complete > anchor.position)
-                const group = overlapping.length > 1 ? overlapping : takes
-                const current = group.findIndex(region => !region.mute)
-                const next = group[(current + 1) % group.length]
-                project.editing.modify(() => group.forEach(region =>
-                    region.box.mute.setValue(region !== next)))
-                project.regionSelection.deselectAll()
-                project.regionSelection.select(next)
-                notify(`Comp: hearing "${next.label}" - tap Next take to audition the next pass. ` +
-                    "The others stay muted, nothing is deleted.")
+                const lane = needTakeLane()
+                if (!isDefined(lane)) {return}
+                const best = lane.group.find(region => !region.mute) ?? lane.anchor
+                const starred = best.label.startsWith("★ ")
+                service.project.editing.modify(() => lane.group.forEach(region =>
+                    region.box.label.setValue(region === best && !starred
+                        ? `★ ${region.label}` : region.label.replace(/^★ /, ""))))
+                notify(starred ? `Best-take star removed from "${best.label.replace(/^★ /, "")}".`
+                    : `"${best.label}" marked ★ best take - the star moves if you mark another.`)
             })}
+            {toolButton("Hear all takes", () => {
+                if (!service.hasProfile) {return}
+                const lane = needTakeLane()
+                if (!isDefined(lane)) {return}
+                service.project.editing.modify(() => lane.group.forEach(region =>
+                    region.box.mute.setValue(false)))
+                notify(`Hearing all ${lane.group.length} takes layered - Next take goes back to one at a time.`)
+            })}
+            {toolButton("Delete other takes", () => {
+                if (!service.hasProfile) {return}
+                const lane = needTakeLane()
+                if (!isDefined(lane)) {return}
+                const {project} = service
+                const keep = lane.group.find(region => !region.mute)
+                    ?? lane.group.find(region => region.label.startsWith("★")) ?? lane.anchor
+                const others = lane.group.filter(region => region !== keep)
+                project.editing.modify(() => {
+                    keep.box.mute.setValue(false)
+                    others.forEach(region => region.box.delete())
+                })
+                project.regionSelection.deselectAll()
+                project.regionSelection.select(keep)
+                notify(`Kept "${keep.label}", deleted ${others.length} other take${others.length === 1 ? "" : "s"}. Undo restores them.`)
+            })}
+            {toolButton("◀ Prev region", () => playlistStep(-1))}
+            {toolButton("Next region ▶", () => playlistStep(1))}
             {toolButton("Record guard", () => {
                 if (!service.hasProfile) {return}
                 const {recording} = service.engine.preferences.settings
