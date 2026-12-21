@@ -469,3 +469,45 @@ input[type="range"]
     max-width: 2.3rem
     .panel-close
       display: none
+
+@media (pointer: coarse)
+  // Pass 49: bigger ruler to drag the playhead, Logic arrow on playhead
+  [data-component="cursor"]
+    width: 2px
+    opacity: 0.95
+    background-color: hsl(145, 70%, 60%)
+    &::before
+      content: ""
+      position: absolute
+      top: -2px
+      left: -9px
+      border-left: 10px solid transparent
+      border-right: 10px solid transparent
+      border-top: 14px solid hsl(145, 70%, 55%)
+      filter: drop-shadow(0 2px 2px rgba(black, 0.6))
+  // Instrument/track side visibly different from the grid side
+  [data-track-controls]
+    background: linear-gradient(90deg, hsl(140, 18%, 20%), hsl(140, 14%, 16%))
+    border-right: 3px solid hsl(145, 45%, 38%)
+    box-shadow: 6px 0 18px rgba(black, 0.45)
+  [data-scope="regions"]
+    background-color: hsl(150, 10%, 11%)
+  // Inspector drag grip
+  .inspector-grip
+    height: 2rem
+    display: flex
+    align-items: center
+    justify-content: center
+    touch-action: none
+    cursor: ns-resize
+    color: hsl(145, 50%, 70%)
+    font-size: 0.85em
+    letter-spacing: 0.12em
+    background: linear-gradient(hsl(140, 16%, 22%), hsl(140, 18%, 14%))
+    border-bottom: 1px solid hsl(145, 40%, 32%)
+  [data-timeline-navigation]
+    height: 3.8rem
+    min-height: 3.8rem
+  // Library cleaner/nicer on touch
+  dialog [data-device-dialog], dialog .device-dialog
+    font-size: 1.05em

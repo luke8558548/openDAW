@@ -14,9 +14,21 @@ component
   > nav.bar
     padding-bottom: calc(0.5em + env(safe-area-inset-bottom))
 
+  > button.tools-top
+    position: fixed
+    top: 4.6rem
+    left: 50%
+    transform: translateX(-50%)
+    z-index: 9996
+    flex: 0 0 auto
+    min-width: 8rem
+    padding: 0 1.2em
+    background: linear-gradient(hsl(145, 42%, 34%), hsl(145, 48%, 24%))
+    color: white
+    box-shadow: 0 0.4em 1.2em rgba(0, 0, 0, 0.5)
   > div.tools
     position: fixed
-    top: 4.2rem
+    top: 8.4rem
     left: 50%
     transform: translateX(-50%)
     z-index: 9997

@@ -573,7 +573,6 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 else if (wasOpen) {toggleKeyboard()}
             })}
             {make("inspector", "Inspector", () => togglePanel(PanelType.DevicePanel))}
-            {make("strip", "Strip", () => togglePanel(PanelType.DevicePanel))}
             {make("takes", "Takes", () => {
                 if (!service.hasProfile) {return}
                 const {recording} = service.engine.preferences.settings
@@ -625,13 +624,15 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 }))
                 document.body.append(strip)
             })}
-            {make("tools", "Tools", () => toolsRow.classList.toggle("hidden"))}
             {make("library", "Library", () => {if (service.hasProfile) {CreateTrack.instrument(service)}})}
         </nav>
     )
     refresh()
+    const toolsButton: HTMLButtonElement = <button className="tools-top"
+        onclick={() => toolsRow.classList.toggle("hidden")}>✂ Tools</button>
     return (
         <div className={className}>
+            {toolsButton}
             {toolsRow}
             {bar}
         </div>

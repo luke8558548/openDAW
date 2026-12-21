@@ -526,3 +526,17 @@ only, piano track keys only, Strip button, Tools list, Tuner up/down.
   Piano/Synth/Bass/Drums), short briefs, Click/Count-in smaller, LCD bigger.
 - Pass 48: Keyboard window keys only, Pads window pads only (separate),
   pad pointer-capture/double-trigger guards, Pitch (spring) + Mod wheels.
+- Pass 49 (2026-12-22, Luke feedback): Strip button removed (Inspector is
+  the strip, Mixer exists); Tools button moved to top centre over the
+  ruler/playhead area, list drops below it, not in bottom bar. Studio
+  Channel Strip fixed: SmartControls fell back to nothing when no editing
+  track was set (silent no-op) - now falls back to selected/first track,
+  sets it editing, and notifies what was applied where. Mixer strips get
+  Logic-style EQ visual at top of each strip, tap opens graphic EQ.
+  Inspector gains Plugins row (Open <instrument/effect> graphic per
+  plugin) and a drag grip to resize it (persisted). Ruler taller (3.8rem)
+  for dragging playhead, playhead gets Logic arrow head, grid/ruler lines
+  sage instead of near-black, track-header side visually distinct from
+  grid side. Library card cleaner (panel, facts hidden, big actions).
+Test: Inspector preset tap (notice + sliders move), Mixer EQ tap,
+Tools at top, drag ruler by arrow, drag Inspector grip, Open plugin.
