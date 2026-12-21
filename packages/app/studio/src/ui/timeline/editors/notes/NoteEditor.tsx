@@ -40,6 +40,7 @@ import {NoteGrouping} from "@/ui/timeline/editors/notes/NoteGrouping.ts"
 import {EditWrapper} from "@/ui/wrapper/EditWrapper.ts"
 import {NoteDrawDefaults} from "@/ui/timeline/editors/notes/NoteDrawDefaults.ts"
 import {ghostNotesVisible} from "@/ui/timeline/editors/notes/pitch/PitchPainter.ts"
+import {RuntimeNotifier} from "@opendaw/lib-std"
 
 const className = Html.adoptStyleSheet(css, "NoteEditor")
 
@@ -304,6 +305,10 @@ export const NoteEditor =
                             const collapsed = button.parentElement?.classList.toggle("collapsed") ?? true
                             button.textContent = collapsed ? "Tools" : "✕"
                         }}>Tools</button>
+                        <button onclick={() => propertyOwner.setValue(NotePropertyVelocity)}>Velocity lane</button>
+                        <button onclick={() => RuntimeNotifier.notify({icon: "Info", message: "Sustain lane: record with Sustain held, or draw pedal automation on the track automation lane below the region."})}>Sustain lane</button>
+                        <button onclick={() => RuntimeNotifier.notify({icon: "Info", message: "Modulation lane: play the Mod wheel while recording, or draw modulation on the track automation lane."})}>Modulation lane</button>
+                        <button onclick={() => RuntimeNotifier.notify({icon: "Info", message: "Volume lane: use the track automation lane for volume rides; Velocity lane edits each note here."})}>Volume lane</button>
                         <button onclick={() => transformNotes(({box, position}) =>
                             box.position.setValue(snapping.round(position)))}>Quantize</button>
                         <button onclick={humaniseNotes}>Humanise</button>

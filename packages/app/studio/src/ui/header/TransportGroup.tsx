@@ -36,6 +36,11 @@ export const TransportGroup = ({lifecycle, service}: Construct) => {
             engine.preferences.settings.metronome.enabled = !engine.preferences.settings.metronome.enabled
             refreshRecordState()
         }}>Click</button>)
+    const loopButton: HTMLButtonElement = (
+        <button className="record-toggle loop-toggle" onclick={() => {
+            loop.setValue(!loop.getValue())
+            refreshRecordState()
+        }}>Loop</button>)
     const countInButton: HTMLButtonElement = (
         <button className="record-toggle" onclick={() => {
             engine.preferences.settings.recording.countInBars = engine.preferences.settings.recording.countInBars >= 2 ? 1 : 2
@@ -60,6 +65,8 @@ export const TransportGroup = ({lifecycle, service}: Construct) => {
     const refreshRecordState = (): void => {
         if (!coarsePointer) {return}
         clickButton.classList.toggle("active", engine.preferences.settings.metronome.enabled)
+        loopButton.classList.toggle("active", loop.getValue())
+        loopButton.textContent = loop.getValue() ? "Loop On" : "Loop"
         clickButton.textContent = engine.preferences.settings.metronome.enabled ? "Click On" : "Click Off"
         countInButton.textContent = `Count-in ${engine.preferences.settings.recording.countInBars}`
         const recordLabel = recordButton.querySelector(".record-label")
@@ -216,6 +223,7 @@ export const TransportGroup = ({lifecycle, service}: Construct) => {
                       }}>
                 <Icon symbol={IconSymbol.Loop}/>
             </Checkbox>
+            {coarsePointer && loopButton}
             {coarsePointer && clickButton}
             {coarsePointer && countInButton}
             {coarsePointer && recordState}
