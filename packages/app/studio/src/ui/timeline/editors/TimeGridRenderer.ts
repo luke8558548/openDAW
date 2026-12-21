@@ -2,8 +2,8 @@ import {Snapping} from "@/ui/timeline/Snapping.ts"
 import {TimeGrid, TimelineRange} from "@opendaw/studio-core"
 import {SignatureTrackAdapter} from "@opendaw/studio-adapters"
 
-const SnapColor = "rgba(0, 0, 0, 0.20)"
-const SubSnapColor = "rgba(0, 0, 0, 0.06)"
+const SnapColor = "rgba(170, 205, 180, 0.38)"
+const SubSnapColor = "rgba(170, 205, 180, 0.16)"
 
 export const renderTimeGrid = (context: CanvasRenderingContext2D,
                                signatureTrack: SignatureTrackAdapter,

@@ -17,7 +17,7 @@ export const TimelineNavigation = ({lifecycle, service}: Construct) => {
     const {range, snapping} = service.timeline
     const {editing, timelineBox} = service.project
     return (
-        <div className={className}>
+        <div className={className} data-timeline-navigation>
             <LoopAreaEditor lifecycle={lifecycle}
                             range={range}
                             snapping={snapping}

@@ -3,7 +3,6 @@ import {clamp, EmptyExec, isDefined, Lifecycle, Nullable, Option} from "@opendaw
 import {createElement} from "@opendaw/lib-jsx"
 import {StudioService} from "@/service/StudioService.ts"
 import {CanvasPainter, StudioPreferences, TimeGrid, TimelineRange} from "@opendaw/studio-core"
-import {Colors} from "@opendaw/studio-enums"
 import {Snapping} from "@/ui/timeline/Snapping.ts"
 import {ppqn, PPQN} from "@opendaw/lib-dsp"
 import {Dragging, Html} from "@opendaw/lib-dom"
@@ -43,7 +42,7 @@ export const TimeAxis = ({lifecycle, service, snapping, range, mapper}: Construc
     const painter = lifecycle.own(new CanvasPainter(canvas, ({context}) => {
         const {height} = canvas
         const {fontFamily, fontSize} = getComputedStyle(canvas)
-        context.fillStyle = Colors.shadow.toString()
+        context.fillStyle = "rgba(190, 220, 195, 0.55)" // pass 49: identifiable sage ruler lines
         context.textBaseline = "alphabetic"
         context.font = `${parseFloat(fontSize) * devicePixelRatio}px ${fontFamily}`
         const textY = height - 4 * devicePixelRatio
