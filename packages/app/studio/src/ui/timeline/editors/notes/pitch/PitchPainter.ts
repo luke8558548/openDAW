@@ -1,4 +1,9 @@
-import {int, linear, ObservableOption, Option, Procedure} from "@opendaw/lib-std"
+import {DefaultObservableValue, int, linear, ObservableOption, Option, Procedure} from "@opendaw/lib-std"
+import {RootBoxAdapter} from "@opendaw/studio-adapters"
+
+// Tablet DAW fork: ghost notes from other tracks, dimmed behind the active
+// region, never interactive (edit-active-only). Toggle lives in Editor Tools.
+export const ghostNotesVisible = new DefaultObservableValue(true)
 import {NoteEventGroupBox} from "@opendaw/studio-boxes"
 import {NoteEventFeatures} from "@opendaw/studio-adapters"
 import {PitchPositioner} from "@/ui/timeline/editors/notes/pitch/PitchPositioner.ts"
@@ -20,11 +25,12 @@ type Construct = {
     snapping: Snapping,
     modifyContext: ObservableModifyContext<NoteModifier>,
     reader: NoteEventOwnerReader,
-    hoverGroup: ObservableOption<NoteEventGroupBox>
+    hoverGroup: ObservableOption<NoteEventGroupBox>,
+    rootBoxAdapter?: RootBoxAdapter
 }
 
 export const createNotePitchPainter =
-    ({canvas, positioner, scale, range, snapping, modifyContext, reader, hoverGroup}: Construct): Procedure<CanvasPainter> =>
+    ({canvas, positioner, scale, range, snapping, modifyContext, reader, hoverGroup, rootBoxAdapter}: Construct): Procedure<CanvasPainter> =>
         painter => {
             const {context} = painter
             const {canvas: {width, height}} = context
@@ -58,6 +64,40 @@ export const createNotePitchPainter =
                 } else {
                     context.fillStyle = "rgba(255, 128, 128, 0.08)"
                     context.fillRect(0, pitchToY(note), width, noteHeight)
+                }
+            }
+            // GHOST NOTES: other tracks' notes, dimmed, track-coloured, behind active notes
+            if (ghostNotesVisible.getValue() && rootBoxAdapter !== undefined) {
+                const viewMin = range.unitMin - range.unitPadding
+                const viewMax = range.unitMax
+                for (const unit of rootBoxAdapter.audioUnits.adapters()) {
+                    if (unit.isOutput) {continue}
+                    for (const track of unit.tracks.values()) {
+                        for (const region of track.regions.collection.asArray()) {
+                            if (!region.isNoteRegion() || region.mute) {continue}
+                            if (region.complete < viewMin || region.position > viewMax) {continue}
+                            region.optCollection.ifSome(collection => {
+                                if (collection === reader.content) {return}
+                                const loopDuration = Math.max(1, region.loopDuration)
+                                const firstLoop = region.position - region.loopOffset
+                                for (let loop = firstLoop, guard = 0;
+                                     loop < region.complete && guard < 64; loop += loopDuration, guard++) {
+                                    if (loop + loopDuration < viewMin || loop > viewMax) {continue}
+                                    for (const note of collection.events.asArray()) {
+                                        const start = loop + note.position
+                                        if (start < region.position) {continue}
+                                        const end = Math.min(loop + note.position + note.duration, region.complete)
+                                        if (end <= start || end < viewMin || start > viewMax) {continue}
+                                        const gx0 = Math.floor(range.unitToX(start) * devicePixelRatio)
+                                        const gx1 = Math.floor(range.unitToX(end) * devicePixelRatio)
+                                        context.fillStyle = `hsla(${region.hue}, 55%, 62%, 0.28)`
+                                        context.fillRect(gx0, pitchToY(note.pitch),
+                                            Math.max(gx1 - gx0, 2), noteHeight)
+                                    }
+                                }
+                            })
+                        }
+                    }
                 }
             }
             // NOTES

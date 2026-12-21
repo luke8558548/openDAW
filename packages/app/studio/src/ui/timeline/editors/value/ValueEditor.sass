@@ -14,3 +14,18 @@ component
     position: absolute
     outline: none
     @include colors.panel-background
+  > .shape-bar
+    position: absolute
+    top: 4px
+    left: 8px
+    z-index: 5
+    display: flex
+    gap: 6px
+    align-items: center
+    font-size: 13px
+    opacity: 0.92
+    > button
+      min-height: 34px
+      padding: 4px 12px
+      border-radius: 8px
+      cursor: pointer
