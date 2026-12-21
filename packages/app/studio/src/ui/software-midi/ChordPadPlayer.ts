@@ -7,7 +7,7 @@ import {ChordEventBox} from "@opendaw/studio-boxes"
 import {ChordOverlaps} from "@opendaw/studio-adapters"
 import {StudioService} from "@/service/StudioService"
 
-type Held = { pitches: ReadonlyArray<int>, recording: Nullable<{ start: ppqn, end: ppqn }> }
+type Held = { pitches: ReadonlyArray<int>, timers: Array<number>, recording: Nullable<{ start: ppqn, end: ppqn }> }
 
 export class ChordPadPlayer implements Terminable {
     static readonly NumPads = 7
@@ -18,6 +18,7 @@ export class ChordPadPlayer implements Terminable {
     readonly #velocity: ObservableValue<int>
     readonly #held: Array<Nullable<Held>>
     readonly #notifier: Notifier<void>
+    strum: boolean = false
 
     constructor(service: StudioService, octave: ObservableValue<int>, velocity: ObservableValue<int>) {
         this.#service = service
@@ -61,14 +62,22 @@ export class ChordPadPlayer implements Terminable {
             .map(interval => base + root + interval)
             .filter(pitch => pitch >= 0 && pitch < 128), [])
         if (pitches.length === 0) {return}
-        pitches.forEach(pitch => softwareMIDIInput.sendNoteOn(pitch, this.#velocity.getValue() / 100.0))
+        const timers: Array<number> = []
+        ;[...pitches].sort((first, second) => first - second).forEach((pitch, index) => {
+            const velocity = this.#velocity.getValue() / 100.0
+            if (this.strum && index > 0) {
+                timers.push(window.setTimeout(() => softwareMIDIInput.sendNoteOn(pitch, velocity), index * 55))
+            } else {
+                softwareMIDIInput.sendNoteOn(pitch, velocity)
+            }
+        })
         const recording = this.#service.projectProfileService.getValue().match({
             none: () => null,
             some: ({project: {engine: {isRecording, isCountingIn, position}}}) =>
                 isRecording.getValue() && !isCountingIn.getValue()
                     ? {start: position.getValue(), end: position.getValue()} : null
         })
-        this.#held[degree - 1] = {pitches, recording}
+        this.#held[degree - 1] = {pitches, timers, recording}
         this.#notifier.notify()
     }
 
@@ -76,6 +85,7 @@ export class ChordPadPlayer implements Terminable {
         const held = this.#held[degree - 1]
         if (!isDefined(held)) {return}
         this.#held[degree - 1] = null
+        held.timers.forEach(timer => window.clearTimeout(timer))
         held.pitches.forEach(pitch => MidiDevices.softwareMIDIInput.sendNoteOff(pitch))
         if (isDefined(held.recording)) {
             const recording = held.recording

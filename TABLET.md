@@ -432,3 +432,10 @@ Test: open Library (Start here first), tap Pads, audition a pad preset.
   each cycle pass kept) and Tuner (inserts/opens the tuner on the selected
   track); view-bar polish for the extra buttons. Luke to test: Worship template
   hero piano/drums, soft-to-loud piano tone steps, Takes in a cycle, Tuner.
+- Pass 33-34 (2026-12-21, Luke busy, keep going): one-bottom-panel drawer - Editor/
+  Inspector/Keyboard/Pads/Mixer/Tracks are mutually exclusive in the bottom view
+  bar, opening one closes the others (Logic iPad pattern). Chord pads gain Strum
+  toggle: notes roll low-to-high 55ms apart, release cancels pending notes.
+  Still roadmap: inspector region controls, auto track colours/icons, second
+  grand (VCSL Steinway) + jazz kit (Virtuosity) tiers, in-plugin Surge/OB-Xf
+  preset shortlists (needs tablet WCLAP GUI check).

@@ -33,6 +33,7 @@ export const ChordPads = ({lifecycle, service, player}: Construct) => {
     })
     const keyLabel: HTMLElement = <span className="key-label"/>
     const majorButton: HTMLButtonElement = <button className="key-button">Major</button>
+    const strumButton: HTMLButtonElement = <button className="key-button">Strum</button>
     const minorButton: HTMLButtonElement = <button className="key-button">Minor</button>
     const currentKey = (): Harmony.Key => service.projectProfileService.getValue().mapOr(
         ({project: {engine, timelineBoxAdapter: {keyTrack}}}) => keyTrack.keyAt(engine.position.getValue()),
@@ -86,8 +87,14 @@ export const ChordPads = ({lifecycle, service, player}: Construct) => {
             <button className="key-button" onclick={() => setKey(1, currentKey().bits)}>Key +</button>
             {majorButton}
             {minorButton}
+            {strumButton}
         </div>
     )
+    strumButton.onclick = () => {
+        player.strum = !player.strum
+        strumButton.classList.toggle("active", player.strum)
+        strumButton.textContent = player.strum ? "Strum On" : "Strum"
+    }
     majorButton.onclick = () => setKey(0, Harmony.MajorBits)
     minorButton.onclick = () => setKey(0, Harmony.NaturalMinorBits)
     updateKey()

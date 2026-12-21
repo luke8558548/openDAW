@@ -46,8 +46,17 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         buttons.set(key, button)
         return button
     }
+    const closePanels = (except?: PanelType) => {
+        ;[PanelType.ContentEditor, PanelType.DevicePanel].forEach(type => {
+            if (type === except) {return}
+            const panel = service.panelLayout.getByType(type)
+            if (panel.isVisible) {panel.toggleMinimize()}
+        })
+    }
     const togglePanel = (type: PanelType) => {
         if (!service.hasProfile) {return}
+        if (service.isSoftwareKeyboardVisible()) {service.toggleSoftwareKeyboard()}
+        closePanels(type)
         if (service.layout.screen.getValue() !== "default") {
             service.switchScreen("default")
             setTimeout(() => service.panelLayout.showIfAvailable(type), 80)
@@ -55,29 +64,34 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         }
         service.panelLayout.getByType(type).toggleMinimize()
     }
+    const toggleKeyboard = () => {
+        if (!service.hasProfile) {return}
+        if (!service.isSoftwareKeyboardVisible()) {closePanels()}
+        if (service.layout.screen.getValue() !== "default") {service.switchScreen("default")}
+        service.toggleSoftwareKeyboard()
+    }
     const bar: HTMLElement = (
         <nav className={className} data-tablet-view-bar>
             {make("tracks", "Tracks", () => {
                 if (!service.hasProfile) {return}
                 if (service.layout.screen.getValue() !== "default") {service.switchScreen("default")}
-                // Tracks is the plain view: close Editor/Inspector panels if they are open
-                ;[PanelType.ContentEditor, PanelType.DevicePanel].forEach(type => {
-                    const panel = service.panelLayout.getByType(type)
-                    if (panel.isVisible) {panel.toggleMinimize()}
-                })
+                if (service.isSoftwareKeyboardVisible()) {service.toggleSoftwareKeyboard()}
+                closePanels()
             })}
             {make("editor", "Editor", () => togglePanel(PanelType.ContentEditor))}
             {make("mixer", "Mixer", () => {
                 if (!service.hasProfile) {return}
+                if (service.isSoftwareKeyboardVisible()) {service.toggleSoftwareKeyboard()}
+                closePanels()
                 service.switchScreen(service.layout.screen.getValue() === "mixer" ? "default" : "mixer")
             })}
             {make("keyboard", "Keyboard", () => {
                 lastKeyboardKey = "keyboard"
-                service.toggleSoftwareKeyboard()
+                toggleKeyboard()
             })}
             {make("pads", "Pads", () => {
                 lastKeyboardKey = "pads"
-                service.toggleSoftwareKeyboard()
+                toggleKeyboard()
             })}
             {make("inspector", "Inspector", () => togglePanel(PanelType.DevicePanel))}
             {make("takes", "Takes", () => {
