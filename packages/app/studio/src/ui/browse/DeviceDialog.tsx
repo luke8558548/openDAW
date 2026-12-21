@@ -169,10 +169,10 @@ const heroBriefOf = (entry: DeviceEntry): string => {
                 : "Warm upright piano"
         case "Synth": {
             const name = entry.name.toLowerCase()
-            if (name === "surge xt") {return "Hero Synth: worship pads and keys first - tap the Pads/Keys chips for the curated shortlists, then Bass/Leads - 2,800+ patches, downloads once (~46 MB)"}
-            if (name === "ob-xf") {return "Hero Synth: warm Oberheim pads, strings and brass - tap the Pads/Strings/Brass chips for the curated shortlists, downloads once (~12 MB)"}
-            if (name === "vaporisateur") {return "Hero Synth: instant built-in synth, no download - great for quick ideas"}
-            return "Hero Synth: instant built-in synth, no download - bright keys and leads"
+            if (name === "surge xt") {return "Worship pads & keys · downloads once"}
+            if (name === "ob-xf") {return "Warm Oberheim pads & strings · downloads once"}
+            if (name === "vaporisateur") {return "Instant synth · no download"}
+            return "Instant synth · bright keys"
         }
         case "Bass":
             return entry.name.toLowerCase().includes("808")
@@ -454,7 +454,7 @@ export namespace DeviceDialog {
                     pick(entry)
                 }}>{entry.download.mapOr(({size}) => size > 0 ? `Download ${Bytes.toString(size)}` : "Load", "Load")}</button>
                 : coarsePointer && heroOf(entry).length > 0
-                    ? `${heroOf(entry)} - ${heroBriefOf(entry)}`
+                    ? heroBriefOf(entry)
                     : entry.brief.length > 0 ? entry.brief : "No description")
         }
         const markSelection = (): void => {
