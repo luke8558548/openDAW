@@ -1,11 +1,13 @@
 import css from "./TabletViewBar.sass?inline"
 import {createElement} from "@opendaw/lib-jsx"
-import {Exec, isDefined, Lifecycle, RuntimeNotifier} from "@opendaw/lib-std"
+import {Exec, isDefined, Lifecycle, RuntimeNotifier, UUID} from "@opendaw/lib-std"
 import {EffectFactories} from "@opendaw/studio-core"
 import {Html} from "@opendaw/lib-dom"
 import {StudioService} from "@/service/StudioService"
 import {PanelType} from "@/ui/workspace/PanelType.ts"
 import {CreateTrack} from "@/ui/browse/CreateTrackButtons"
+import {RegionEditing} from "@opendaw/studio-adapters"
+import {MarkerBox} from "@opendaw/studio-boxes"
 
 const className = Html.adoptStyleSheet(css, "TabletViewBar")
 const coarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches
@@ -70,8 +72,91 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         if (service.layout.screen.getValue() !== "default") {service.switchScreen("default")}
         service.toggleSoftwareKeyboard()
     }
+
+    // Tablet DAW fork: touch Tools palette - plain-language region tools, big buttons.
+    // Every tool is one undo step and says what it needs instead of failing silently.
+    const notify = (message: string): void =>
+        RuntimeNotifier.notify({message, icon: "Info"})
+    const selectedRegions = () => service.hasProfile ? service.project.regionSelection.selected() : []
+    const toolButton = (label: string, action: Exec): HTMLButtonElement =>
+        <button onclick={action}>{label}</button>
+    const toolsRow: HTMLElement = (
+        <div className="tools hidden">
+            {toolButton("Select all regions", () => {
+                if (!service.hasProfile) {return}
+                const {project} = service
+                const regions = project.rootBoxAdapter.audioUnits.adapters()
+                    .flatMap(unit => [...unit.tracks.values()]
+                        .flatMap(track => track.regions.collection.asArray()))
+                project.regionSelection.deselectAll()
+                regions.forEach(region => project.regionSelection.select(region))
+                notify(regions.length === 0 ? "No regions yet - record or add one first."
+                    : `${regions.length} regions selected.`)
+            })}
+            {toolButton("✂ Split at playhead", () => {
+                const regions = selectedRegions()
+                if (regions.length === 0) {notify("Tap a region first, move the playhead, then Split."); return}
+                const at = Math.round(service.project.engine.position.getValue())
+                const cut = {count: 0}
+                service.project.editing.modify(() => regions.forEach(region =>
+                    RegionEditing.cut(region, at, true).ifSome(() => {cut.count++})))
+                notify(cut.count === 0 ? "The playhead is not inside the selected region."
+                    : `Split ${cut.count} region${cut.count === 1 ? "" : "s"} at the playhead.`)
+            })}
+            {toolButton("Glue regions", () => {
+                const regions = selectedRegions().filter(region => region.isNoteRegion())
+                if (regions.length < 2) {notify("Select two or more note regions on one track, then Glue."); return}
+                const first = regions[0]
+                const glued = {done: false}
+                service.project.editing.modify(() => {
+                    glued.done = first.isNoteRegion() && first.flatten(regions).nonEmpty()
+                })
+                notify(glued.done ? "Glued into one region." : "Those regions cannot glue - same track, notes only.")
+            })}
+            {toolButton("Mute region", () => {
+                const regions = selectedRegions()
+                if (regions.length === 0) {notify("Tap a region first, then Mute."); return}
+                const unmute = regions.every(region => region.mute)
+                service.project.editing.modify(() =>
+                    regions.forEach(region => region.box.mute.setValue(!unmute)))
+                notify(unmute ? "Region unmuted." : "Region muted - it stays, but stays silent.")
+            })}
+            {toolButton("Duplicate region", () => {
+                const regions = selectedRegions()
+                if (regions.length === 0) {notify("Tap a region first, then Duplicate."); return}
+                service.project.editing.modify(() =>
+                    regions.forEach(region => service.project.api.duplicateRegion(region)))
+                notify("Duplicated after the original.")
+            })}
+            {toolButton("Delete region", () => {
+                const regions = selectedRegions()
+                if (regions.length === 0) {notify("Tap a region first, then Delete."); return}
+                service.project.editing.modify(() => regions.forEach(region => region.box.delete()))
+                notify("Deleted. Undo brings it back.")
+            })}
+            {toolButton("Add marker", () => {
+                if (!service.hasProfile) {return}
+                const {project} = service
+                const at = Math.round(project.engine.position.getValue())
+                const count = project.timelineBoxAdapter.markerTrack.events.asArray().length
+                project.editing.modify(() => MarkerBox.create(project.boxGraph, UUID.generate(), box => {
+                    box.track.refer(project.timelineBox.markerTrack.markers)
+                    box.position.setValue(at)
+                    box.label.setValue(`Section ${count + 1}`)
+                }))
+                notify(`Marker "Section ${count + 1}" added at the playhead.`)
+            })}
+            {toolButton("Record guard", () => {
+                if (!service.hasProfile) {return}
+                const {recording} = service.engine.preferences.settings
+                recording.allowTakes = true
+                notify("Record guard on: recording in a cycle keeps every pass as a take, " +
+                    "so a stray tap never wipes the part you had. Undo also restores.")
+            })}
+        </div>
+    )
     const bar: HTMLElement = (
-        <nav className={className} data-tablet-view-bar>
+        <nav className="bar" data-tablet-view-bar>
             {make("tracks", "Tracks", () => {
                 if (!service.hasProfile) {return}
                 if (service.layout.screen.getValue() !== "default") {service.switchScreen("default")}
@@ -129,9 +214,15 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                     icon: "Info"
                 })
             })}
+            {make("tools", "Tools", () => toolsRow.classList.toggle("hidden"))}
             {make("library", "Library", () => {if (service.hasProfile) {CreateTrack.instrument(service)}})}
         </nav>
     )
     refresh()
-    return bar
+    return (
+        <div className={className}>
+            {toolsRow}
+            {bar}
+        </div>
+    )
 }

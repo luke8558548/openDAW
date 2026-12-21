@@ -1,12 +1,27 @@
 component
   display: flex
-  column-gap: 0.4em
-  padding: 0.5em 0.8em
-  padding-bottom: calc(0.5em + env(safe-area-inset-bottom))
+  flex-direction: column
   background: linear-gradient(hsl(140, 16%, 21%), hsl(140, 18%, 13%))
   border-top: 1px solid hsl(0, 0%, 8%)
 
-  > button
+  > nav.bar, > div.tools
+    display: flex
+    flex-wrap: wrap
+    column-gap: 0.4em
+    row-gap: 0.4em
+    padding: 0.5em 0.8em
+
+  > nav.bar
+    padding-bottom: calc(0.5em + env(safe-area-inset-bottom))
+
+  > div.tools
+    padding-bottom: 0
+    &.hidden
+      display: none
+    > button
+      flex: 1 1 22%
+
+  button
     flex: 1 0 0
     min-height: 3.5rem
     font-size: 0.95em

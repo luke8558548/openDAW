@@ -22,7 +22,9 @@ import {NoteEventBox} from "@opendaw/studio-boxes"
 import {PianoRoll} from "@/ui/timeline/editors/notes/pitch/PianoRoll.tsx"
 import {ScaleConfig} from "@/ui/timeline/editors/notes/pitch/ScaleConfig.ts"
 import {NoteEditorTab, PitchEditorHeader} from "@/ui/timeline/editors/notes/pitch/PitchEditorHeader.tsx"
-import {FilteredSelection, NoteEventBoxAdapter, NoteSignal, NoteStreamReceiver, TrackType} from "@opendaw/studio-adapters"
+import {
+    FilteredSelection, NoteEventBoxAdapter, NoteEventFeatures, NoteSignal, NoteStreamReceiver, TrackType
+} from "@opendaw/studio-adapters"
 import {ObservableModifyContext} from "@/ui/timeline/ObservableModifyContext.ts"
 import {PropertyEditor} from "./property/PropertyEditor.tsx"
 import {NoteModifier} from "@/ui/timeline/editors/notes/NoteModifier.ts"
@@ -211,6 +213,87 @@ export const NoteEditor =
                     adapter.velocity + (Math.random() * 2 - 1) * 0.08)))
             })
         }
+
+        // Tablet DAW fork: plain-language note transforms, one undo step each.
+        // They act on the selected notes, or every note in the region if none are selected.
+        const targetNotes = (): ReadonlyArray<NoteEventBoxAdapter> => {
+            const selected = selection.selected()
+            return selected.length > 0 ? selected : [...reader.content.events.asArray()]
+        }
+        const addNote = (position: number, duration: number, pitch: number, velocity: number): void => {
+            NoteEventBox.create(boxGraph, UUID.generate(), box => {
+                box.events.refer(eventsField)
+                box.position.setValue(Math.max(0, Math.round(position)))
+                box.duration.setValue(Math.max(30, Math.round(duration)))
+                box.pitch.setValue(pitch)
+                box.velocity.setValue(Math.min(1, Math.max(0.05, velocity)))
+            })
+        }
+        const strumNotes = (): void => {
+            const notes = targetNotes()
+            if (notes.length === 0) {return}
+            const chords = new Map<number, Array<NoteEventBoxAdapter>>()
+            notes.forEach(note => {
+                const chord = chords.get(note.position) ?? []
+                chord.push(note)
+                chords.set(note.position, chord)
+            })
+            editing.modify(() => chords.forEach(chord => {
+                if (chord.length < 2) {return}
+                ;[...chord].sort((left, right) => left.pitch - right.pitch).forEach((note, index) => {
+                    note.box.position.setValue(note.position + index * 18)
+                    note.box.velocity.setValue(Math.max(0.05, note.velocity - index * 0.03))
+                })
+            }))
+        }
+        const chopNotes = (): void => {
+            const notes = targetNotes().filter(note => note.duration > 240)
+            if (notes.length === 0) {return}
+            editing.modify(() => notes.forEach(note => {
+                const {position, duration, pitch, velocity} = note
+                const pieces = Math.floor(duration / 240)
+                note.box.duration.setValue(220)
+                for (let index = 1; index < pieces; index++) {
+                    addNote(position + index * 240, 220, pitch, velocity * (1 - index * 0.06))
+                }
+                const tail = duration - pieces * 240
+                if (tail >= 60) {addNote(position + pieces * 240, tail, pitch, velocity * 0.8)}
+            }))
+        }
+        const glueNotes = (): void => {
+            const notes = [...targetNotes()].sort((left, right) =>
+                left.pitch - right.pitch || left.position - right.position)
+            if (notes.length === 0) {return}
+            editing.modify(() => notes.forEach((note, index) => {
+                const next = notes.slice(index + 1).find(entry => entry.pitch === note.pitch)
+                if (isDefined(next) && next.position > note.position) {
+                    note.box.duration.setValue(Math.max(note.duration, next.position - note.position - 10))
+                }
+            }))
+        }
+        const flamNotes = (): void => {
+            const notes = targetNotes().filter(note => note.position >= 60)
+            if (notes.length === 0) {return}
+            editing.modify(() => notes.forEach(note =>
+                addNote(note.position - 60, 50, note.pitch, note.velocity * 0.55)))
+        }
+        const splitNotesAtPlayhead = (): void => {
+            const at = Math.round(engine.position.getValue() - reader.offset)
+            const notes = targetNotes().filter(note => note.position < at && at < note.position + note.duration)
+            if (notes.length === 0) {return}
+            editing.modify(() => notes.forEach(note => {
+                const tail = note.position + note.duration - at
+                note.box.duration.setValue(at - note.position)
+                addNote(at, tail, note.pitch, note.velocity)
+            }))
+        }
+        const muteNotes = (): void => {
+            const notes = targetNotes()
+            if (notes.length === 0) {return}
+            const unmute = notes.every(note => note.chance === 0)
+            editing.modify(() => notes.forEach(note =>
+                NoteEventFeatures.writeChance(note.box, unmute ? 100 : 0)))
+        }
         const pitchBody: HTMLElement = (
             <div className="pitch-body">
                 {true && (
@@ -223,6 +306,12 @@ export const NoteEditor =
                         <button onclick={() => transformNotes(({box, position}) =>
                             box.position.setValue(snapping.round(position)))}>Quantize</button>
                         <button onclick={humaniseNotes}>Humanise</button>
+                        <button onclick={strumNotes}>Strum</button>
+                        <button onclick={chopNotes}>Chop</button>
+                        <button onclick={glueNotes}>Glue</button>
+                        <button onclick={flamNotes}>Flam</button>
+                        <button onclick={splitNotesAtPlayhead}>✂ Split notes at playhead</button>
+                        <button onclick={muteNotes}>Mute notes</button>
                         <button onclick={() => transformNotes(adapter =>
                             adapter.box.pitch.setValue(Math.max(0, adapter.pitch - 1)))}>Key −</button>
                         <button onclick={() => transformNotes(adapter =>
@@ -239,7 +328,7 @@ export const NoteEditor =
                             }
                         }}>Delete</button>
                         <button className="typing-keys" onclick={(event: MouseEvent) => toggleTypingKeys(event.currentTarget as HTMLButtonElement)}>Typing Keys: Off</button>
-                        <span className="tools-hint">Acts on selected notes, or all if none selected · Tap: add · Drag: move · Long-press: delete</span>
+                        <span className="tools-hint">Acts on selected notes, or all if none selected · Strum spreads a chord · Chop repeats in 16ths · Glue joins to the next same note · Flam adds a grace note · Tap: add · Drag: move · Long-press: delete</span>
                     </div>
                 )}
                 <PitchEditor lifecycle={lifecycle}

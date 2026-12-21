@@ -452,3 +452,18 @@ Test: open Library (Start here first), tap Pads, audition a pad preset.
   of the source SFZ layouts before shipping.
 Test: select a piano region, open Inspector, Quantize/Key+/Softer; check track
 colour stripes match instruments.
+- Passes 40-42 (2026-12-21, Luke approved): Hero 808 synthesized tier
+  (scripts/hero808-tier.mjs, clean-room DSP, CC0, no recordings): GM pad kit
+  (20 pads, 3 velocity layers, noise round-robins, hat choke) + chromatic
+  tuned 808 bass (notes 29-53, saturated long default, mono retrigger cut),
+  both in Start here; manifest needs the workflow tier step before it is live
+  (until then picking one reports plainly). Studio Channel Strip gains Body
+  macro (Tone owns highs, Body lows) and Vocal/Piano/Drums/Bass/Worship Pad/
+  808 Sub one-tap presets setting EQ/comp/saturation/echo/reverb. Piano-roll
+  Tools gain Strum/Chop/Glue/Flam/Split notes at playhead/Mute notes with
+  bigger buttons. Bottom bar gains a Tools palette: Select all regions,
+  Split at playhead, Glue regions, Mute/Duplicate/Delete region, Add marker,
+  Record guard (keeps takes). Scale overlay already existed upstream
+  (Scale tab + follow-key), so no duplicate was built.
+Test: Library Start here Hero 808 Kit/Bass (after workflow step), Inspector
+presets on piano/pad, Editor Tools on a chord, bottom Tools split/glue/marker.
