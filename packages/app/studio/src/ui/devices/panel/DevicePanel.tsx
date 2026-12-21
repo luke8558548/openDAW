@@ -107,14 +107,31 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             {container}
         </div>
     )
+    const instrumentSection: HTMLElement = section("Instrument", "tap Open plugin to edit", instrumentContainer)
     const containers: HTMLElement = (
         <div className="containers">
             {cellContainer}
-            {section("MIDI", "notes in", midiEffectsContainer)}
-            {section("Software Instrument", "the sound", instrumentContainer)}
-            {section("Audio Effects", "strip + inserts", audioEffectsContainer)}
+            {!coarsePointer && section("MIDI", "notes in", midiEffectsContainer)}
+            {instrumentSection}
+            {section("Add plugin", "effects", audioEffectsContainer)}
         </div>
     )
+    if (coarsePointer) {
+        // Pass 50: Inspector stays simple - instrument editor is collapsed
+        // until Luke taps Open plugin (VST-style), not a wall of information.
+        instrumentContainer.style.display = "none"
+        const openButton: HTMLButtonElement = <button className="open-instrument">Open instrument plugin</button>
+        openButton.onclick = () => {
+            const showing = instrumentContainer.style.display !== "none"
+            instrumentContainer.style.display = showing ? "none" : ""
+            openButton.textContent = showing ? "Open instrument plugin" : "Close instrument plugin"
+        }
+        instrumentSection.append(openButton)
+        window.addEventListener("tablet-open-instrument", () => {
+            instrumentContainer.style.display = ""
+            openButton.textContent = "Close instrument plugin"
+        })
+    }
     const devices: HTMLElement = (
         <div className="editors">
             {containers}
@@ -335,24 +352,26 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             })
         })
     )
-    const grip: HTMLElement = <div className="inspector-grip">⠿ DRAG TO RESIZE INSPECTOR ⠿</div>
+    const grip: HTMLElement = <div className="inspector-grip">⠿ Drag up/down to resize Inspector ⠿</div>
     if (coarsePointer) {
         let startY = 0
         let startHeight = 0
         grip.addEventListener("pointerdown", event => {
             startY = event.clientY
-            startHeight = (grip.parentElement ?? grip).getBoundingClientRect().height
+            startHeight = (grip.closest<HTMLElement>("[data-panel-type]") ?? grip.parentElement ?? grip).getBoundingClientRect().height
             grip.setPointerCapture(event.pointerId)
             event.preventDefault()
         })
         grip.addEventListener("pointermove", event => {
-            if (startHeight === 0) {return}
+            if (startHeight === 0 || event.buttons === 0) {return}
+            event.preventDefault()
             const height = Math.max(220, Math.min(window.innerHeight * 0.85,
                 startHeight + (startY - event.clientY)))
-            const panel = grip.parentElement
+            const panel = grip.closest<HTMLElement>("[data-panel-type]") ?? grip.parentElement
             if (panel !== null) {
                 panel.style.height = `${height}px`
                 panel.style.maxHeight = `${height}px`
+                panel.style.minHeight = `${height}px`
                 panel.style.flex = "0 0 auto"
             }
             localStorage.setItem("tablet-inspector-height", String(height))
@@ -362,10 +381,11 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
         const saved = parseFloat(localStorage.getItem("tablet-inspector-height") ?? "")
         if (Number.isFinite(saved) && saved >= 220) {
             requestAnimationFrame(() => {
-                const panel = grip.parentElement
+                const panel = grip.closest<HTMLElement>("[data-panel-type]") ?? grip.parentElement
                 if (panel !== null) {
                     panel.style.height = `${saved}px`
                     panel.style.maxHeight = `${saved}px`
+                    panel.style.minHeight = `${saved}px`
                     panel.style.flex = "0 0 auto"
                 }
             })
