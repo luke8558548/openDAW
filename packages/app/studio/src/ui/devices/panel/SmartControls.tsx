@@ -12,6 +12,8 @@ import {
     WaveshaperDeviceBox
 } from "@opendaw/studio-boxes"
 import {EffectFactories, Project, ProjectProfile} from "@opendaw/studio-core"
+import {RuntimeNotifier} from "@opendaw/lib-std"
+import {DeviceNavigation} from "@/ui/mixer/DeviceNavigation"
 
 const className = Html.adoptStyleSheet(css, "SmartControls")
 
@@ -128,6 +130,11 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                 ))}
             </div>
             <div className="region">
+                <span className="name">Plugins</span>
+                <span className="region-summary">Open the actual plugin graphic to adjust finer, per instrument.</span>
+                <div className="region-buttons" data-plugin-buttons/>
+            </div>
+            <div className="region">
                 <span className="name">Region</span>
                 {regionSummary}
                 <div className="region-buttons">{regionButtons}</div>
@@ -139,8 +146,14 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         if (profile.isEmpty()) {return undefined}
         const {project} = profile.unwrap()
         const editing = project.userEditingManager.audioUnit.get()
-        if (editing.isEmpty()) {return undefined}
-        const host = project.boxAdapters.adapterFor(editing.unwrap().box, Devices.isHost)
+        // Pass 49: never silently do nothing - fall back to the selected
+        // track, then the first real track, and make it the editing track.
+        const fallback = project.audioUnitSelection.selected().at(0)
+            ?? project.rootBoxAdapter.audioUnits.adapters().find(adapter => !adapter.isOutput)?.box
+        const box = editing.nonEmpty() ? editing.unwrap().box : fallback
+        if (!isDefined(box)) {return undefined}
+        if (editing.isEmpty()) {project.userEditingManager.audioUnit.editIfDifferent(project.boxAdapters.adapterFor(box, Devices.isHost).audioUnitBoxAdapter().box.editing)}
+        const host = project.boxAdapters.adapterFor(box, Devices.isHost)
         return host.isAudioUnit ? {project, host} : undefined
     }
     const findBox = <T,>(clazz: Class<T>): Optional<T> => {
@@ -441,6 +454,31 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             if (active.key !== macro.key) {macro.input.valueAsNumber = amount}
             macro.value.textContent = formatValue(macro, active.key === macro.key ? macro.input.valueAsNumber : amount)
         })
+        const pluginRow = element.querySelector<HTMLElement>("[data-plugin-buttons]")
+        if (isDefined(pluginRow)) {
+            const signature = current.host.audioEffects.mapOr(chain => chain.adapters(), [])
+                .map(entry => entry.uuid.toString()).join("|")
+                + (current.host.audioUnitBoxAdapter().input.adapter().mapOr(input => input.uuid.toString(), ""))
+            if (pluginRow.dataset.signature !== signature) {
+                pluginRow.dataset.signature = signature
+                pluginRow.replaceChildren()
+                const addPlugin = (label: string, device: any): void => {
+                    const button = document.createElement("button")
+                    button.className = "region-button"
+                    button.textContent = `Open ${label}`
+                    button.onclick = () => DeviceNavigation.reveal(service,
+                        current.host.audioUnitBoxAdapter(), device)
+                    pluginRow.append(button)
+                }
+                current.host.audioUnitBoxAdapter().input.adapter().ifSome(input =>
+                    addPlugin(input.labelField.getValue().length > 0 ? input.labelField.getValue() : "Instrument", input))
+                current.host.audioEffects.ifSome(chain => chain.adapters().forEach(entry =>
+                    addPlugin((entry.box as any).label.getValue().length > 0 ? (entry.box as any).label.getValue() : entry.box.name.replace("DeviceBox", ""), entry)))
+                if (pluginRow.childElementCount === 0) {
+                    pluginRow.textContent = "No plugins on this track yet - add one in Audio Effects below."
+                }
+            }
+        }
         const boxes = current.host.audioEffects.mapOr(chain => chain.adapters(), [])
             .map(adapterEntry => adapterEntry.box)
         const identity = [adapter.box.address.toString(),
@@ -522,6 +560,10 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                 applyMacro("punch", 0.35); applyMacro("warmth", 0.55)
                 applyMacro("echo", 0); applyMacro("space", 0); break
         }
+        const current = context()
+        RuntimeNotifier.notify({icon: "Info", message: isDefined(current)
+            ? `Studio Channel Strip applied to ${current.host.audioUnitBoxAdapter().label || "track"} - Punch/Warmth/Air/EQ are in its chain below.`
+            : "Select a track first, then tap a channel strip preset."})
         refresh()
     })))
     const selectedNotes = () => {

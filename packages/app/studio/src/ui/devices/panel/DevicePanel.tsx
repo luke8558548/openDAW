@@ -335,8 +335,45 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             })
         })
     )
+    const grip: HTMLElement = <div className="inspector-grip">⠿ DRAG TO RESIZE INSPECTOR ⠿</div>
+    if (coarsePointer) {
+        let startY = 0
+        let startHeight = 0
+        grip.addEventListener("pointerdown", event => {
+            startY = event.clientY
+            startHeight = (grip.parentElement ?? grip).getBoundingClientRect().height
+            grip.setPointerCapture(event.pointerId)
+            event.preventDefault()
+        })
+        grip.addEventListener("pointermove", event => {
+            if (startHeight === 0) {return}
+            const height = Math.max(220, Math.min(window.innerHeight * 0.85,
+                startHeight + (startY - event.clientY)))
+            const panel = grip.parentElement
+            if (panel !== null) {
+                panel.style.height = `${height}px`
+                panel.style.maxHeight = `${height}px`
+                panel.style.flex = "0 0 auto"
+            }
+            localStorage.setItem("tablet-inspector-height", String(height))
+        })
+        grip.addEventListener("pointerup", () => {startHeight = 0})
+        grip.addEventListener("pointercancel", () => {startHeight = 0})
+        const saved = parseFloat(localStorage.getItem("tablet-inspector-height") ?? "")
+        if (Number.isFinite(saved) && saved >= 220) {
+            requestAnimationFrame(() => {
+                const panel = grip.parentElement
+                if (panel !== null) {
+                    panel.style.height = `${saved}px`
+                    panel.style.maxHeight = `${saved}px`
+                    panel.style.flex = "0 0 auto"
+                }
+            })
+        }
+    }
     const element: HTMLElement = (
         <div className={className} data-device-panel>
+            {coarsePointer && grip}
             {coarsePointer && <SmartControls lifecycle={lifecycle} service={service}/>}
             <div className="devices">
                 {devices}

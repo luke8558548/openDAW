@@ -27,7 +27,9 @@ import {TextTooltip} from "@/ui/surface/TextTooltip"
 import {AudioOutputSelector} from "./AudioOutputSelector"
 import {MixerDeviceList} from "./MixerDeviceList"
 import {DeviceNavigation} from "./DeviceNavigation"
+import {PanelType} from "@/ui/workspace/PanelType"
 import {MiniPeakMeter} from "./MiniPeakMeter"
+import {RevampDeviceBox} from "@opendaw/studio-boxes"
 
 const className = Html.adoptStyleSheet(css, "ChannelStrip")
 
@@ -167,9 +169,42 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
             </div>
         </div>
     )
+    // Pass 49: Logic-style EQ visual at the top of every mixer strip.
+    // Tap it to open the full graphic EQ in the Inspector.
+    const eqVisual: HTMLElement = <div className="mixer-eq" title="EQ - tap to open"/>
+    const drawEqVisual = (): void => {
+        const chain = adapter.audioEffects
+        const eq = chain.mapOr(effects => effects.adapters(), [])
+            .map(entry => entry.box).find(box => box instanceof RevampDeviceBox) as RevampDeviceBox | undefined
+        const gains = eq !== undefined && eq.enabled.getValue()
+            ? [eq.lowShelf.gain.getValue(), eq.lowBell.gain.getValue(), eq.midBell.gain.getValue(),
+               eq.highBell.gain.getValue(), eq.highShelf.gain.getValue()]
+            : [0, 0, 0, 0, 0]
+        const points = gains.map((gain, index) =>
+            `${8 + index * 21},${26 - Math.max(-12, Math.min(12, gain)) / 12 * 20}`).join(" ")
+        eqVisual.innerHTML = `<svg viewBox="0 0 100 52" style="width:100%;height:52px;display:block">` +
+            `<rect width="100" height="52" rx="6" fill="hsl(140,20%,10%)"/>` +
+            `<line x1="4" y1="26" x2="96" y2="26" stroke="rgba(255,255,255,0.25)"/>` +
+            `<polyline fill="none" stroke="hsl(145,65%,55%)" stroke-width="2.5" points="${points}"/>` +
+            gains.map((gain, index) => `<circle cx="${8 + index * 21}" cy="${26 - Math.max(-12, Math.min(12, gain)) / 12 * 20}" r="4" fill="hsl(145,60%,45%)" stroke="white"/>`).join("") +
+            `<text x="50" y="48" fill="rgba(255,255,255,0.7)" font-size="9" text-anchor="middle">EQ</text></svg>`
+    }
+    drawEqVisual()
+    const eqTimer = window.setInterval(drawEqVisual, 1200)
+    lifecycle.own({terminate: () => window.clearInterval(eqTimer)})
+    eqVisual.addEventListener("click", () => {
+        const entry = adapter.audioEffects.mapOr(effects => effects.adapters(), [])
+            .find(candidate => candidate.box instanceof RevampDeviceBox)
+        if (entry !== undefined) {DeviceNavigation.reveal(service, adapter, entry)}
+        else {
+            project.userEditingManager.audioUnit.editIfDifferent(adapter.box.editing)
+            service.panelLayout.showIfAvailable(PanelType.DevicePanel)
+        }
+    })
     const element: HTMLElement = (
         <div className={classList} data-drag>
             <div className="unit-line"/>
+            {!compact && eqVisual}
             {!compact && (
                 <Frag>
                     {iconElement}
