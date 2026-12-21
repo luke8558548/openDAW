@@ -99,12 +99,20 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
                 () => ({type: "insert", host, accepts, index: adapter.indexField.getValue() + 1}))
         ])
     ]
+    // Pass 46: clear labelled sections - MIDI data, software instrument,
+    // audio effects - so the instrument never blends into the chain.
+    const section = (label: string, hint: string, container: HTMLElement): HTMLElement => (
+        <div className="device-section">
+            {coarsePointer && <div className="section-head"><span>{label}</span><small>{hint}</small></div>}
+            {container}
+        </div>
+    )
     const containers: HTMLElement = (
         <div className="containers">
             {cellContainer}
-            {midiEffectsContainer}
-            {instrumentContainer}
-            {audioEffectsContainer}
+            {section("MIDI", "notes in", midiEffectsContainer)}
+            {section("Software Instrument", "the sound", instrumentContainer)}
+            {section("Audio Effects", "strip + inserts", audioEffectsContainer)}
         </div>
     )
     const devices: HTMLElement = (

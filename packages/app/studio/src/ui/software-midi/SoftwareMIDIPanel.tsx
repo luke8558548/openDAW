@@ -96,6 +96,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                 ?? midiCaptures[0]
             midiCaptures.forEach(capture => capture.armed.setValue(capture === target))
             connectedLabel.textContent = `Playing: ${target.label}`
+            queueMicrotask(() => adaptToPatch(target.label))
         })
     }
     autoArm()
@@ -105,6 +106,20 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
     lifecycle.own(sustain.subscribe(owner =>
         softwareMIDIInput.sendControlChange(64, owner.getValue() ? 127 : 0)))
     const midiIndicator: DomElement = <Icon symbol={IconSymbol.Connected}/>
+    const velocityLabel: HTMLElement = <span className="velocity-label">Tap low on a key = loud, high = soft</span>
+    const pianoSection: HTMLElement = <div className="piano-section"/>
+    const chordSection: HTMLElement = <div className="chord-section"/>
+    const drumSection: HTMLElement = <div className="drum-section"/>
+    // Pass 46: panel adapts to the patch - drums get pads only, piano gets
+    // keys only, other instruments get keys + chord pads (Luke feedback).
+    const adaptToPatch = (label: string): void => {
+        const name = label.toLowerCase()
+        const isDrums = /drum|808|kit|rusty|virtuosity|percussion/.test(name)
+        const isPiano = /piano|steinway|salamander|upright|grand|keys/.test(name)
+        pianoSection.style.display = isDrums ? "none" : ""
+        chordSection.style.display = isDrums || isPiano ? "none" : ""
+        drumSection.style.display = isDrums ? "" : "none"
+    }
     const element: HTMLElement = <div className={className} data-play-surface>
         <header>
             <span>{coarsePointer ? "Keyboard" : "MIDI Keyboard"}</span>
@@ -194,10 +209,10 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                 tooltip: "Click to connect to MIDI instruments."
             }}>{midiIndicator}</MenuButton>
         </div>
-        <div className="piano">
-            {svg}
-        </div>
-        <ChordPads lifecycle={lifecycle} service={service} player={chordPlayer}/>
+        {velocityLabel}
+        {pianoSection}
+        {chordSection}
+        {drumSection}
         {coarsePointer && (
             <div className="drum-pads">
                 {([["Kick", 36], ["Snare", 38], ["Clap", 39], ["Closed Hat", 42],
@@ -208,7 +223,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                                     event.preventDefault()
                                     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
                                     const depth = clamp((event.clientY - rect.top) / rect.height, 0, 1)
-                                    softwareMIDIInput.sendNoteOn(pitch, 0.35 + depth * 0.65)
+                                    softwareMIDIInput.sendNoteOn(pitch, Math.min(1, 0.12 + Math.pow(depth, 1.9) * 0.88)); velocityLabel.textContent = `Velocity ${Math.round(Math.min(1, 0.12 + Math.pow(depth, 1.9) * 0.88) * 127)}`
                                     ;(event.currentTarget as HTMLElement).classList.add("active")
                                 }}
                                 onpointerup={(event: PointerEvent) => {
@@ -223,6 +238,10 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             </div>
         )}
     </div>
+    pianoSection.append(<div className="piano">{svg}</div>)
+    chordSection.append(<ChordPads lifecycle={lifecycle} service={service} player={chordPlayer}/>)
+    const drumPads = element.querySelector(".drum-pads")
+    if (drumPads !== null) {drumSection.append(drumPads)}
     const activeKeys: Int8Array = new Int8Array(numKeys).fill(-1)
     // Tablet DAW fork: multi-touch chords, velocity from touch position on the key
     const pointerNotes = new Map<number, {key: int, pitch: int, x: number, y: number}>()
@@ -260,8 +279,13 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                 const bounds = rect.getBoundingClientRect()
                 const depth = bounds.height > 0
                     ? Math.min(1, Math.max(0, (event.clientY - bounds.top) / bounds.height)) : 0.8
-                const contact = Math.min(1, Math.max(0, ((event.width + event.height) / 2 - 10) / 50))
-                const velocity = Math.min(1, 0.22 + Math.pow(depth, 1.35) * 0.68 + contact * 0.18)
+                const contact = Math.min(1, Math.max(0, ((event.width + event.height) / 2 - 8) / 42))
+                const pressure = event.pressure > 0 && event.pressure < 1 ? event.pressure : 0
+                // Pass 46: much wider dynamics - top of key whispers, bottom
+                // of key hits hard; flat finger / pressure adds on top.
+                const velocity = Math.min(1, Math.max(0.04,
+                    0.05 + Math.pow(depth, 2.3) * 0.9 + contact * 0.22 + pressure * 0.25))
+                velocityLabel.textContent = `Velocity ${Math.round(velocity * 127)}`
                 softwareMIDIInput.sendNoteOn(pitch, velocity)
                 rect.classList.remove("sustained")
                 pointerNotes.set(event.pointerId, {key, pitch, x: event.clientX, y: event.clientY})

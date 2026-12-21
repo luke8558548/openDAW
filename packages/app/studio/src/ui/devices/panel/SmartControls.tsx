@@ -39,7 +39,7 @@ const clamp = (value: number, min: number, max: number): number => Math.min(max,
 // and plainly labelled) the first time the slider moves, so opening the
 // Inspector never changes a project by itself.
 export const SmartControls = ({lifecycle, service}: Construct) => {
-    const title: HTMLElement = <span className="title">Smart Controls</span>
+    const title: HTMLElement = <span className="title">Studio Channel Strip</span>
     const summary: HTMLElement = <span className="summary"/>
     const resetButton: HTMLButtonElement = <button className="reset">Reset</button>
     const makeMacro = (key: MacroKey, label: string, hint: string, min: number, max: number): Macro => {
@@ -75,6 +75,33 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         stripButton("Drums", "drums"), stripButton("Bass", "bass"),
         stripButton("Worship Pad", "pad"), stripButton("808 Sub", "sub")
     ]
+
+    // Pass 46: graphic EQ - drag a dot up/down for gain, left/right for
+    // frequency. Fine buttons nudge the selected band precisely.
+    const eqBands = [
+        {key: "lowShelf", label: "Low", freq: 100},
+        {key: "lowBell", label: "Low Mid", freq: 300},
+        {key: "midBell", label: "Mid", freq: 1000},
+        {key: "highBell", label: "High Mid", freq: 3500},
+        {key: "highShelf", label: "High", freq: 8000}
+    ] as const
+    const eqSvg: SVGSVGElement = <svg className="eq-graph" viewBox="0 0 320 150" style={{width: "100%", touchAction: "none"}}/>
+    const eqReadout: HTMLElement = <span className="region-summary">Drag a dot: up/down = gain, left/right = frequency</span>
+    const eqFine = (label: string, action: string): HTMLButtonElement =>
+        <button className="region-button" data-eq={action}>{label}</button>
+    const eqSection: HTMLElement = (
+        <div className="region">
+            <span className="name">EQ</span>
+            {eqSvg}
+            {eqReadout}
+            <div className="region-buttons">
+                {eqFine("Freq −", "freq-")}{eqFine("Freq +", "freq+")}
+                {eqFine("Gain −", "gain-")}{eqFine("Gain +", "gain+")}
+                {eqFine("Wide", "wide")}{eqFine("Narrow", "narrow")}
+                {eqFine("Flat", "flat")}
+            </div>
+        </div>
+    )
     const element: HTMLElement = (
         <div className={className}>
             <div className="head">
@@ -82,6 +109,12 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                 {summary}
                 {resetButton}
             </div>
+            <div className="region">
+                <span className="name">Studio Channel Strip</span>
+                <span className="region-summary">One tap sets EQ, compression, saturation, echo and reverb for the part. Sliders above still adjust it after.</span>
+                <div className="region-buttons">{stripButtons}</div>
+            </div>
+            {eqSection}
             <div className="grid">
                 {macros.map(macro => (
                     <label className="macro">
@@ -93,11 +126,6 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                         </span>
                     </label>
                 ))}
-            </div>
-            <div className="region">
-                <span className="name">Studio Channel Strip</span>
-                <span className="region-summary">One tap sets EQ, compression, saturation, echo and reverb for the part. Sliders above still adjust it after.</span>
-                <div className="region-buttons">{stripButtons}</div>
             </div>
             <div className="region">
                 <span className="name">Region</span>
@@ -140,6 +168,97 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         })
         return created.box
     }
+
+    // Graphic EQ wiring (after context/ensureBox exist)
+    const eqState = {selected: 2}
+    const eqBox = (create: boolean): Optional<RevampDeviceBox> => create
+        ? ensureBox<RevampDeviceBox>(RevampDeviceBox, "Revamp", box => {
+            box.label.setValue("EQ")
+            eqBands.forEach(band => {
+                box[band.key].frequency.setValue(band.freq)
+                box[band.key].gain.setValue(0)
+            })
+        })
+        : findBox<RevampDeviceBox>(RevampDeviceBox)
+    const freqToX = (freq: number): number =>
+        16 + (Math.log10(clamp(freq, 40, 16000) / 40) / Math.log10(16000 / 40)) * 288
+    const xToFreq = (x: number): number =>
+        40 * Math.pow(16000 / 40, clamp((x - 16) / 288, 0, 1))
+    const gainToY = (gain: number): number => 75 - clamp(gain, -12, 12) / 12 * 62
+    const yToGain = (y: number): number => clamp((75 - y) / 62 * 12, -12, 12)
+    const drawEq = (): void => {
+        const eq = eqBox(false)
+        const points = eqBands.map(band => {
+            const freq = isDefined(eq) ? eq[band.key].frequency.getValue() : band.freq
+            const gain = isDefined(eq) && eq.enabled.getValue() ? eq[band.key].gain.getValue() : 0
+            return {x: freqToX(freq), y: gainToY(gain), freq, gain, label: band.label}
+        })
+        eqSvg.innerHTML =
+            `<rect x="0" y="0" width="320" height="150" rx="10" fill="hsl(140,20%,10%)"/>` +
+            [40, 100, 300, 1000, 3000, 10000].map(freq =>
+                `<line x1="${freqToX(freq)}" y1="8" x2="${freqToX(freq)}" y2="142" stroke="rgba(255,255,255,0.10)"/>` +
+                `<text x="${freqToX(freq)}" y="148" fill="rgba(255,255,255,0.55)" font-size="9" text-anchor="middle">${freq >= 1000 ? `${freq / 1000}k` : freq}</text>`).join("") +
+            `<line x1="8" y1="75" x2="312" y2="75" stroke="rgba(255,255,255,0.28)"/>` +
+            `<polyline fill="none" stroke="hsl(145,65%,55%)" stroke-width="3" points="${points.map(pt => `${pt.x},${pt.y}`).join(" ")}"/>` +
+            points.map((pt, index) =>
+                `<circle data-band="${index}" cx="${pt.x}" cy="${pt.y}" r="${index === eqState.selected ? 17 : 14}" ` +
+                `fill="${index === eqState.selected ? "hsl(145,70%,48%)" : "hsl(145,45%,32%)"}" stroke="white" stroke-width="2" style="cursor:grab"/>` +
+                `<text x="${pt.x}" y="${pt.y + 4}" fill="white" font-size="10" font-weight="bold" text-anchor="middle" pointer-events="none">${index + 1}</text>`).join("")
+        const sel = points[eqState.selected]
+        eqReadout.textContent = `${sel.label}: ${sel.freq >= 1000 ? `${(sel.freq / 1000).toFixed(1)}kHz` : `${Math.round(sel.freq)}Hz`}, ${sel.gain >= 0 ? "+" : ""}${sel.gain.toFixed(1)}dB — drag dot or use fine buttons`
+    }
+    const setBand = (index: number, freq: number, gain: number): void => {
+        const eq = eqBox(true)
+        if (!isDefined(eq)) {return}
+        eq.enabled.setValue(true)
+        if (eq.label.getValue() === "") {eq.label.setValue("EQ")}
+        eq[eqBands[index].key].frequency.setValue(clamp(freq, 40, 16000))
+        eq[eqBands[index].key].gain.setValue(clamp(gain, -12, 12))
+        drawEq()
+    }
+    let eqDrag: Optional<number> = undefined
+    eqSvg.addEventListener("pointerdown", event => {
+        const target = event.target as Element
+        const band = target.getAttribute("data-band")
+        if (band === null) {return}
+        eqDrag = parseInt(band)
+        eqState.selected = eqDrag
+        eqSvg.setPointerCapture(event.pointerId)
+        drawEq()
+        event.preventDefault()
+    })
+    eqSvg.addEventListener("pointermove", event => {
+        if (!isDefined(eqDrag)) {return}
+        const rect = eqSvg.getBoundingClientRect()
+        const x = (event.clientX - rect.left) / rect.width * 320
+        const y = (event.clientY - rect.top) / rect.height * 150
+        setBand(eqDrag, xToFreq(x), yToGain(y))
+    })
+    const endEqDrag = (): void => {eqDrag = undefined}
+    eqSvg.addEventListener("pointerup", endEqDrag)
+    eqSvg.addEventListener("pointercancel", endEqDrag)
+    eqSection.querySelectorAll<HTMLButtonElement>("[data-eq]").forEach(button =>
+        button.addEventListener("click", () => {
+            const eq = eqBox(true)
+            if (!isDefined(eq)) {return}
+            const band = eq[eqBands[eqState.selected].key]
+            const action = button.dataset.eq
+            if (action === "flat") {
+                eqBands.forEach(entry => eq[entry.key].gain.setValue(0))
+            } else if (action === "freq-") {band.frequency.setValue(clamp(band.frequency.getValue() / 1.12, 40, 16000))}
+            else if (action === "freq+") {band.frequency.setValue(clamp(band.frequency.getValue() * 1.12, 40, 16000))}
+            else if (action === "gain-") {band.gain.setValue(clamp(band.gain.getValue() - 0.5, -12, 12))}
+            else if (action === "gain+") {band.gain.setValue(clamp(band.gain.getValue() + 0.5, -12, 12))}
+            else if ((action === "wide" || action === "narrow") && "q" in band) {
+                const bell = band as {q: {getValue(): number, setValue(value: number): void}}
+                bell.q.setValue(clamp(bell.q.getValue() * (action === "wide" ? 0.8 : 1.25), 0.3, 8))
+            }
+            eq.enabled.setValue(true)
+            drawEq()
+        }))
+    drawEq()
+    const eqTimer = window.setInterval(drawEq, 1500)
+    lifecycle.own({terminate: () => window.clearInterval(eqTimer)})
     const applyMacro = (key: MacroKey, amount: number, create: boolean = true): void => {
         const current = context()
         if (!isDefined(current)) {return}
