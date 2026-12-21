@@ -31,6 +31,7 @@ type Construct = {
 }
 
 export const AudioUnitTrackHeader = ({lifecycle, service, trackManager, trackBoxAdapter, audioUnitBoxAdapter, unitHead}: Construct) => {
+    const colourStripe: HTMLElement = <div className="track-colour-stripe"/>
     const nameLabel: HTMLElement = <h5 className="device-name" style={{color: Colors.dark.toString()}}/>
     const controlLabel: HTMLElement = <h5 className="control-label" style={{color: Colors.shadow.toString()}}/>
     const {project} = service
@@ -44,6 +45,13 @@ export const AudioUnitTrackHeader = ({lifecycle, service, trackManager, trackBox
             some: ([device, target]) => {
                 nameLabel.textContent = device
                 controlLabel.textContent = target
+                const name = `${device} ${target}`.toLowerCase()
+                const hue = /piano|keys|grand/.test(name) ? 145 : /drum|kit|beat/.test(name) ? 28
+                    : /bass/.test(name) ? 265 : /guitar/.test(name) ? 45 : /vocal|voice|mic/.test(name) ? 340
+                    : /synth|pad|string/.test(name) ? 200 : [...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % 360
+                colourStripe.style.background = `hsl(${hue}, 55%, 45%)`
+                colourStripe.textContent = /piano|keys|grand/.test(name) ? "♪" : /drum|kit|beat/.test(name) ? "●"
+                    : /bass/.test(name) ? "𝄢" : /guitar/.test(name) ? "♫" : /vocal|voice|mic/.test(name) ? "◉" : "♩"
             }
         }))
     )
@@ -62,6 +70,7 @@ export const AudioUnitTrackHeader = ({lifecycle, service, trackManager, trackBox
     )
     const element: HTMLElement = (
         <div className={Html.buildClassList(TrackHeaderClassName, "is-primary")} tabindex={-1}>
+            {colourStripe}
             {iconContainer}
             <CollapseAutomationButton lifecycle={lifecycle} service={service}
                                       audioUnitBoxAdapter={audioUnitBoxAdapter} head={unitHead}/>
