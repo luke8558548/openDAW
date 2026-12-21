@@ -162,8 +162,13 @@ const heroBriefOf = (entry: DeviceEntry): string => {
             return entry.name.toLowerCase().includes("salamander")
                 ? "Yamaha C5 grand - soft to loud layers, long ring, plays while it loads"
                 : "Warm upright piano - character piano, plays across the whole keyboard"
-        case "Hero Synth":
-            return "World-class synth - lush pads, keys and leads (Surge XT / OB-Xf download once)"
+        case "Hero Synth": {
+            const name = entry.name.toLowerCase()
+            if (name === "surge xt") {return "Hero Synth: start with Init, then Pads/Keys/Bass categories - 2,800+ patches, downloads once (~46 MB)"}
+            if (name === "ob-xf") {return "Hero Synth: warm Oberheim-style pads, strings and brass - downloads once (~12 MB)"}
+            if (name === "vaporisateur") {return "Hero Synth: instant built-in synth, no download - great for quick ideas"}
+            return "Hero Synth: instant built-in synth, no download - bright keys and leads"
+        }
         case "Hero Drums":
             return "Full drum kit for the pads - ready to play, no download"
         default:
