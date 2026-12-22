@@ -29,7 +29,10 @@ type Construct = {
 export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     if (!coarsePointer) {return <div className="hidden"/>}
     const buttons = new Map<string, HTMLButtonElement>()
-    let lastKeyboardKey = "keyboard"
+    let lastKeyboardKey = sessionStorage.getItem("tablet-play-mode") ?? "keyboard"
+    window.addEventListener("tablet-play-mode", event => {
+        lastKeyboardKey = (event as CustomEvent<string>).detail
+    })
     const panelVisible = (type: PanelType): boolean =>
         service.hasProfile && service.layout.screen.getValue() === "default"
         && service.panelLayout.getByType(type).isVisible
@@ -690,8 +693,8 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         const bpm = service.project.timelineBox.bpm.getValue()
         const plan = TabletBehaviour.audioCapturePlan(false, bpm, 8)
         const state: {stream?: MediaStream, recorder?: MediaRecorder, chunks: Array<Blob>,
-            timer?: number, keep: boolean, starting: boolean, closed: boolean} =
-            {chunks: [], keep: false, starting: false, closed: false}
+            timer?: number, keep: boolean, starting: boolean, closed: boolean, finishing: boolean} =
+            {chunks: [], keep: false, starting: false, closed: false, finishing: false}
         const stopStream = (): void => {
             if (state.timer !== undefined) {window.clearTimeout(state.timer); state.timer = undefined}
             state.stream?.getTracks().forEach(track => track.stop())
@@ -713,15 +716,19 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         const status = document.createElement("p")
         status.textContent = "Mic is off."
         const finish = async (): Promise<void> => {
+            if (state.finishing) {return}
+            state.finishing = true
             stopStream()
             if (!state.keep) {
                 status.textContent = state.chunks.length > 0
                     ? "Stopped at 8 bars - mic off. Tap Keep capture to keep it, or Discard."
                     : "Discarded - mic off, nothing kept."
+                state.finishing = false
                 return
             }
             if (state.chunks.length === 0) {
                 status.textContent = "Nothing captured yet - tap Start listening first."
+                state.finishing = false
                 return
             }
             const blob = new Blob(state.chunks, {type: state.recorder?.mimeType || "audio/webm"})
@@ -732,6 +739,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             if (state.closed) {return}
             if (resolved.length === 0 || !service.hasProfile) {
                 status.textContent = "That capture could not be imported - mic is off, nothing kept."
+                state.finishing = false
                 return
             }
             const {project} = service
@@ -763,7 +771,12 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 state.stream = stream
                 state.chunks = []
                 state.keep = false
-                const recorder = new MediaRecorder(stream)
+                let recorder: MediaRecorder
+                try {recorder = new MediaRecorder(stream)} catch {
+                    stopStream()
+                    status.textContent = "Recording could not start - mic off, nothing kept."
+                    return
+                }
                 state.recorder = recorder
                 recorder.ondataavailable = event => {
                     if (event.data.size > 0) {state.chunks.push(event.data)}
@@ -803,12 +816,16 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     // Undo history: named steps recorded from Tools taps, tap a step to jump
     // Session-only: named steps must never undo edits in a different song
     const historyState = {entries: [] as ReadonlyArray<TabletBehaviour.HistoryEntry>, pointer: 0}
+    lifecycle.own(service.projectProfileService.subscribe(() => {
+        historyState.entries = []
+        historyState.pointer = 0
+    }))
     const saveHistory = (): void => {
         historyState.pointer = Math.min(historyState.entries.length, Math.max(0, historyState.pointer))
     }
     const recordHistory = (label: string): void => {
         const clean = TabletBehaviour.historyLabelForTool(label)
-        if (/^(close tools|more tools|fewer tools|history|help)$/i.test(clean)) {return}
+        if (/^(close tools|more tools|fewer tools|history|undo history|help|step sequencer|lazy chop|audio capture|track presets|one-sample pad|undo history.*)$/i.test(clean)) {return}
         historyState.entries = TabletBehaviour.pushHistory(
             historyState.entries.slice(0, historyState.pointer), clean, Date.now())
         historyState.pointer = historyState.entries.length

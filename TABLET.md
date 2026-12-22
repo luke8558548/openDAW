@@ -771,3 +771,17 @@ Tests: TabletBehaviour 44/44; tsc clean in touched files.
   cream play pills, amber header pinstripe (tape edge), warm amber LCD
   digits with softer glow, cream meta text.
 - Start screen: two faint tape-reel rings either side of the title.
+
+## Pass 70 deep audit fixes (2026-12-22 night)
+- Sketch/Fretboard notes no longer killed by autoArm re-render: play
+  surface only re-renders on actual mode change; fret pitch refcount;
+  pitch-wheel stepper spring timer cleared by dragging.
+- Library Sample now arms the auditioned instrument on tablet too
+  (was previewing through previously armed track / silence), and
+  restores prior arming on close.
+- Undo history: clears on song/profile switch, overlay openers no
+  longer record fake steps.
+- Audio capture: double-Keep single-flight, recorder construction
+  failure stops mic.
+- Template play surface highlight syncs with stored mode.
+Tests: TabletBehaviour 44/44; tsc clean in touched files.

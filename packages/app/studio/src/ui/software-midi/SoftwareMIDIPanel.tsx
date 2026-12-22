@@ -142,16 +142,26 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
         }}/>
         track.append(thumb)
         const caption: HTMLElement = <span>{label}</span>
+        let springTimer = 0
         const step = (delta: number): void => {
             current = spring ? clamp(current + delta, -1, 1) : clamp(current + delta, 0, 1)
             const ratio = spring ? 0.5 - current / 2 : 1 - current
             thumb.style.top = `${ratio * Math.max(0, track.clientHeight - 32)}px`
             onValue(current)
+            if (spring) {
+                window.clearTimeout(springTimer)
+                springTimer = window.setTimeout(() => {
+                    current = 0
+                    thumb.style.top = "3.5rem"
+                    onValue(0)
+                }, 600)
+            }
         }
         const plus: HTMLButtonElement = <button className="kb-button wheel-step" onclick={() => step(0.15)}>+</button>
         const minus: HTMLButtonElement = <button className="kb-button wheel-step" onclick={() => step(-0.15)}>−</button>
         strip.append(plus, track, minus, caption)
         const apply = (event: PointerEvent): void => {
+            window.clearTimeout(springTimer)
             const rect = track.getBoundingClientRect()
             const ratio = clamp((event.clientY - rect.top) / rect.height, 0, 1)
             thumb.style.top = `${ratio * (rect.height - 32)}px`
@@ -182,14 +192,23 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
     // keys only, other instruments get keys + chord pads (Luke feedback).
     let playMode = sessionStorage.getItem("tablet-play-mode") ?? "keyboard"
     const sketchActive = {pitch: -1, pointer: -1}
+    const fretActive = new Map<number, number>()
+    const stopFrets = (): void => {
+        fretActive.forEach(pitch => softwareMIDIInput.sendNoteOff(pitch))
+        fretActive.clear()
+    }
     const stopSketch = (): void => {
         if (sketchActive.pitch >= 0) {softwareMIDIInput.sendNoteOff(sketchActive.pitch)}
         sketchActive.pitch = -1
         sketchActive.pointer = -1
     }
+    let lastAdaptedMode = ""
     const adaptToPatch = (label: string): void => {
         void label
+        const modeChanged = playMode !== lastAdaptedMode
+        lastAdaptedMode = playMode
         if (playMode !== "sketch") {stopSketch()}
+        if (playMode !== "fretboard") {stopFrets()}
         // Pass 48: separate windows - Keyboard is keys only, Pads is pads only
         if (playMode === "pads") {
             // Pass 50: Pads window is solid drum pads only - no chords, ever.
@@ -207,7 +226,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             fretSection.style.display = ""
             sketchSection.style.display = "none"
             wheels.style.display = "none"
-            renderFretboard()
+            if (modeChanged) {renderFretboard()}
         } else if (playMode === "chords") {
             pianoSection.style.display = "none"
             chordSection.style.display = ""
@@ -222,7 +241,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             fretSection.style.display = "none"
             sketchSection.style.display = ""
             wheels.style.display = "none"
-            renderSketch()
+            if (modeChanged) {renderSketch()}
         } else {
             wheels.style.display = "flex"
             pianoSection.style.display = ""
@@ -240,6 +259,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
     // Pass 59: fretboard - tap a fret, hear that string; dots = song key
     const fretboard: HTMLElement = <div className="fretboard"/>
     const renderFretboard = (): void => {
+        stopFrets()
         const {root, bits} = service.projectProfileService.getValue()
             .mapOr(({project: {engine, timelineBoxAdapter: {keyTrack}}}) =>
                 keyTrack.keyAt(engine.position.getValue()), Harmony.DefaultKey)
@@ -264,12 +284,23 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                         const depth = clamp((event.clientY - rect.top) / rect.height, 0, 1)
                         const fretVelocity = fullVelocity ? 100 / 127
                             : Math.min(1, 0.15 + Math.pow(depth, 2) * 0.85)
+                        const heldPitch = fretActive.get(event.pointerId)
+                        if (isDefined(heldPitch)) {softwareMIDIInput.sendNoteOff(heldPitch)}
+                        fretActive.set(event.pointerId, pitch)
                         softwareMIDIInput.sendNoteOn(pitch, fretVelocity)
                         velocityLabel.textContent = `${TabletBehaviour.noteName(pitch)} · Velocity ${Math.round(fretVelocity * 127)}`
                         cell.classList.add("active")
                     }}
-                    onpointerup={() => {softwareMIDIInput.sendNoteOff(pitch); cell.classList.remove("active")}}
-                    onpointercancel={() => {softwareMIDIInput.sendNoteOff(pitch); cell.classList.remove("active")}}>
+                    onpointerup={(event: PointerEvent) => {
+                        if (fretActive.get(event.pointerId) === pitch) {fretActive.delete(event.pointerId)}
+                        if (![...fretActive.values()].includes(pitch)) {softwareMIDIInput.sendNoteOff(pitch)}
+                        cell.classList.remove("active")
+                    }}
+                    onpointercancel={(event: PointerEvent) => {
+                        if (fretActive.get(event.pointerId) === pitch) {fretActive.delete(event.pointerId)}
+                        if (![...fretActive.values()].includes(pitch)) {softwareMIDIInput.sendNoteOff(pitch)}
+                        cell.classList.remove("active")
+                    }}>
                     {fret === 0 ? TabletBehaviour.noteName(pitch) : inKey ? "●" : ""}
                 </button>
                 row.append(cell)

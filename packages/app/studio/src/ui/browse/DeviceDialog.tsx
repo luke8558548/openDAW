@@ -714,7 +714,7 @@ export namespace DeviceDialog {
                 markSelection()
                 renderCard()
             }),
-            audition.applied.subscribe(() => {if (isDefined(piano)) {armEditing()}}),
+            audition.applied.subscribe(() => armEditing()),
             audition.loading.subscribe(renderCard),
             autoLoadLimit.subscribe(() => {
                 selected.ifSome(entry => {
@@ -761,10 +761,10 @@ export namespace DeviceDialog {
             currentKey.ifSome(key => Option.wrap(visible.find(entry => entry.kind === "device" && entry.deviceKey === key))
                 .ifSome(select))
         })
-        if (isDefined(piano)) {armEditing()}
+        armEditing()
         dialog.addEventListener("close", () => {
             if (!approved.value) {audition.cancel()}
-            if (isDefined(piano)) {captureDevices.allCaptures().forEach(capture => capture.armed.setValue(armedBefore.has(capture)))}
+            captureDevices.allCaptures().forEach(capture => capture.armed.setValue(armedBefore.has(capture)))
             lifecycle.terminate()
         }, {once: true})
         Surface.get().body.appendChild(dialog)
