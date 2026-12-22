@@ -116,16 +116,33 @@ export namespace TabletBehaviour {
             if (typeof track.id !== "string" || typeof track.name !== "string" ||
                 typeof track.stem !== "string" || track.stem.includes("..")) {return undefined}
             tracks.push({id: track.id, name: track.name, kind: String(track.kind ?? "audio"),
-                colour: String(track.colour ?? ""), volume: Number(track.volume ?? 1),
-                pan: Math.max(-1, Math.min(1, Number(track.pan ?? 0))),
+                colour: String(track.colour ?? ""),
+                volume: Number.isFinite(Number(track.volume)) ? Math.max(0, Math.min(2, Number(track.volume))) : 1,
+                pan: Number.isFinite(Number(track.pan)) ? Math.max(-1, Math.min(1, Number(track.pan))) : 0,
                 mute: track.mute === true, solo: track.solo === true, stem: track.stem,
                 midi: typeof track.midi === "string" && !track.midi.includes("..") ? track.midi : null})
         }
+        const tempo = Number(manifest.tempo)
         return {project: String(manifest.project ?? "LukeDAW Song"),
-            tempo: Number(manifest.tempo ?? 0), revision: String(manifest.revision ?? ""), tracks}
+            tempo: Number.isFinite(tempo) && tempo >= 20 && tempo <= 300 ? tempo : 0,
+            revision: String(manifest.revision ?? ""), tracks}
+    }
+    // A track with both stem and MIDI must not double: stem audible, MIDI companion muted for editing
+    export type LukedawImportEntry = {track: LukedawTrack, stemName: string, midiName: string | null,
+        midiMuted: boolean}
+    export const lukedawImportPlan = (tracks: ReadonlyArray<LukedawTrack>): ReadonlyArray<LukedawImportEntry> => {
+        const seen = new Map<string, number>()
+        return tracks.map(track => {
+            const count = (seen.get(track.name) ?? 0) + 1
+            seen.set(track.name, count)
+            const base = count === 1 ? track.name : `${track.name} ${count}`
+            const stemExt = /\.(wav|aif|aiff|mp3|m4a|flac|ogg)$/i.exec(track.stem)?.[0] ?? ".wav"
+            return {track, stemName: `${base}${stemExt}`,
+                midiName: track.midi === null ? null : `${base} (MIDI).mid`, midiMuted: true}
+        })
     }
     export const gainDbFromLinear = (volume: number): number =>
-        volume <= 0 ? -96 : Math.max(-96, Math.min(6, 20 * Math.log10(volume)))
+        !Number.isFinite(volume) || volume <= 0 ? -96 : Math.max(-96, Math.min(6, 20 * Math.log10(volume)))
     // Smart tempo/key from Logic stems: filename hints win, else median detected BPM
     export const bpmFromName = (name: string): number => {
         const match = /(\d{2,3}(?:\.\d+)?)\s*bpm/i.exec(name) ?? /bpm\s*(\d{2,3}(?:\.\d+)?)/i.exec(name)

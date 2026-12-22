@@ -919,3 +919,15 @@ Pitch/mod root cause: held-note tune override silently missed bound params in
 Rust, CC1 dropped in CaptureMidi. Engine override now routes to bound params
 (NaN clears), CaptureMidi applies live bend +/-200c + per-instrument mod
 (filter/vibrato/LFO), no double-bend, centre/disarm/close clears.
+
+Pass 85 (2026-12-23, usability/import audit, feature freeze): Mac .lukedaw
+import no longer doubles a track that has both stem and MIDI - stem plays,
+MIDI companion track is muted and named "<Track> (MIDI)" for editing (unmute
+to hear tablet piano instead); duplicate track names disambiguated; stem
+extension preserved; extra stems/MIDI picked alongside a zip are imported
+too; piano catalogue lookup skipped when no MIDI; manifest tempo/volume/pan
+sanitised against NaN/out-of-range. Bottom-bar dead taps with no song open
+(Tracks/Edit/Mix/Library/play surfaces) now explain instead of silence.
+Tests: TabletBehaviour 58/58 + PlayTunerLibraryVst 12/12; tsc clean in
+touched files. Luke test: import Sample_Session_v2 zip, Piano stem audible,
+"Piano (MIDI)" muted/editable, no doubling.

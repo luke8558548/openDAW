@@ -37,7 +37,7 @@ export namespace LogicImport {
                 return
             }
             lukedaw = extracted.manifest
-            picked = extracted.files
+            picked = [...extracted.files, ...files.filter(file => file !== zipFile)]
         }
         const audioFiles = picked.filter(file => TabletBehaviour.logicFileKind(file.name) === "audio")
         const midiFiles = picked.filter(file => TabletBehaviour.logicFileKind(file.name) === "midi")
@@ -108,7 +108,7 @@ export namespace LogicImport {
             }
         }
         // Tablet DAW fork: MIDI tracks land on a real piano by default, not a placeholder synth
-        const piano = await OpenSoundfontAPI.get().all()
+        const piano = midiFiles.length === 0 ? undefined : await OpenSoundfontAPI.get().all()
             .then(all => all.filter(({name}) => /piano/i.test(name))
                 .sort((a, b) => Number(/upright/i.test(b.name)) - Number(/upright/i.test(a.name)) || a.size - b.size)[0])
             .catch(() => undefined)
@@ -130,19 +130,24 @@ export namespace LogicImport {
             const manifest = lukedaw
             project.editing.modify(() => {
                 if (manifest.tempo > 0) {project.api.setBpm(manifest.tempo)}
+                const plan = TabletBehaviour.lukedawImportPlan(manifest.tracks)
                 project.rootBoxAdapter.audioUnits.adapters().forEach(adapter => {
-                    const track = manifest.tracks.find(entry => entry.name === adapter.label)
-                    if (track === undefined) {return}
-                    adapter.box.volume.setValue(TabletBehaviour.gainDbFromLinear(track.volume))
-                    adapter.box.panning.setValue(track.pan)
-                    adapter.box.mute.setValue(track.mute)
-                    adapter.box.solo.setValue(track.solo)
+                    const entry = plan.find(item =>
+                        item.stemName.replace(/\.[^.]+$/, "") === adapter.label
+                        || (item.midiName !== null && item.midiName.replace(/\.mid$/, "") === adapter.label))
+                    if (entry === undefined) {return}
+                    const isMidiCompanion = entry.midiName !== null
+                        && entry.midiName.replace(/\.mid$/, "") === adapter.label
+                    adapter.box.volume.setValue(TabletBehaviour.gainDbFromLinear(entry.track.volume))
+                    adapter.box.panning.setValue(entry.track.pan)
+                    adapter.box.mute.setValue(isMidiCompanion ? entry.midiMuted : entry.track.mute)
+                    adapter.box.solo.setValue(isMidiCompanion ? false : entry.track.solo)
                 })
             })
         }
         RuntimeNotifier.notify({
             message: lukedaw !== undefined
-                ? `Opened ${lukedaw.project} from Mac: ${lukedaw.tracks.length} tracks separately, tempo ${lukedaw.tempo} BPM. Stems play, MIDI is editable.`
+                ? `Opened ${lukedaw.project} from Mac: ${lukedaw.tracks.length} tracks separately, tempo ${lukedaw.tempo} BPM. Stems play; MIDI companions are muted for editing (unmute to hear the tablet piano instead).`
                 : imported === 0
                 ? "Nothing could be imported from those files."
                 : `Imported ${imported} track${imported === 1 ? "" : "s"} from Logic. MIDI tracks play on the piano; swap any track in the Library.`,
@@ -162,15 +167,15 @@ const extractLukedaw = async (zipFile: File) => {
     const manifest = TabletBehaviour.parseLukedawManifest(await zip.files[manifestPath].async("string"))
     if (manifest === undefined) {return undefined}
     const files: Array<File> = []
-    for (const track of manifest.tracks) {
-        const stem = zip.files[root + track.stem]
+    for (const entry of TabletBehaviour.lukedawImportPlan(manifest.tracks)) {
+        const stem = zip.files[root + entry.track.stem]
         if (stem !== undefined) {
-            files.push(new File([await stem.async("arraybuffer")], `${track.name}.wav`, {type: "audio/wav"}))
+            files.push(new File([await stem.async("arraybuffer")], entry.stemName, {type: "audio/wav"}))
         }
-        if (track.midi !== null) {
-            const midi = zip.files[root + track.midi]
+        if (entry.track.midi !== null && entry.midiName !== null) {
+            const midi = zip.files[root + entry.track.midi]
             if (midi !== undefined) {
-                files.push(new File([await midi.async("arraybuffer")], `${track.name}.mid`, {type: "audio/midi"}))
+                files.push(new File([await midi.async("arraybuffer")], entry.midiName, {type: "audio/midi"}))
             }
         }
     }

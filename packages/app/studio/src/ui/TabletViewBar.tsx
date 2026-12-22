@@ -37,6 +37,11 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         service.hasProfile && service.layout.screen.getValue() === "default"
         && service.panelLayout.getByType(type).isVisible
     const captureState = {available: false}
+    const needSong = (): boolean => {
+        if (service.hasProfile) {return false}
+        RuntimeNotifier.notify({message: "Open or start a song first, then tap that again.", icon: "Info"})
+        return true
+    }
     const playBarState = {open: false}
     const refresh = () => {
         const active = TabletBehaviour.viewBarActive({
@@ -88,7 +93,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         })
     }
     const togglePanel = (type: PanelType) => {
-        if (!service.hasProfile) {return}
+        if (needSong()) {return}
         if (service.isSoftwareKeyboardVisible()) {service.toggleSoftwareKeyboard()}
         closePanels(type)
         if (service.layout.screen.getValue() !== "default") {
@@ -99,7 +104,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         service.panelLayout.getByType(type).toggleMinimize()
     }
     const toggleKeyboard = () => {
-        if (!service.hasProfile) {return}
+        if (needSong()) {return}
         if (!service.isSoftwareKeyboardVisible()) {closePanels()}
         if (service.layout.screen.getValue() !== "default") {service.switchScreen("default")}
         service.toggleSoftwareKeyboard()
@@ -1499,7 +1504,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     const bar: HTMLElement = (
         <nav className="bar" data-tablet-view-bar>
             {make("tracks", "▦ Tracks", () => {
-                if (!service.hasProfile) {return}
+                if (needSong()) {return}
                 if (service.layout.screen.getValue() !== "default") {service.switchScreen("default")}
                 if (service.isSoftwareKeyboardVisible()) {service.toggleSoftwareKeyboard()}
                 document.querySelector("[data-tablet-tuner]")?.remove()
@@ -1507,7 +1512,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             })}
             {make("editor", "✎ Edit", () => togglePanel(PanelType.ContentEditor))}
             {make("mixer", "▥ Mix", () => {
-                if (!service.hasProfile) {return}
+                if (needSong()) {return}
                 if (service.isSoftwareKeyboardVisible()) {service.toggleSoftwareKeyboard()}
                 closePanels()
                 service.switchScreen(service.layout.screen.getValue() === "mixer" ? "default" : "mixer")
@@ -1631,7 +1636,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 document.body.append(strip)
             })}
             {make("capture", TabletBehaviour.captureLabel(false), keepThat)}
-            {make("library", "▤ Library", () => {if (service.hasProfile) {CreateTrack.instrument(service)}})}
+            {make("library", "▤ Library", () => {if (!needSong()) {CreateTrack.instrument(service)}})}
         </nav>
     )
     const playBar = document.createElement("div")
