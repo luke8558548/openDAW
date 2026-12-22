@@ -444,10 +444,10 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
     const morphSection = element.querySelector<HTMLElement>("[data-morph-perf]")
     if (isDefined(morphSection)) {
         const heading = document.createElement("span")
-        heading.className = "name"; heading.textContent = "Morph · Performance FX"
+        heading.className = "name"; heading.textContent = "Morph · Piano wood · Performance FX"
         const hint = document.createElement("span")
         hint.className = "region-summary"
-        hint.textContent = "Morph: Intimate (left) to Big worship (right). Hold an FX button to throw it, release restores your sound exactly."
+        hint.textContent = "Piano wood: left cleaner, right more hammer and woody body. Morph: Intimate (left) to Big worship (right). Hold an FX button to throw it, release restores your sound exactly."
         const morph = document.createElement("input")
         morph.type = "range"; morph.min = "0"; morph.max = "1"; morph.step = "any"; morph.value = "0"
         morph.style.cssText = "width:100%;min-height:3rem"
@@ -535,7 +535,28 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             lifecycle.own({terminate: end})
             fxRow.append(button)
         })
-        morphSection.append(heading, hint, morph, fxRow)
+        const woodLabel = document.createElement("span")
+        woodLabel.className = "name"; woodLabel.textContent = "Piano wood — hammer & body"
+        const wood = document.createElement("input")
+        wood.type = "range"; wood.min = "0"; wood.max = "1"; wood.step = "any"; wood.value = "0.5"
+        wood.style.cssText = "width:100%;min-height:3rem"
+        wood.setAttribute("aria-label", "Piano wood cleaner to woody")
+        wood.addEventListener("pointerdown", () => {context()?.project.editing.mark()})
+        wood.addEventListener("input", () => {
+            applyMacros(TabletBehaviour.pianoWoodMacros(wood.valueAsNumber), false); refresh()})
+        wood.addEventListener("change", markUndoStep)
+        const woodRow = document.createElement("div"); woodRow.className = "region-buttons"
+        ;[["Cleaner", 0], ["Natural wood", 0.5], ["More wood", 1]].forEach(([label, value]) => {
+            const button = document.createElement("button")
+            button.className = "region-button"; button.textContent = String(label)
+            button.onclick = () => {wood.value = String(value)
+                applyMacros(TabletBehaviour.pianoWoodMacros(Number(value)), true); refresh()
+                RuntimeNotifier.notify({icon: "Info", message: `Piano wood: ${label}. One Undo restores.`})}
+            woodRow.append(button)
+        })
+        const morphLabel = document.createElement("span")
+        morphLabel.className = "name"; morphLabel.textContent = "Morph — Intimate ↔ Big worship"
+        morphSection.append(heading, hint, woodLabel, wood, woodRow, morphLabel, morph, fxRow)
     }
     // Pass 71: plugin-window preset chips land here and actually apply
     const onPreset = (event: Event): void => {

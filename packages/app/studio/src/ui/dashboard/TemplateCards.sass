@@ -6,9 +6,32 @@ component
   width: 100%
   max-width: 72em
 
+  > .tape-reels
+    display: flex
+    align-items: center
+    gap: 0.6em
+    width: min(34em, 90%)
+    > .reel
+      flex: 0 0 auto
+      width: 4.2em
+      height: 4.2em
+      border-radius: 50%
+      border: 3px solid hsl(42, 45%, 72%)
+      background: conic-gradient(from 20deg, hsl(42,40%,70%) 0 12%, hsl(35,30%,22%) 12% 33%, hsl(42,40%,70%) 33% 45%, hsl(35,30%,22%) 45% 66%, hsl(42,40%,70%) 66% 78%, hsl(35,30%,22%) 78% 100%)
+      box-shadow: inset 0 0 0 0.55em hsl(140,22%,16%), inset 0 0 0 0.8em hsl(42,45%,72%), 0 0.4em 1em rgba(0,0,0,0.4)
+    > .tape-line
+      flex: 1
+      height: 0.35em
+      border-radius: 999px
+      background: linear-gradient(90deg, hsl(30,45%,30%), hsl(42,60%,68%), hsl(30,45%,30%))
+  > .sub
+    color: hsl(42, 38%, 86%)
+    font-size: 1em
+    text-align: center
+    max-width: 42em
   > .heading
-    color: white
-    font-size: 1.35em
+    color: hsl(42, 55%, 92%)
+    font-size: 1.6em
     font-weight: 700
     letter-spacing: 0.01em
 
@@ -27,8 +50,8 @@ component
       min-height: 8.5rem
       padding: 1.15em 1.25em
       border-radius: 1.25em
-      border: 1px solid hsl(var(--accent), 28%, 36%)
-      background: linear-gradient(150deg, hsl(var(--accent), 26%, 23%), hsl(var(--accent), 30%, 13%) 72%)
+      border: 2px solid hsl(42, 38%, 58%)
+      background: linear-gradient(150deg, hsl(var(--accent), 30%, 27%), hsl(35, 32%, 18%) 55%, hsl(var(--accent), 32%, 14%) 100%)
       box-shadow: 0 0.75em 1.75em rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14)
       color: white
       cursor: pointer

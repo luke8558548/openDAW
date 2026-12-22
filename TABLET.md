@@ -804,3 +804,5 @@ Tests: TabletBehaviour 44/44; tsc clean in touched files.
   step, plain notice (was dispatching an event nobody listened to).
 Tests: TabletBehaviour 46/46; tsc clean in touched files (62 pre-existing
 errors elsewhere from unbuilt dist types). Touch feel is Luke's verdict.
+
+Pass 72: clearer start cards, Capture once only (bottom bar), Steps/Morph in bottom bar, Piano wood control, stronger visible tape reels/analog look.

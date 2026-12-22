@@ -223,7 +223,8 @@ export namespace TabletBehaviour {
         ["Make playable sampler", "Tap an audio region, then Tools > Make playable sampler. A new Sampler track plays that sound pitched across the keyboard, middle C is the original pitch."],
         ["Beat breaker", "Tap a region, then Tools > Beat breaker stutter. The first slice repeats across the first bar only, the rest of the region stays. Undo brings the original bar back."],
         ["Fretboard", "Tap any fret to play that string. Dots show notes in the song key, ringed notes are the root. Strum plays open strings low to high."],
-        ["Step sequencer", "Tools > Step sequencer: tap drum steps on/off, Velocity/Chance/Ratchet locks underneath, Swing, then Write steps makes a one-bar MIDI region on your drum track."],
+        ["Steps + Morph", "Steps in the bottom bar opens the drum step sequencer. Morph in the bottom bar opens the Inspector at the Morph slider: left is intimate, right is big worship. Piano wood sits just above Morph - left cleaner, right more hammer and woody body."],
+        ["Step sequencer", "Steps in the bottom bar (or Tools > Step sequencer): tap drum steps on/off, Velocity/Chance/Ratchet locks underneath, Swing, then Write steps makes a one-bar MIDI region on your drum track."],
         ["Big buttons + Follow", "Tools > Big buttons pins up to 6 big buttons that stay on screen. Follow sections loops each marked section, then moves on hands-free - good for playing along."],
         ["Favourites + History", "In Library, star sounds with the star button - favourites and recent sit on top, Sample previews, Add loads. Tools > Undo history lists named steps; tap one to jump back."],
         ["Preview, Sketch + Chords", "Library Sample previews in your song key and tempo. Sketch is one finger, always in key: across changes note, up is louder. Chords follows your section markers and highlights the suggested progression."],
@@ -260,6 +261,13 @@ export namespace TabletBehaviour {
         const clamped = Math.min(1, Math.max(0, t))
         return Object.fromEntries(Object.keys(MorphA).map(key =>
             [key, MorphA[key] + (MorphB[key] - MorphA[key]) * clamped]))
+    }
+    // Pass 72: Piano wood - clear control for hammer/body character.
+    // 0 = cleaner/brighter, 0.5 = natural, 1 = woody artifacts forward.
+    export const pianoWoodMacros = (amount: number): Record<string, number> => {
+        const a = Math.min(1, Math.max(0, amount))
+        return {tone: 0.25 - 0.55 * a, body: 0.1 + 0.5 * a,
+            space: 0.25 + 0.35 * a, warmth: 0.15 + 0.65 * a}
     }
     // Momentary performance FX: hold to throw, release restores exactly
     export const PerformanceFx = [
@@ -475,7 +483,7 @@ export namespace TabletBehaviour {
 
     // Custom big-button strip: pin 4-6, preset layouts per job (Loopy-lite)
     export const BigButtons = [
-        {id: "capture", label: "● Keep that"}, {id: "next-section", label: "Next section ▶"},
+        {id: "steps", label: "▦ Steps"}, {id: "morph", label: "Morph"}, {id: "next-section", label: "Next section ▶"},
         {id: "prev-section", label: "◀ Section"}, {id: "takes", label: "Takes"},
         {id: "library", label: "Library"}, {id: "tuner", label: "Tuner"},
         {id: "pads", label: "Pads"}, {id: "keyboard", label: "Keyboard"},
@@ -483,9 +491,9 @@ export namespace TabletBehaviour {
     ] as const
     export type BigButtonId = typeof BigButtons[number]["id"]
     export const BigButtonLayouts: Record<string, ReadonlyArray<BigButtonId>> = {
-        Writing: ["capture", "library", "keyboard", "undo"],
-        "Playing Along": ["prev-section", "next-section", "capture", "tuner"],
-        Recording: ["takes", "capture", "pads", "history"]
+        Writing: ["steps", "morph", "library", "keyboard"],
+        "Playing Along": ["prev-section", "next-section", "morph", "tuner"],
+        Recording: ["takes", "steps", "pads", "history"]
     }
     export const togglePinnedButton = (pinned: ReadonlyArray<string>, id: string, cap = 6):
         ReadonlyArray<string> => pinned.includes(id)

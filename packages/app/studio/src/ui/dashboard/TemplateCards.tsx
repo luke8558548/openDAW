@@ -15,7 +15,9 @@ type Construct = {
 
 export const TemplateCards = ({service}: Construct) => (
     <div className={className}>
-        <div className="heading">Start playing</div>
+        <div className="tape-reels" aria-hidden="true"><span className="reel"/><span className="tape-line"/><span className="reel"/></div>
+        <div className="heading">Tap a card to start making music</div>
+        <div className="sub">Each card makes a song for you and opens the keyboard or drum pads, ready to play. No setup needed.</div>
         <div className="cards">
             {SongTemplates.All.map((template, index) => (
                 <button className={index < 2 ? "card featured" : "card"}

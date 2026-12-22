@@ -997,10 +997,25 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         hint.textContent = "Velocity lock cycles soft/medium/loud. Chance lock cycles 100/75/50%. Ratchet cycles 1/2/3 hits. Write steps makes a one-bar MIDI region at the playhead bar."
         card.append(hint)
     }
+    // Pass 72: Morph findable from bottom bar - opens Inspector at slider
+    const openMorph = (): void => {
+        if (!service.hasProfile) {notify("Open a song first, then Morph shapes the selected track."); return}
+        const reveal = (): void => {
+            const section = document.querySelector<HTMLElement>("[data-morph-perf]")
+            section?.scrollIntoView({block: "center", behavior: "smooth"})
+            if (section !== null) {
+                section.style.outline = "3px solid hsl(42, 70%, 65%)"
+                window.setTimeout(() => {section.style.outline = ""}, 1600)
+            }
+        }
+        if (document.querySelector("[data-morph-perf]") === null) {togglePanel(PanelType.DevicePanel)}
+        window.setTimeout(reveal, 350)
+        notify("Morph: drag Intimate to Big worship. Piano wood is just above it.")
+    }
     // Custom big buttons: pinned strip that survives panel changes
-    const bigState = {
+    const bigState: {pinned: ReadonlyArray<string>} = {
         pinned: readJson<ReadonlyArray<string>>("tablet-big-buttons",
-            TabletBehaviour.BigButtonLayouts["Playing Along"])
+            TabletBehaviour.BigButtonLayouts["Playing Along"]).filter(id => id !== "capture")
     }
     const bigStrip = document.createElement("div")
     bigStrip.className = "tablet-big-strip"
@@ -1016,7 +1031,9 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             } else {notify("Nothing to undo.")}
             return
         }
-        const key = id === "capture" ? "capture" : id
+        if (id === "steps") {showSteps(); return}
+        if (id === "morph") {openMorph(); return}
+        const key = id
         buttons.get(key)?.click()
     }
     const renderBigStrip = (): void => {
@@ -1411,19 +1428,6 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 notify("Mixer sends: each strip sends to " + TabletBehaviour.sendTargets.join(", ") +
                     ". Tap a send knob on a strip to add reverb, delay or parallel punch; bus strips sit on the right.")
             })}
-            {toolButton("● Capture what I just played", () => {
-                if (!service.hasProfile) {return}
-                const {project} = service
-                let available = false
-                project.subscribeMidiCaptureAvailable(value => {available = value}).terminate()
-                if (!available) {
-                    notify("Nothing captured yet - play some notes on the keyboard or pads first, " +
-                        "then Capture turns them into a region. No need to press Record.")
-                    return
-                }
-                project.commitMidiCapture()
-                notify("Captured - what you just played is now a region on the track.")
-            })}
             {toolButton("◀ Prev take (comp)", () => cycleTake(-1))}
             {toolButton("Next take (comp)", () => cycleTake(1))}
             {toolButton("★ Mark best take", () => {
@@ -1536,6 +1540,8 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 else if (wasOpen) {toggleKeyboard()}
             })}
             {make("inspector", "Inspector", () => togglePanel(PanelType.DevicePanel))}
+            {make("steps", "▦ Steps", showSteps)}
+            {make("morph", "Morph", openMorph)}
             {make("help", "?", showHelp)}
             {make("takes", "Takes", () => {
                 if (!service.hasProfile) {return}

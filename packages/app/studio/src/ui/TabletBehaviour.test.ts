@@ -292,7 +292,7 @@ describe("pass 62 tier 2 standout upgrades", () => {
         })
         expect(pinned).toHaveLength(6)
         expect(TabletBehaviour.togglePinnedButton(pinned, pinned[0])).toHaveLength(5)
-        expect(TabletBehaviour.bigButtonLabel("capture")).toContain("Keep that")
+        expect(TabletBehaviour.bigButtonLabel("steps")).toContain("Steps")
     })
     it("follow actions stay, advance, loop or stop with plain countdown", () => {
         expect(TabletBehaviour.followDecision(1, 2, "next", false)).toBe("stay")
@@ -413,5 +413,24 @@ describe("pass 71 audit queue", () => {
         expect(TabletBehaviour.followRestorePlays(snapshot, "new-marker")).toBe(1)
         expect(TabletBehaviour.samplerMayStart(false)).toBe(true)
         expect(TabletBehaviour.samplerMayStart(true)).toBe(false)
+    })
+})
+
+describe("pass 72 findability", () => {
+    it("Capture only once: no capture in big buttons/layouts, Steps+Morph present", () => {
+        expect(TabletBehaviour.BigButtons.some(b => b.id === "capture")).toBe(false)
+        Object.values(TabletBehaviour.BigButtonLayouts).forEach(layout =>
+            expect(layout).not.toContain("capture"))
+        expect(TabletBehaviour.bigButtonLabel("steps")).toContain("Steps")
+        expect(TabletBehaviour.bigButtonLabel("morph")).toBe("Morph")
+    })
+    it("piano wood cleaner to woody, bounded", () => {
+        const clean = TabletBehaviour.pianoWoodMacros(0)
+        const woody = TabletBehaviour.pianoWoodMacros(1)
+        expect(woody.warmth).toBeGreaterThan(clean.warmth)
+        expect(woody.body).toBeGreaterThan(clean.body)
+        expect(woody.tone).toBeLessThan(clean.tone)
+        expect(TabletBehaviour.pianoWoodMacros(9)).toEqual(woody)
+        expect(TabletBehaviour.pianoWoodMacros(-9)).toEqual(clean)
     })
 })
