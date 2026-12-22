@@ -185,6 +185,9 @@ export namespace TabletBehaviour {
         ["Make playable sampler", "Tap an audio region, then Tools > Make playable sampler. A new Sampler track plays that sound pitched across the keyboard, middle C is the original pitch."],
         ["Beat breaker", "Tap a region, then Tools > Beat breaker stutter. The first slice repeats across the first bar only, the rest of the region stays. Undo brings the original bar back."],
         ["Fretboard", "Tap any fret to play that string. Dots show notes in the song key, ringed notes are the root. Strum plays open strings low to high."],
+        ["Step sequencer", "Tools > Step sequencer: tap drum steps on/off, Velocity/Chance/Ratchet locks underneath, Swing, then Write steps makes a one-bar MIDI region on your drum track."],
+        ["Big buttons + Follow", "Tools > Big buttons pins up to 6 big buttons that stay on screen. Follow sections loops each marked section, then moves on hands-free - good for playing along."],
+        ["Favourites + History", "In Library, star sounds with the star button - favourites and recent sit on top, Sample previews, Add loads. Tools > Undo history lists named steps; tap one to jump back."],
         ["Safe to try", "Almost everything is one Undo step. Nothing here deletes your takes unless you tap a Delete tool."]
     ]
     // Pass 59: motion polish respects reduced-motion, one shared timing scale
@@ -330,5 +333,177 @@ export namespace TabletBehaviour {
             return {label: `Slice ${index + 1}`, keyLow: pitch, keyHigh: pitch, rootKey: pitch,
                 startFrame: sliceStart, endFrame: Math.max(sliceStart + 1, sliceEnd), oneShot: true}
         })
+    }
+
+    // Pass 62 Tier 2: step sequencer for drum tracks, p-locks-lite.
+    // Edits become ordinary MIDI notes, so Logic export shows the same hits.
+    export const StepRows: ReadonlyArray<readonly [string, number]> = [
+        ["Kick", 36], ["Snare", 38], ["Clap", 39], ["Closed Hat", 42],
+        ["Open Hat", 46], ["Low Tom", 45], ["Crash", 49], ["Ride", 51]
+    ]
+    export const StepCount = 16
+    export const StepTicks = 240
+    export type StepCell = {on: boolean, velocity: number, probability: number, ratchet: number}
+    export type StepPattern = ReadonlyArray<ReadonlyArray<StepCell>>
+    const stepCell = (on: boolean, velocity = 0.85): StepCell =>
+        ({on, velocity, probability: 1, ratchet: 1})
+    export const defaultStepPattern = (): Array<Array<StepCell>> => {
+        const hits: Record<string, ReadonlyArray<number>> = {
+            Kick: [0, 8, 10], Snare: [4, 12], Clap: [], "Closed Hat": [0, 2, 4, 6, 8, 10, 12, 14],
+            "Open Hat": [14], "Low Tom": [], Crash: [0], Ride: []
+        }
+        return StepRows.map(([name]) => Array.from({length: StepCount}, (_, step) =>
+            stepCell((hits[name] ?? []).includes(step), step % 4 === 0 ? 0.95 : 0.7)))
+    }
+    export const toggleStep = (pattern: StepPattern, row: number, step: number): Array<Array<StepCell>> =>
+        pattern.map((cells, rowIndex) => cells.map((cell, stepIndex) =>
+            rowIndex === row && stepIndex === step ? {...cell, on: !cell.on} : {...cell}))
+    export const cycleStepLock = (pattern: StepPattern, row: number, step: number,
+                                  lock: "velocity" | "probability" | "ratchet"): Array<Array<StepCell>> =>
+        pattern.map((cells, rowIndex) => cells.map((cell, stepIndex) => {
+            if (rowIndex !== row || stepIndex !== step) {return {...cell}}
+            if (lock === "ratchet") {return {...cell, on: true, ratchet: cell.ratchet >= 3 ? 1 : cell.ratchet + 1}}
+            if (lock === "probability") {
+                const next = cell.probability >= 1 ? 0.75 : cell.probability >= 0.75 ? 0.5 : 1
+                return {...cell, on: true, probability: next}
+            }
+            const next = cell.velocity >= 0.95 ? 0.45 : cell.velocity >= 0.7 ? 0.95 : 0.7
+            return {...cell, on: true, velocity: next}
+        }))
+    const stepHash = (seed: number, row: number, step: number): number => {
+        let state = (seed * 2654435761 + row * 40503 + step * 65599) >>> 0
+        state = (state * 1664525 + 1013904223) >>> 0
+        return state / 4294967296
+    }
+    export type StepNote = {position: number, pitch: number, velocity: number, duration: number}
+    export const stepNotes = (pattern: StepPattern, swing = 0, seed = 1): ReadonlyArray<StepNote> => {
+        const swingTicks = Math.round(Math.min(0.6, Math.max(0, swing)) * StepTicks * 0.5)
+        const notes: Array<StepNote> = []
+        pattern.forEach((cells, row) => cells.forEach((cell, step) => {
+            if (!cell.on || stepHash(seed, row, step) >= cell.probability) {return}
+            const ratchet = Math.min(3, Math.max(1, Math.floor(cell.ratchet)))
+            const base = step * StepTicks + (step % 2 === 1 ? swingTicks : 0)
+            for (let hit = 0; hit < ratchet; hit++) {
+                notes.push({position: base + Math.round(hit * StepTicks / ratchet),
+                    pitch: StepRows[row][1],
+                    velocity: Math.min(1, Math.max(0.05, cell.velocity * (hit === 0 ? 1 : 0.75))),
+                    duration: Math.max(30, Math.round(StepTicks / ratchet * 0.8))})
+            }
+        }))
+        return notes.toSorted((left, right) => left.position - right.position || left.pitch - right.pitch)
+    }
+    export const stepCellLabel = (cell: StepCell): string => !cell.on ? ""
+        : `${cell.ratchet > 1 ? `×${cell.ratchet}` : ""}${cell.probability < 1 ? `${Math.round(cell.probability * 100)}%` : ""}`
+
+    // Undo history list: named steps, tap to jump (Cubasis-style forgiveness)
+    export type HistoryEntry = {label: string, at: number}
+    export const pushHistory = (entries: ReadonlyArray<HistoryEntry>, label: string,
+                                at: number, cap = 50): ReadonlyArray<HistoryEntry> => {
+        const clean = label.trim()
+        if (clean.length === 0) {return entries}
+        if (entries.length > 0 && entries[entries.length - 1].label === clean
+            && at - entries[entries.length - 1].at < 1500) {return entries}
+        return [...entries, {label: clean, at}].slice(-Math.max(1, cap))
+    }
+    export const historyJump = (current: number, target: number):
+        {undo: number, redo: number} => ({
+            undo: Math.max(0, current - target), redo: Math.max(0, target - current)
+        })
+    export const historyLabelForTool = (label: string): string =>
+        label.replace(/^[^\p{L}\p{N}]+/u, "").trim() || "Edit"
+
+    // Preview browser: favourites + recent first, tap previews, Load commits
+    export const toggleFavourite = (favourites: ReadonlyArray<string>, name: string):
+        ReadonlyArray<string> => favourites.includes(name)
+            ? favourites.filter(entry => entry !== name) : [name, ...favourites]
+    export const pushRecent = (recent: ReadonlyArray<string>, name: string, cap = 8):
+        ReadonlyArray<string> => [name, ...recent.filter(entry => entry !== name)].slice(0, cap)
+    export const rankBrowserNames = (names: ReadonlyArray<string>,
+                                     favourites: ReadonlyArray<string>,
+                                     recent: ReadonlyArray<string>): ReadonlyArray<string> => {
+        const score = (name: string): number => favourites.includes(name) ? 0
+            : recent.includes(name) ? 1 : 2
+        return names.toSorted((left, right) => score(left) - score(right)
+            || (score(left) === 1 ? recent.indexOf(left) - recent.indexOf(right) : 0)
+            || left.localeCompare(right))
+    }
+    export const browserPreviewAction = (via: "tap" | "load" | "favourite"):
+        "preview" | "commit" | "star" =>
+        via === "load" ? "commit" : via === "favourite" ? "star" : "preview"
+
+    // Custom big-button strip: pin 4-6, preset layouts per job (Loopy-lite)
+    export const BigButtons = [
+        {id: "capture", label: "● Keep that"}, {id: "next-section", label: "Next section ▶"},
+        {id: "prev-section", label: "◀ Section"}, {id: "takes", label: "Takes"},
+        {id: "library", label: "Library"}, {id: "tuner", label: "Tuner"},
+        {id: "pads", label: "Pads"}, {id: "keyboard", label: "Keyboard"},
+        {id: "undo", label: "Undo"}, {id: "history", label: "History"}
+    ] as const
+    export type BigButtonId = typeof BigButtons[number]["id"]
+    export const BigButtonLayouts: Record<string, ReadonlyArray<BigButtonId>> = {
+        Writing: ["capture", "library", "keyboard", "undo"],
+        "Playing Along": ["prev-section", "next-section", "capture", "tuner"],
+        Recording: ["takes", "capture", "pads", "history"]
+    }
+    export const togglePinnedButton = (pinned: ReadonlyArray<string>, id: string, cap = 6):
+        ReadonlyArray<string> => pinned.includes(id)
+            ? pinned.filter(entry => entry !== id)
+            : pinned.length >= cap ? pinned : [...pinned, id]
+    export const bigButtonLabel = (id: string): string =>
+        BigButtons.find(button => button.id === id)?.label ?? id
+
+    // Follow-action-lite: after N repeats, next section / repeat / stop
+    export type FollowAction = "next" | "repeat" | "stop"
+    export const followDecision = (repeatsDone: number, repeatsWanted: number,
+                                   action: FollowAction, isLastSection: boolean):
+        "stay" | "advance" | "loop-section" | "stop" => {
+        if (repeatsDone < Math.max(1, repeatsWanted)) {return "stay"}
+        if (action === "repeat") {return "loop-section"}
+        if (action === "stop" || isLastSection) {return "stop"}
+        return "advance"
+    }
+    export const followCountdown = (sectionLabel: string, barsLeft: number,
+                                    action: FollowAction): string => barsLeft <= 0
+        ? action === "stop" ? `${sectionLabel} ends - stopping` : `${sectionLabel} → next section`
+        : `${sectionLabel}: ${barsLeft} bar${barsLeft === 1 ? "" : "s"} left, then ${action}`
+
+    // Track preset = whole sound: instrument + level/pan + macro snapshot
+    export type TrackPreset = {
+        name: string, instrument: string, volumeDb: number, pan: number,
+        macros: Readonly<Record<string, number>>
+    }
+    export const clampTrackPreset = (preset: TrackPreset): TrackPreset => ({
+        name: preset.name.trim() || preset.instrument || "My sound",
+        instrument: preset.instrument,
+        volumeDb: Math.min(6, Math.max(-30, preset.volumeDb)),
+        pan: Math.min(1, Math.max(-1, preset.pan)),
+        macros: Object.fromEntries(Object.entries(preset.macros)
+            .map(([key, value]) => [key, Math.min(1, Math.max(-1, value))]))
+    })
+    export const upsertTrackPreset = (presets: ReadonlyArray<TrackPreset>,
+                                      preset: TrackPreset): ReadonlyArray<TrackPreset> => {
+        const clean = clampTrackPreset(preset)
+        return [clean, ...presets.filter(entry => entry.name !== clean.name)].slice(0, 24)
+    }
+    export const trackPresetLabel = (preset: TrackPreset): string =>
+        `${preset.name} · ${preset.instrument}`
+
+    // One-sample pad (Alchemy-lite): freeze the middle grain, loop it, play polyphonically
+    export type OneSamplePadPlan = {
+        startFrame: number, endFrame: number, loopStart: number, loopEnd: number,
+        rootKey: number, keyLow: number, keyHigh: number, oneShot: boolean
+    }
+    export const oneSamplePadPlan = (startSeconds: number, endSeconds: number,
+                                     sampleRate: number): OneSamplePadPlan => {
+        const rate = sampleRate > 0 ? sampleRate : 48000
+        const start = Math.max(0, Math.round(startSeconds * rate))
+        const end = Math.max(start + rate / 10, Math.round(endSeconds * rate))
+        const length = end - start
+        const grain = Math.max(Math.round(rate * 0.25), Math.round(length * 0.4))
+        const loopStart = start + Math.max(0, Math.round((length - grain) / 2))
+        const loopEnd = Math.min(end, loopStart + grain)
+        return {startFrame: start, endFrame: end, loopStart,
+            loopEnd: Math.max(loopStart + 1, loopEnd),
+            rootKey: 60, keyLow: 36, keyHigh: 84, oneShot: false}
     }
 }

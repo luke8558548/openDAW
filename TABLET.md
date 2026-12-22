@@ -654,3 +654,34 @@ double-tap it; Morph drag then one Undo; select audio region Chop to
 pads x8, play pads while song plays (transport/other tracks untouched),
 Slices off = drums; Make playable sampler, play keys around middle C;
 Beat breaker on a 2-bar region (bar 2 intact), Undo.
+
+## Pass 62 Tier 2 standout upgrades (2026-12-22)
+- Step sequencer (Tools): 8 drum rows x 16 steps, Tap/Velocity/Chance/
+  Ratchet p-locks, Swing, pattern saved on tablet; Write steps creates a
+  one-bar ordinary MIDI region on the drum track at the playhead bar
+  (Logic export-safe), one Undo.
+- Undo history (Tools): named steps recorded from Tools taps, tap a step
+  to jump back/forward through real undo/redo; Back to start undoes all
+  listed. Header Undo for unlisted edits is not tracked in the list.
+- Preview browser favourites: Library star button per instrument,
+  favourites + recent rank on top (saved on tablet), Sample previews in
+  context, tap selects, Add loads and records recent.
+- Custom big buttons: pinned strip above the view bar (default Playing
+  Along), Writing/Playing Along/Recording layouts or pin up to 6.
+- Follow-action-lite: Tools > Follow sections loops marked sections
+  N times then advances/repeats/stops (Follow setting cycles it),
+  countdown notice, hands-free playing along.
+- Track presets: Save track preset stores selected track name + level/pan
+  on the tablet; Track presets applies to selected track, one Undo.
+  Instrument itself is not cloned - load it from Library in a new song.
+- One-sample pad: Tools, selected audio -> sampler with frozen middle
+  grain looped (loopMode on), playable polyphonically across keyboard,
+  middle C original pitch; original region untouched, one Undo.
+Tests: TabletBehaviour 37/37 (step notes/p-locks/swing, history jump,
+favourites ranking, big-button pin cap, follow decisions, preset clamp,
+one-sample grain); tsc clean in touched files. Touch feel is Luke's verdict.
+Luke test tonight: Tools > Step sequencer tap a groove + ratchet a hat,
+Write steps, play; star a Library sound, reopen Library (on top);
+Big buttons layout swap; Follow with Verse/Chorus markers x2;
+Save/recall a track preset; One-sample pad from a piano chord, play keys;
+Undo history jump back two steps.

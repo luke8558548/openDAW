@@ -282,6 +282,21 @@ export namespace DeviceDialog {
         const requestedKeys = new Set<string>()
         const loadingKeys = new Set<string>()
         const briefs = new Map<string, HTMLElement>()
+        const readNames = (key: string): Array<string> => {
+            try {
+                const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "[]")
+                return Array.isArray(parsed) ? parsed.filter((entry): entry is string => typeof entry === "string") : []
+            } catch {return []}
+        }
+        const favourites = {value: readNames("tablet-favourites")}
+        const recent = {value: readNames("tablet-recent-sounds")}
+        const stars = new Map<string, HTMLButtonElement>()
+        const refreshStars = (): void => stars.forEach((button, name) => {
+            const starred = favourites.value.includes(name)
+            button.textContent = starred ? "★" : "☆"
+            button.title = starred ? "Favourite - tap to unstar" : "Tap to favourite"
+            button.classList.toggle("starred", starred)
+        })
         const rows: HTMLElement = <div className="rows"/>
         const list: HTMLElement = (
             <div className="list" onConnect={element => lifecycle.own(installScrollbars(element))}>{rows}</div>
@@ -421,6 +436,15 @@ export namespace DeviceDialog {
                     <span className="name">{entry.name.replace(/^Hero /, "")}</span>
                     {brief}
                     {coarsePointer && category === "instrument" && (
+                        <button className="favourite-button" aria-label="Favourite" onclick={(event: MouseEvent) => {
+                            event.stopPropagation()
+                            favourites.value = [...TabletBehaviour.toggleFavourite(favourites.value, entry.name)]
+                            localStorage.setItem("tablet-favourites", JSON.stringify(favourites.value))
+                            refreshStars()
+                            render()
+                        }}>☆</button>
+                    )}
+                    {coarsePointer && category === "instrument" && (
                         <button className="sample-button" onclick={(event: MouseEvent) => {
                             event.stopPropagation()
                             samplePhrase(entry)
@@ -436,6 +460,8 @@ export namespace DeviceDialog {
                     .map(({label, run}) => MenuItem.default({label}).setTriggerProcedure(() => run().catch(console.warn))))))
             })
             elements.set(entry.key, element)
+            const star = element.querySelector<HTMLButtonElement>(".favourite-button")
+            if (star !== null) {stars.set(entry.name, star); refreshStars()}
             renderBrief(entry)
             return element
         }
@@ -476,7 +502,13 @@ export namespace DeviceDialog {
                     && (tagName.getValue() === HeroesTag
                         ? heroOf(entry).length > 0
                         : DeviceTags.accepts(tagName.getValue(), entry.tags)))
-                .toSorted(query.length > 0 ? byRelevance(query) : coarsePointer ? byTouchRank : () => 0))
+                .toSorted((left, right) => {
+                        const rank = (entry: DeviceEntry): number => favourites.value.includes(entry.name) ? 0
+                            : recent.value.includes(entry.name) ? 1 : 2
+                        return rank(left) - rank(right)
+                            || (query.length > 0 ? byRelevance(query)(left, right)
+                                : coarsePointer ? byTouchRank(left, right) : 0)
+                    }))
             count.textContent = `${visible.length} / ${entries.length}`
             rows.replaceChildren(...visible.map(elementOf))
             if (visible.length === 0) {rows.appendChild(<span className="empty">Nothing matches that feel yet - try warm, bright, worship, or clear the search.</span>)}
@@ -540,6 +572,10 @@ export namespace DeviceDialog {
             const entry = selected.unwrapOrNull()
             if (entry !== null && !audition.applied.mapOr(({key}) => key === entry.key, false)) {
                 await pick(entry)
+            }
+            if (entry !== null) {
+                recent.value = [...TabletBehaviour.pushRecent(recent.value, entry.name)]
+                localStorage.setItem("tablet-recent-sounds", JSON.stringify(recent.value))
             }
             await audition.approve()
             approved.value = true
@@ -637,7 +673,7 @@ export namespace DeviceDialog {
                         {text: "Cancel", onClick: () => dialog.close()},
                         {text: "Add", primary: true, onClick: () => {approve().catch(console.warn)}}
                     ]}>
-                {coarsePointer && <div style={{fontSize: "1.05rem", opacity: "0.85", padding: "0.25rem 0"}}>★ Start here is the shortlist. Tap an instrument to select it, ▶ Sample to hear it, Add to load it on your track.</div>}
+                {coarsePointer && <div style={{fontSize: "1.05rem", opacity: "0.85", padding: "0.25rem 0"}}>★ Start here is the shortlist. Tap to select, ▶ Sample to preview it in context, ☆ to favourite (favourites and recent sit on top), Add to load it.</div>}
                 <div style={{height: "1em"}}/>
                 {content}
             </Dialog>

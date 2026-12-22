@@ -8,10 +8,10 @@ import {PanelType} from "@/ui/workspace/PanelType.ts"
 import {CreateTrack} from "@/ui/browse/CreateTrackButtons"
 import {
     AudioUnitGroups, Devices, InstrumentFactories, RegionEditing, SamplerZones,
-    TrackBoxAdapter, TunerDeviceBoxAdapter
+    TrackBoxAdapter, TrackType, TunerDeviceBoxAdapter
 } from "@opendaw/studio-adapters"
 import {TunerDeviceEditor} from "@/ui/devices/audio-effects/TunerDeviceEditor"
-import {AudioUnitBox, MarkerBox, SamplerDeviceBox, SamplerGroupBox} from "@opendaw/studio-boxes"
+import {AudioUnitBox, MarkerBox, NoteRegionBox, SamplerDeviceBox, SamplerGroupBox} from "@opendaw/studio-boxes"
 import {TrackColours} from "@/ui/timeline/TrackColours"
 import {TabletBehaviour} from "@/ui/TabletBehaviour"
 import {Bounces} from "@/service/Bounces"
@@ -352,6 +352,8 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         if (!isDefined(region) || !region.isAudioRegion()) {
             notify(slices > 1
                 ? "Tap an audio region first, then Chop to pads slices it for the pads."
+                : slices === 0
+                ? "Tap an audio region first (a chord, a vocal, a guitar harmonic), then One-sample pad turns it into a playable pad sound."
                 : "Tap an audio region first, then Make playable sampler plays it from the keys.")
             return
         }
@@ -374,8 +376,15 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             warpMarkers: region.optWarpMarkers.mapOr(collection => collection.asArray()
                 .map(marker => ({position: marker.position, seconds: marker.seconds})), [])
         })
-        const zones = TabletBehaviour.samplerZonePlan(range.start, range.end, info.sampleRate, slices)
-        const name = slices > 1 ? `Slices: ${region.label}` : `Sampler: ${region.label}`
+        const padPlan = slices === 0
+            ? TabletBehaviour.oneSamplePadPlan(range.start, range.end, info.sampleRate) : undefined
+        const zones = isDefined(padPlan)
+            ? [{label: "Pad", keyLow: padPlan.keyLow, keyHigh: padPlan.keyHigh,
+                rootKey: padPlan.rootKey, startFrame: padPlan.startFrame,
+                endFrame: padPlan.endFrame, oneShot: padPlan.oneShot}]
+            : TabletBehaviour.samplerZonePlan(range.start, range.end, info.sampleRate, slices)
+        const name = slices > 1 ? `Slices: ${region.label}`
+            : slices === 0 ? `Pad: ${region.label}` : `Sampler: ${region.label}`
         const product = project.editing.modify(() => {
             const created = project.api.createInstrumentAt(
                 InstrumentFactories.Sampler, project.api.insertionAfterSelection())
@@ -393,6 +402,11 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 zone.sampleStart.setValue(plan.startFrame)
                 zone.sampleEnd.setValue(plan.endFrame)
                 zone.oneShot.setValue(plan.oneShot)
+                if (isDefined(padPlan)) {
+                    zone.loopMode.setValue(1)
+                    zone.loopStart.setValue(padPlan.loopStart)
+                    zone.loopEnd.setValue(padPlan.loopEnd)
+                }
                 zone.gain.setValue(Math.min(12, Math.max(-24, region.gain.getValue())))
             })
             return created
@@ -410,6 +424,8 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         if (!service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
         notify(slices > 1
             ? `Chopped into ${zones.length} slices on a new Slices track - tap the pads, each plays its slice. Original region untouched. Undo removes the Slices track.`
+            : slices === 0
+            ? `One-sample pad made from "${region.label}" - the middle of the sound loops into a pad you play across the keyboard, middle C is the original pitch. Add Space/Warmth in Inspector to make it worship. Undo removes it.`
             : `Sampler track made from "${region.label}" - play it on the keyboard, middle C is the original pitch. Undo removes it.`)
         refresh()
     }
@@ -577,6 +593,376 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         notify(made === 0 ? "Could not duplicate that region."
             : `Variation made after the original - timing/velocity varied, ending lifted. Undo removes it.`)
     }
+    // Pass 62 Tier 2: step sequencer, undo history, big buttons, follow, presets
+    const readJson = <T,>(key: string, fallback: T): T => {
+        try {
+            const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "null")
+            return parsed === null ? fallback : parsed as T
+        } catch {return fallback}
+    }
+    const overlayCard = (title: string): {overlay: HTMLElement, card: HTMLElement} => {
+        document.querySelector("[data-tablet-tier2]")?.remove()
+        const overlay = document.createElement("div")
+        overlay.dataset.tabletTier2 = ""
+        overlay.className = "tablet-help-overlay"
+        const card = document.createElement("div")
+        card.className = "tablet-help-card tablet-tier2-card"
+        const heading = document.createElement("h2")
+        heading.textContent = title
+        const close = document.createElement("button")
+        close.textContent = "Done"
+        close.className = "tablet-help-close"
+        close.onclick = () => overlay.remove()
+        card.append(heading, close)
+        overlay.append(card)
+        overlay.addEventListener("pointerdown", event => {
+            if (event.target === overlay) {overlay.remove()}
+        })
+        document.body.append(overlay)
+        return {overlay, card}
+    }
+    const cardButton = (label: string, action: Exec): HTMLButtonElement => {
+        const button = document.createElement("button")
+        button.textContent = label
+        button.className = "tablet-tier2-button"
+        button.onclick = action
+        return button
+    }
+    // Undo history: named steps recorded from Tools taps, tap a step to jump
+    const historyState = {
+        entries: readJson<ReadonlyArray<TabletBehaviour.HistoryEntry>>("tablet-history", []),
+        pointer: readJson<number>("tablet-history-pointer", 0)
+    }
+    const saveHistory = (): void => {
+        localStorage.setItem("tablet-history", JSON.stringify(historyState.entries))
+        localStorage.setItem("tablet-history-pointer", JSON.stringify(historyState.pointer))
+    }
+    const recordHistory = (label: string): void => {
+        const clean = TabletBehaviour.historyLabelForTool(label)
+        if (/^(close tools|more tools|fewer tools|history|help)$/i.test(clean)) {return}
+        historyState.entries = TabletBehaviour.pushHistory(
+            historyState.entries.slice(0, historyState.pointer), clean, Date.now())
+        historyState.pointer = historyState.entries.length
+        saveHistory()
+    }
+    const showHistory = (): void => {
+        const {card} = overlayCard("Undo history - tap a step to jump there")
+        if (historyState.entries.length === 0) {
+            const hint = document.createElement("p")
+            hint.textContent = "No named steps yet - use Tools (Split, Glue, Chop...) and they will be listed here. Undo/Redo buttons still work for everything."
+            card.append(hint)
+        }
+        historyState.entries.forEach((entry, index) => {
+            const target = index + 1
+            const button = cardButton(`${target === historyState.pointer ? "● " : ""}${index + 1}. ${entry.label}`, () => {
+                if (!service.hasProfile) {return}
+                const jump = TabletBehaviour.historyJump(historyState.pointer, target)
+                let moved = 0
+                for (let count = 0; count < jump.undo; count++) {
+                    if (service.project.editing.undo()) {moved++}
+                }
+                for (let count = 0; count < jump.redo; count++) {
+                    if (service.project.editing.redo()) {moved++}
+                }
+                historyState.pointer = jump.undo > 0
+                    ? Math.max(0, historyState.pointer - moved)
+                    : Math.min(historyState.entries.length, historyState.pointer + moved)
+                saveHistory()
+                notify(moved === 0 ? "Already there." : `Jumped to "${entry.label}".`)
+                showHistory()
+            })
+            card.append(button)
+        })
+        const start = cardButton("↩ Back to start (undo all listed)", () => {
+            if (!service.hasProfile) {return}
+            let moved = 0
+            while (moved < historyState.pointer && service.project.editing.undo()) {moved++}
+            historyState.pointer = Math.max(0, historyState.pointer - moved)
+            saveHistory()
+            notify(moved === 0 ? "Nothing listed to undo." : `Undid ${moved} step${moved === 1 ? "" : "s"}.`)
+            showHistory()
+        })
+        card.append(start)
+    }
+    // Step sequencer: 8 drum rows x 16 steps, p-locks, writes ordinary MIDI
+    const stepState = {
+        pattern: readJson<Array<Array<TabletBehaviour.StepCell>>>(
+            "tablet-step-pattern", TabletBehaviour.defaultStepPattern()),
+        mode: "tap" as "tap" | "velocity" | "probability" | "ratchet",
+        swing: readJson<number>("tablet-step-swing", 0)
+    }
+    if (stepState.pattern.length !== TabletBehaviour.StepRows.length
+        || stepState.pattern.some(row => !Array.isArray(row) || row.length !== TabletBehaviour.StepCount)) {
+        stepState.pattern = TabletBehaviour.defaultStepPattern()
+    }
+    const saveSteps = (): void => {
+        localStorage.setItem("tablet-step-pattern", JSON.stringify(stepState.pattern))
+        localStorage.setItem("tablet-step-swing", JSON.stringify(stepState.swing))
+    }
+    const writeSteps = (): void => {
+        if (!service.hasProfile) {notify("Open a song first, then write the step pattern."); return}
+        const {project} = service
+        const units = project.rootBoxAdapter.audioUnits.adapters().filter(unit => !unit.isOutput)
+        const drum = units.find(unit => TabletBehaviour.isDrumLabel(unit.label))
+            ?? units.find(unit => [...unit.tracks.values()].some(track => track.type === TrackType.Notes))
+        const track = isDefined(drum)
+            ? [...drum.tracks.values()].find(candidate => candidate.type === TrackType.Notes)
+            : undefined
+        if (!isDefined(drum) || !isDefined(track)) {
+            notify("Add a drum track first (Library > Drums), then Write steps puts the pattern on it.")
+            return
+        }
+        const notes = TabletBehaviour.stepNotes(stepState.pattern, stepState.swing)
+        if (notes.length === 0) {notify("Pattern is empty - tap some steps on first."); return}
+        const at = Math.max(0, Math.floor(project.engine.position.getValue() / 3840) * 3840)
+        const made = project.editing.modify(() => {
+            const region = project.api.createTrackRegion(track.box, at, 3840,
+                {name: "Step pattern"}).unwrapOrUndefined()
+            if (!isDefined(region)) {return false}
+            notes.forEach(note => project.api.createNoteEvent({
+                owner: asInstanceOf(region, NoteRegionBox),
+                position: note.position, duration: note.duration,
+                pitch: note.pitch, velocity: note.velocity}))
+            return true
+        }).unwrapOrUndefined()
+        recordHistory("Write step pattern")
+        notify(made === true
+            ? `Step pattern written on "${drum.label}" at bar ${at / 3840 + 1} - ordinary MIDI notes, Logic sees the same hits. Undo removes it.`
+            : "Could not write the pattern there - move the playhead to a free bar and try again.")
+    }
+    const showSteps = (): void => {
+        const {card} = overlayCard("Step sequencer - tap steps, p-locks underneath")
+        const modes = document.createElement("div")
+        modes.className = "tablet-tier2-row"
+        ;(["tap", "velocity", "probability", "ratchet"] as const).forEach(mode => {
+            const button = cardButton(mode === "tap" ? "Tap on/off"
+                : mode === "velocity" ? "Velocity lock"
+                : mode === "probability" ? "Chance lock" : "Ratchet lock", () => {
+                stepState.mode = mode
+                showSteps()
+            })
+            button.classList.toggle("active", stepState.mode === mode)
+            modes.append(button)
+        })
+        const swing = cardButton(`Swing ${Math.round(stepState.swing * 100)}%`, () => {
+            stepState.swing = stepState.swing >= 0.5 ? 0 : stepState.swing + 0.25
+            saveSteps()
+            showSteps()
+        })
+        modes.append(swing)
+        card.append(modes)
+        const grid = document.createElement("div")
+        grid.className = "tablet-step-grid"
+        TabletBehaviour.StepRows.forEach(([name], row) => {
+            const label = document.createElement("span")
+            label.textContent = name
+            label.className = "tablet-step-row-label"
+            grid.append(label)
+            stepState.pattern[row].forEach((cell, step) => {
+                const button = document.createElement("button")
+                button.className = "tablet-step-cell"
+                button.classList.toggle("on", cell.on)
+                button.classList.toggle("beat", step % 4 === 0)
+                button.textContent = TabletBehaviour.stepCellLabel(cell)
+                button.title = `${name} step ${step + 1}`
+                button.onclick = () => {
+                    stepState.pattern = stepState.mode === "tap"
+                        ? TabletBehaviour.toggleStep(stepState.pattern, row, step)
+                        : TabletBehaviour.cycleStepLock(stepState.pattern, row, step, stepState.mode)
+                    saveSteps()
+                    showSteps()
+                }
+                grid.append(button)
+            })
+        })
+        card.append(grid)
+        const actions = document.createElement("div")
+        actions.className = "tablet-tier2-row"
+        actions.append(
+            cardButton("▶ Write steps to drum track", () => {writeSteps()}),
+            cardButton("Clear pattern", () => {
+                stepState.pattern = TabletBehaviour.StepRows.map(() =>
+                    Array.from({length: TabletBehaviour.StepCount},
+                        () => ({on: false, velocity: 0.85, probability: 1, ratchet: 1})))
+                saveSteps()
+                showSteps()
+            }),
+            cardButton("Reset groove", () => {
+                stepState.pattern = TabletBehaviour.defaultStepPattern()
+                saveSteps()
+                showSteps()
+            }))
+        card.append(actions)
+        const hint = document.createElement("p")
+        hint.textContent = "Velocity lock cycles soft/medium/loud. Chance lock cycles 100/75/50%. Ratchet cycles 1/2/3 hits. Write steps makes a one-bar MIDI region at the playhead bar."
+        card.append(hint)
+    }
+    // Custom big buttons: pinned strip that survives panel changes
+    const bigState = {
+        pinned: readJson<ReadonlyArray<string>>("tablet-big-buttons",
+            TabletBehaviour.BigButtonLayouts["Playing Along"])
+    }
+    const bigStrip = document.createElement("div")
+    bigStrip.className = "tablet-big-strip"
+    const runBigButton = (id: string): void => {
+        if (id === "next-section") {jumpMarker(1); return}
+        if (id === "prev-section") {jumpMarker(-1); return}
+        if (id === "history") {showHistory(); return}
+        if (id === "undo") {
+            if (service.hasProfile && service.project.editing.undo()) {
+                historyState.pointer = Math.max(0, historyState.pointer - 1)
+                saveHistory()
+                notify("Undone.")
+            } else {notify("Nothing to undo.")}
+            return
+        }
+        const key = id === "capture" ? "capture" : id
+        buttons.get(key)?.click()
+    }
+    const renderBigStrip = (): void => {
+        bigStrip.replaceChildren(...bigState.pinned.map(id => {
+            const button = document.createElement("button")
+            button.textContent = TabletBehaviour.bigButtonLabel(id)
+            button.onclick = () => runBigButton(id)
+            return button
+        }))
+        bigStrip.classList.toggle("hidden", bigState.pinned.length === 0)
+    }
+    const showBigButtons = (): void => {
+        const {card} = overlayCard("Big buttons - pin up to 6, they stay on screen")
+        const layouts = document.createElement("div")
+        layouts.className = "tablet-tier2-row"
+        Object.keys(TabletBehaviour.BigButtonLayouts).forEach(name => {
+            layouts.append(cardButton(name, () => {
+                bigState.pinned = TabletBehaviour.BigButtonLayouts[name]
+                localStorage.setItem("tablet-big-buttons", JSON.stringify(bigState.pinned))
+                renderBigStrip()
+                showBigButtons()
+            }))
+        })
+        card.append(layouts)
+        TabletBehaviour.BigButtons.forEach(({id, label}) => {
+            const pinned = bigState.pinned.includes(id)
+            card.append(cardButton(`${pinned ? "●" : "○"} ${label}`, () => {
+                bigState.pinned = TabletBehaviour.togglePinnedButton(bigState.pinned, id)
+                localStorage.setItem("tablet-big-buttons", JSON.stringify(bigState.pinned))
+                renderBigStrip()
+                showBigButtons()
+            }))
+        })
+    }
+    // Follow-action-lite: loop a section N times, then advance or stop
+    const followState = {on: false, repeats: 2, action: "next" as TabletBehaviour.FollowAction,
+        section: -1, loops: 0, lastPosition: 0, timer: 0}
+    const followSections = (): ReadonlyArray<TabletBehaviour.Section> => {
+        if (!service.hasProfile) {return []}
+        const markers = service.project.timelineBoxAdapter.markerTrack.events.asArray()
+            .toSorted((left, right) => left.position - right.position)
+        const end = service.project.timelineBox.durationInPulses.getValue()
+        return markers.map((marker, index) => ({label: marker.label, from: marker.position,
+            to: markers[index + 1]?.position ?? Math.max(end, marker.position + 3840)}))
+    }
+    const setFollowLoop = (index: number): void => {
+        const sections = followSections()
+        const section = sections[index]
+        if (!isDefined(section) || !service.hasProfile) {return}
+        const loop = service.project.timelineBox.loopArea
+        loop.from.setValue(section.from)
+        loop.to.setValue(section.to)
+        loop.enabled.setValue(true)
+        followState.section = index
+        followState.loops = 0
+        service.project.engine.setPosition(section.from)
+        notify(TabletBehaviour.followCountdown(section.label,
+            Math.max(1, Math.round((section.to - section.from) / 3840)) * followState.repeats,
+            followState.action))
+    }
+    const followTick = (): void => {
+        if (!followState.on || !service.hasProfile) {return}
+        const sections = followSections()
+        const section = sections[followState.section]
+        if (!isDefined(section)) {return}
+        const position = service.project.engine.position.getValue()
+        if (followState.lastPosition > section.to - 480 && position < section.from + 480) {
+            followState.loops++
+            const decision = TabletBehaviour.followDecision(followState.loops,
+                followState.repeats, followState.action,
+                followState.section + 1 >= sections.length)
+            if (decision === "advance") {setFollowLoop(followState.section + 1)}
+            else if (decision === "stop") {
+                followState.on = false
+                service.project.engine.stop()
+                notify(`Follow: ${section.label} done - stopped. Tap Follow sections to run it again.`)
+            } else if (decision === "loop-section") {
+                followState.loops = 0
+                notify(`Follow: ${section.label} again.`)
+            }
+        }
+        followState.lastPosition = position
+    }
+    const toggleFollow = (): void => {
+        if (followState.on) {
+            followState.on = false
+            window.clearInterval(followState.timer)
+            notify("Follow off - loop stays where it is, you are driving again.")
+            return
+        }
+        const sections = followSections()
+        if (sections.length === 0) {
+            notify("Add section markers first (Tools > Add marker: Intro, Verse, Chorus), then Follow plays them hands-free.")
+            return
+        }
+        followState.on = true
+        const at = service.project.engine.position.getValue()
+        const index = Math.max(0, sections.findLastIndex(section => section.from <= at))
+        setFollowLoop(index)
+        window.clearInterval(followState.timer)
+        followState.timer = window.setInterval(followTick, 250)
+        lifecycle.own({terminate: () => window.clearInterval(followState.timer)})
+    }
+    const cycleFollowSetting = (): void => {
+        if (followState.repeats < 4) {followState.repeats++}
+        else if (followState.action === "next") {followState.action = "repeat"; followState.repeats = 1}
+        else if (followState.action === "repeat") {followState.action = "stop"; followState.repeats = 1}
+        else {followState.action = "next"; followState.repeats = 1}
+        notify(`Follow setting: each section ×${followState.repeats}, then ${followState.action}. Tap Follow sections to start/stop.`)
+    }
+    // Track presets: whole sound (name + level/pan) saved on the tablet
+    const presetState = {
+        presets: readJson<ReadonlyArray<TabletBehaviour.TrackPreset>>("tablet-track-presets", [])
+    }
+    const saveTrackPreset = (): void => {
+        const unit = selectedUnits().at(0)
+        if (!isDefined(unit)) {notify("Select a track first, then Save track preset keeps its sound settings."); return}
+        const adapter = service.project.rootBoxAdapter.audioUnits.adapters()
+            .find(candidate => candidate.box === unit)
+        const label = adapter?.label ?? "My sound"
+        const preset = TabletBehaviour.clampTrackPreset({name: label, instrument: label,
+            volumeDb: unit.volume.getValue(), pan: unit.panning.getValue() * 2 - 1, macros: {}})
+        presetState.presets = TabletBehaviour.upsertTrackPreset(presetState.presets, preset)
+        localStorage.setItem("tablet-track-presets", JSON.stringify(presetState.presets))
+        notify(`Track preset "${preset.name}" saved - recall it any time from Tools > Track presets.`)
+    }
+    const showTrackPresets = (): void => {
+        const {card} = overlayCard("Track presets - tap to apply to the selected track")
+        if (presetState.presets.length === 0) {
+            const hint = document.createElement("p")
+            hint.textContent = "None saved yet. Dial in a track you love (Sunday Piano), select it, Tools > Save track preset."
+            card.append(hint)
+        }
+        presetState.presets.forEach(preset => {
+            card.append(cardButton(TabletBehaviour.trackPresetLabel(preset), () => {
+                const unit = selectedUnits().at(0)
+                if (!isDefined(unit)) {notify("Select the track to apply it to first."); return}
+                service.project.editing.modify(() => {
+                    unit.volume.setValue(preset.volumeDb)
+                    unit.panning.setValue((preset.pan + 1) / 2)
+                })
+                recordHistory(`Track preset ${preset.name}`)
+                notify(`"${preset.name}" applied: level ${preset.volumeDb.toFixed(1)} dB, pan ${preset.pan.toFixed(2)}. Undo restores. Instrument itself stays - load ${preset.instrument} from Library if this is a new song.`)
+            }))
+        })
+    }
     const toolsRow: HTMLElement = (
         <div className="tools hidden">
             {toolButton("▦ Select all", () => {
@@ -638,6 +1024,14 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             {toolButton("✂ Chop to pads ×12", () => chopToPads(12))}
             {toolButton("♪ Make playable sampler", () => {void makeSampler(1)})}
             {toolButton("↯ Beat breaker stutter", beatBreaker)}
+            {toolButton("▦ Step sequencer", showSteps)}
+            {toolButton("♪ One-sample pad", () => {void makeSampler(0)})}
+            {toolButton("↩ Undo history", showHistory)}
+            {toolButton("⬢ Big buttons", showBigButtons)}
+            {toolButton("▶ Follow sections", toggleFollow)}
+            {toolButton("Follow setting", cycleFollowSetting)}
+            {toolButton("Save track preset", saveTrackPreset)}
+            {toolButton("Track presets", showTrackPresets)}
             {toolButton("? Help", showHelp)}
             {toolButton("Colour tracks", () => {
                 if (!service.hasProfile) {return}
@@ -957,9 +1351,11 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     toolsRow.prepend(toolsClose)
     toolsRow.addEventListener("click", event => {
         const target = event.target as HTMLElement
-        if (target.tagName === "BUTTON"
-            && TabletBehaviour.toolsListAction(target.textContent ?? "") === "close") {
-            setToolsOpen(false)
+        if (target.tagName === "BUTTON") {
+            recordHistory(target.textContent ?? "")
+            if (TabletBehaviour.toolsListAction(target.textContent ?? "") === "close") {
+                setToolsOpen(false)
+            }
         }
     })
     const closeToolsOutside = (event: PointerEvent): void => {
@@ -971,10 +1367,12 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     }
     document.addEventListener("pointerdown", closeToolsOutside)
     lifecycle.own({terminate: () => document.removeEventListener("pointerdown", closeToolsOutside)})
+    renderBigStrip()
     return (
         <div className={className}>
             {toolsButton}
             {toolsRow}
+            {bigStrip}
             {bar}
         </div>
     )

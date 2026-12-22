@@ -51,7 +51,7 @@ component
       flex: 0 0 auto
       text-align: left
       padding: 0 1em
-    &:not(.expanded) > button:nth-child(n+12):not(:last-child)
+    &:not(.expanded) > button:nth-child(n+20):not(:last-child)
       display: none
 
   button
@@ -162,3 +162,62 @@ component
         transform: none
   .tablet-help-overlay
     animation: none
+
+component
+  > div.tablet-big-strip
+    display: flex
+    column-gap: 0.55em
+    padding: 0.45em 0.9em 0
+    &.hidden
+      display: none
+    > button
+      min-height: 3.8rem
+      font-size: 1.05em
+      background: linear-gradient(hsl(145, 42%, 30%), hsl(145, 46%, 20%))
+      color: white
+
+.tablet-help-overlay
+  .tablet-tier2-card
+    width: min(96vw, 62rem)
+    .tablet-tier2-button
+      display: block
+      width: 100%
+      min-height: 3.2rem
+      margin-bottom: 0.45rem
+      padding: 0 1rem
+      text-align: left
+      border-radius: 0.85rem
+      border: 1px solid rgba(255, 255, 255, 0.16)
+      background: rgba(255, 255, 255, 0.07)
+      color: white
+      font-size: 1.05rem
+      &.active
+        background: hsl(145, 48%, 32%)
+    .tablet-tier2-row
+      display: flex
+      column-gap: 0.5rem
+      margin-bottom: 0.6rem
+      > .tablet-tier2-button
+        flex: 1 0 0
+        text-align: center
+    .tablet-step-grid
+      display: grid
+      grid-template-columns: 6.5rem repeat(16, minmax(2.6rem, 1fr))
+      column-gap: 0.3rem
+      row-gap: 0.3rem
+      margin-bottom: 0.7rem
+      .tablet-step-row-label
+        align-self: center
+        font-size: 0.95rem
+        opacity: 0.85
+      .tablet-step-cell
+        min-height: 3.4rem
+        border-radius: 0.6rem
+        border: 1px solid rgba(255, 255, 255, 0.18)
+        background: rgba(255, 255, 255, 0.06)
+        color: white
+        font-size: 0.8rem
+        &.beat
+          border-color: hsla(145, 60%, 65%, 0.55)
+        &.on
+          background: linear-gradient(hsl(145, 52%, 40%), hsl(145, 55%, 27%))
