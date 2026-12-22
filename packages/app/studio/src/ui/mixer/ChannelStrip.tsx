@@ -31,6 +31,7 @@ import {DeviceNavigation} from "./DeviceNavigation"
 import {PanelType} from "@/ui/workspace/PanelType"
 import {MiniPeakMeter} from "./MiniPeakMeter"
 import {RevampDeviceBox} from "@opendaw/studio-boxes"
+import {MixSoundBehaviour} from "@/ui/mixer/MixSoundBehaviour"
 
 const className = Html.adoptStyleSheet(css, "ChannelStrip")
 
@@ -184,20 +185,21 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
         const eq = chain.mapOr(effects => effects.adapters(), [])
             .map(entry => entry.box)
             .find(box => box instanceof RevampDeviceBox && box.label.getValue() !== "Air EQ") as RevampDeviceBox | undefined
-        const gains = eq !== undefined && eq.enabled.getValue()
+        const enabled = eq !== undefined && eq.enabled.getValue()
+        const gains = enabled
             ? [eq.lowShelf.gain.getValue(), eq.lowBell.gain.getValue(), eq.midBell.gain.getValue(),
                eq.highBell.gain.getValue(), eq.highShelf.gain.getValue()]
             : [0, 0, 0, 0, 0]
         const points = gains.map((gain, index) =>
             `${8 + index * 21},${38 - Math.max(-12, Math.min(12, gain)) / 12 * 30}`).join(" ")
-        const signature = points + String(eq !== undefined)
+        const signature = MixSoundBehaviour.eqVisualSignature(points, eq !== undefined, enabled)
         if (eqVisual.dataset.signature === signature) {return}
         eqVisual.dataset.signature = signature
         eqVisual.innerHTML = `<svg viewBox="0 0 100 84" style="width:100%;height:84px;display:block">` +
             `<rect width="100" height="84" rx="6" fill="hsl(140,20%,10%)"/>` +
             `<line x1="4" y1="38" x2="96" y2="38" stroke="rgba(255,255,255,0.25)"/>` +
-            `<polyline fill="none" stroke="hsl(145,65%,55%)" stroke-width="2.5" points="${points}"/>` +
-            `<text x="50" y="78" fill="rgba(255,255,255,0.7)" font-size="9" text-anchor="middle">EQ · tap to edit</text></svg>`
+            `<polyline fill="none" stroke="${enabled ? "hsl(145,65%,55%)" : "rgba(255,255,255,0.35)"}" stroke-width="2.5" points="${points}"/>` +
+            `<text x="50" y="78" fill="rgba(255,255,255,0.7)" font-size="9" text-anchor="middle">${MixSoundBehaviour.eqVisualLabel(eq !== undefined, enabled)}</text></svg>`
     }
     drawEqVisual()
     const eqTimer = window.setInterval(drawEqVisual, 1200)
@@ -230,10 +232,13 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
     eqVisual.addEventListener("keydown", event => {
         if (event.key === "Enter" || event.key === " ") {event.preventDefault(); openEq()}
     })
+    const stripSymbol: HTMLElement = <div className="strip-symbol" aria-hidden="true">
+        {TabletBehaviour.instrumentIcon(adapter.input.label.unwrapOrElse(isOutput ? "Output" : "Track"))}
+    </div>
     const element: HTMLElement = (
         <div className={classList + (isOutput ? " output-strip" : "")} data-drag>
             <div className="unit-line"/>
-            {!compact && <div className="strip-symbol" aria-hidden="true">{TabletBehaviour.instrumentIcon(adapter.input.label.unwrapOrElse(isOutput ? "Output" : "Track"))}</div>}
+            {!compact && stripSymbol}
             {!compact && eqVisual}
             {!compact && (
                 <Frag>
@@ -321,10 +326,19 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
                 DebugMenus.debugBox(adapter.box, false)
             )
         }),
-        adapter.input.catchupAndSubscribeLabelChange(option => inputLabel.value = option.unwrapOrElse("No Input")),
+        adapter.input.catchupAndSubscribeLabelChange(option => {
+            inputLabel.value = option.unwrapOrElse("No Input")
+            stripSymbol.textContent = TabletBehaviour.instrumentIcon(
+                option.unwrapOrElse(isOutput ? "Output" : "Track"))
+        }),
         Events.subscribe(inputElement, "click", () =>
             adapter.input.adapter().ifSome(input => DeviceNavigation.reveal(service, adapter, input))),
-        service.subscribeSignal(() => permanentPeak = Number.NEGATIVE_INFINITY, "reset-peaks"),
+        service.subscribeSignal(() => {
+            permanentPeak = Number.NEGATIVE_INFINITY
+            maxPeakLabel.textContent = "-∞"
+            maxPeakLabel.classList.add("valid")
+            maxPeakLabel.classList.remove("clipping")
+        }, "reset-peaks"),
         Events.subscribe(maxPeakLabel, "pointerdown", (event) => {
             service.resetPeaks()
             event.stopPropagation()

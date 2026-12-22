@@ -11,6 +11,7 @@ import {MenuItems} from "@/ui/devices/menu-items"
 import {DebugMenus} from "@/ui/menu/debug"
 import {TextScroller} from "@/ui/TextScroller"
 import {DeviceNavigation} from "@/ui/mixer/DeviceNavigation"
+import {MixSoundBehaviour} from "@/ui/mixer/MixSoundBehaviour"
 
 const className = Html.adoptStyleSheet(css, "MixerDeviceCell")
 
@@ -40,7 +41,8 @@ export const MixerDeviceCell = ({lifecycle, service, unit, adapter, frozen}: Con
     let dragged = false
     lifecycle.ownAll(
         enabledField.catchupAndSubscribe(owner => element.classList.toggle("enabled", owner.getValue())),
-        labelField.catchupAndSubscribe(owner => label.textContent = owner.getValue()),
+        labelField.catchupAndSubscribe(owner =>
+            label.textContent = label.title = MixSoundBehaviour.deviceLabel(owner.getValue(), adapter.box.name)),
         frozen.catchupAndSubscribe(owner => {
             const isFrozen = owner.getValue()
             element.classList.toggle("frozen", isFrozen)

@@ -46,6 +46,7 @@ import {Surface} from "@/ui/surface/Surface"
 import {NoteEditorShortcuts} from "@/ui/shortcuts/NoteEditorShortcuts"
 import {NoteDrawDefaults} from "@/ui/timeline/editors/notes/NoteDrawDefaults.ts"
 import {ContentEditorShortcuts} from "@/ui/shortcuts/ContentEditorShortcuts"
+import {TabletBehaviour} from "@/ui/TabletBehaviour"
 
 const className = Html.adoptStyleSheet(css, "PitchEditor")
 
@@ -223,8 +224,8 @@ export const PitchEditor = ({
                 const rect = canvas.getBoundingClientRect()
                 const clientX = event.clientX - rect.left
                 const clientY = event.clientY - rect.top
-                const pulse = snapping.floor(range.xToUnit(clientX)) - reader.offset
-                const pitch = positioner.yToPitch(clientY)
+                const pulse = TabletBehaviour.editorNotePulse(snapping.floor(range.xToUnit(clientX)) - reader.offset)
+                const pitch = TabletBehaviour.editorNotePitch(positioner.yToPitch(clientY))
                 const absolutePulse = reader.position + pulse
                 const duration = NoteDrawDefaults.durationOr(snapping.value(absolutePulse))
                 const velocity = NoteDrawDefaults.velocity
@@ -258,8 +259,9 @@ export const PitchEditor = ({
             const startY = event.clientY
             const started = performance.now()
             const target = capturing.captureEvent(event)
-            const longPress = {fired: false}
+            const longPress = {fired: false, moved: 0, pointers: 1}
             const timer = window.setTimeout(() => {
+                if (!TabletBehaviour.longPressDeleteAllowed(longPress.moved, longPress.pointers)) {return}
                 longPress.fired = true
                 if (isNotNull(target) && target.type !== "loop-duration") {
                     editing.modify(() => target.event.box.delete())
@@ -267,17 +269,31 @@ export const PitchEditor = ({
             }, 550)
             const cleanup = (): void => {
                 window.clearTimeout(timer)
-                canvas.removeEventListener("pointerup", onUp)
-                canvas.removeEventListener("pointercancel", cleanup)
+                window.removeEventListener("pointerup", onUp)
+                window.removeEventListener("pointercancel", onCancel)
+                window.removeEventListener("pointermove", onMove)
+                window.removeEventListener("pointerdown", onSecondPointer)
+            }
+            const onMove = (move: PointerEvent): void => {
+                if (move.pointerId !== event.pointerId) {return}
+                longPress.moved = Math.max(longPress.moved, Math.hypot(move.clientX - startX, move.clientY - startY))
+                if (longPress.moved > 12) {window.clearTimeout(timer)}
+            }
+            const onSecondPointer = (down: PointerEvent): void => {
+                if (down.pointerId !== event.pointerId) {longPress.pointers += 1; window.clearTimeout(timer)}
+            }
+            const onCancel = (cancel: PointerEvent): void => {
+                if (cancel.pointerId === event.pointerId) {cleanup()}
             }
             const onUp = (up: PointerEvent): void => {
+                if (up.pointerId !== event.pointerId) {return}
                 cleanup()
                 if (longPress.fired || performance.now() - started > 400) {return}
                 if (Math.hypot(up.clientX - startX, up.clientY - startY) > 12) {return}
                 if (isNull(target)) {
                     const rect = canvas.getBoundingClientRect()
-                    const pulse = snapping.floor(range.xToUnit(up.clientX - rect.left)) - reader.offset
-                    const pitch = positioner.yToPitch(up.clientY - rect.top)
+                    const pulse = TabletBehaviour.editorNotePulse(snapping.floor(range.xToUnit(up.clientX - rect.left)) - reader.offset)
+                    const pitch = TabletBehaviour.editorNotePitch(positioner.yToPitch(up.clientY - rect.top))
                     const duration = NoteDrawDefaults.durationOr(snapping.value(reader.position + pulse))
                     const velocity = NoteDrawDefaults.velocity
                     editing.modify(() => {
@@ -299,8 +315,10 @@ export const PitchEditor = ({
                     auditionNote(target.event.pitch, target.event.duration, target.event.velocity)
                 }
             }
-            canvas.addEventListener("pointerup", onUp)
-            canvas.addEventListener("pointercancel", cleanup)
+            window.addEventListener("pointerup", onUp)
+            window.addEventListener("pointercancel", onCancel)
+            window.addEventListener("pointermove", onMove)
+            window.addEventListener("pointerdown", onSecondPointer)
         }),
         Dragging.attach(canvas, (event: PointerEvent) => {
             const target: Nullable<PitchCaptureTarget> = capturing.captureEvent(event)

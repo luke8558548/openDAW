@@ -103,6 +103,12 @@ component
 @media (pointer: coarse)
   component
     > div.channel-strips-wrapper
+      overflow-x: auto
+      overflow-y: hidden
+      scrollbar-width: none
+      touch-action: pan-x pan-y
+      &::-webkit-scrollbar
+        display: none
       > div.channel-strips
         grid-template-rows: var(--group-rail-height, 0px) auto auto auto auto auto auto auto auto 3.4rem 1fr auto
         > div.headers h5

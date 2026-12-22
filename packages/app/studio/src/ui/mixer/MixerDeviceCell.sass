@@ -51,3 +51,29 @@ component
 
     > div.led
       cursor: default
+
+@media (pointer: coarse)
+  component
+    > span.label
+      font-size: 13px
+    > div.led
+      flex: 0 0 26px
+      height: 100%
+      min-height: 26px
+      border-radius: 0
+      background-color: transparent
+      position: relative
+      &::after
+        content: ""
+        position: absolute
+        left: 50%
+        top: 50%
+        width: 9px
+        height: 9px
+        margin: -5px 0 0 -5px
+        border-radius: 50%
+        background-color: rgba(white, 0.16)
+    &.enabled > div.led
+      background-color: transparent
+      &::after
+        background-color: currentColor

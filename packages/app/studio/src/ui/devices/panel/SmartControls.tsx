@@ -15,6 +15,7 @@ import {EffectFactories, Project, ProjectProfile} from "@opendaw/studio-core"
 import {RuntimeNotifier} from "@opendaw/lib-std"
 import {DeviceNavigation} from "@/ui/mixer/DeviceNavigation"
 import {TabletBehaviour} from "@/ui/TabletBehaviour"
+import {MixSoundBehaviour} from "@/ui/mixer/MixSoundBehaviour"
 
 const className = Html.adoptStyleSheet(css, "SmartControls")
 
@@ -59,7 +60,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         makeMacro("punch", "Punch", "76-style squash", 0, 1),
         makeMacro("warmth", "Warmth", "Opto glow", 0, 1),
         makeMacro("air", "Air", "Silky top", 0, 1),
-        makeMacro("volume", "Volume", "Level", -36, 6),
+        makeMacro("volume", "Volume", "Level", -96, 6),
         makeMacro("pan", "Pan", "L–R", -1, 1)
     ]
     const macroOf = (key: MacroKey): Macro => macros.find(macro => macro.key === key) ?? macros[0]
@@ -146,18 +147,23 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             </div>
         </div>
     )
-    const context = (): Optional<{project: Project, host: DeviceHost}> => {
+    const context = (adopt: boolean = false): Optional<{project: Project, host: DeviceHost}> => {
         const profile = service.projectProfileService.getValue()
         if (profile.isEmpty()) {return undefined}
         const {project} = profile.unwrap()
         const editing = project.userEditingManager.audioUnit.get()
-        // Pass 49: never silently do nothing - fall back to the selected
-        // track, then the first real track, and make it the editing track.
-        const fallback = project.audioUnitSelection.selected().at(0)
-            ?? project.rootBoxAdapter.audioUnits.adapters().find(adapter => !adapter.isOutput)?.box
+        // Pass 49/81: fall back to the selected track, then the first real
+        // track (never the output), but only adopt it as the editing track
+        // on an actual edit - reads must not fight a deliberate deselect.
+        const units = project.rootBoxAdapter.audioUnits.adapters()
+        const selected = project.audioUnitSelection.selected().at(0)
+        const fallbackIndex = MixSoundBehaviour.fallbackTrackIndex(
+            units.map(adapter => adapter.isOutput),
+            isDefined(selected) ? units.findIndex(adapter => adapter.box === selected) : -1)
+        const fallback = fallbackIndex >= 0 ? units[fallbackIndex].box : undefined
         const box = editing.nonEmpty() ? editing.unwrap().box : fallback
         if (!isDefined(box)) {return undefined}
-        if (editing.isEmpty()) {project.userEditingManager.audioUnit.editIfDifferent(project.boxAdapters.adapterFor(box, Devices.isHost).audioUnitBoxAdapter().box.editing)}
+        if (adopt && editing.isEmpty()) {project.userEditingManager.audioUnit.editIfDifferent(project.boxAdapters.adapterFor(box, Devices.isHost).audioUnitBoxAdapter().box.editing)}
         const host = project.boxAdapters.adapterFor(box, Devices.isHost)
         return host.isAudioUnit ? {project, host} : undefined
     }
@@ -230,6 +236,10 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             const gain = isDefined(eq) && eq.enabled.getValue() ? eq[band.key].gain.getValue() : 0
             return {x: freqToX(freq), y: gainToY(gain), freq, gain, label: band.label}
         })
+        const signature = points.map(pt => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(" ")
+            + `|${eqState.selected}|${isDefined(eq) ? eq.enabled.getValue() : "none"}`
+        if (eqSvg.dataset.signature === signature) {return}
+        eqSvg.dataset.signature = signature
         eqSvg.innerHTML =
             `<rect x="0" y="0" width="320" height="190" rx="10" fill="hsl(140,20%,10%)"/>` +
             [40, 100, 300, 1000, 3000, 10000].map(freq =>
@@ -245,7 +255,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         eqReadout.textContent = `${sel.label}: ${sel.freq >= 1000 ? `${(sel.freq / 1000).toFixed(1)}kHz` : `${Math.round(sel.freq)}Hz`}, ${sel.gain >= 0 ? "+" : ""}${sel.gain.toFixed(1)}dB — drag dot or use fine buttons`
     }
     const setBand = (index: number, freq: number, gain: number): void => {
-        const current = context()
+        const current = context(true)
         if (!isDefined(current)) {return}
         current.project.editing.modify(() => {
         const eq = eqBox(true)
@@ -297,7 +307,13 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
     eqSvg.addEventListener("pointercancel", endEqDrag)
     eqSection.querySelectorAll<HTMLButtonElement>("[data-eq]").forEach(button =>
         button.addEventListener("click", () => {
-            const current = context()
+            if ((button.dataset.eq === "wide" || button.dataset.eq === "narrow")
+                && !MixSoundBehaviour.eqBandHasWidth(eqState.selected)) {
+                RuntimeNotifier.notify({icon: "Info",
+                    message: `${eqBands[eqState.selected].label} is a shelf - Wide/Narrow applies to Low Mid, Mid and High Mid. Tap dot 2, 3 or 4 first.`})
+                return
+            }
+            const current = context(true)
             if (!isDefined(current)) {return}
             current.project.editing.modify(() => {
             const eq = eqBox(true)
@@ -419,7 +435,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
     // Pass 61: a drag is ONE undo step - modify(..., false) while moving,
     // mark() when the finger lifts (same pattern as the volume slider).
     const applyMacro = (key: MacroKey, amount: number, create: boolean = true, mark: boolean = true): void => {
-        const current = context()
+        const current = context(true)
         if (!isDefined(current)) {
             RuntimeNotifier.notify({icon: "Info", message: "Select a track first, then tap a channel strip preset."})
             return
@@ -433,7 +449,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
     }
 
     const applyMacros = (values: Readonly<Record<string, number>>, mark: boolean): void => {
-        const current = context()
+        const current = context(true)
         if (!isDefined(current)) {
             RuntimeNotifier.notify({icon: "Info", message: "Select a track first, then use Morph."})
             return
@@ -448,7 +464,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
     }
     const markUndoStep = (): void => {context()?.project.editing.mark()}
     const inOneUndoStep = (action: () => void): void => {
-        const current = context()
+        const current = context(true)
         if (!isDefined(current)) {
             RuntimeNotifier.notify({icon: "Info", message: "Select a track first, then tap a channel strip preset."})
             return
@@ -599,10 +615,27 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
     }
     window.addEventListener("tablet-mic", onMic)
     lifecycle.own({terminate: () => window.removeEventListener("tablet-mic", onMic)})
+    const wheelSnapshot: {pitch?: Record<string, number>, mod?: Record<string, number>} = {}
     const onWheel = (event: Event): void => {
         const detail = (event as CustomEvent<{kind: string, value: number}>).detail
         if (!isDefined(detail)) {return}
-        if (detail.kind === "pitch") {applyMacros({tone: detail.value, air: Math.max(0, detail.value)}, false)}
+        const kind = detail.kind === "pitch" ? "pitch" : "mod"
+        const action = MixSoundBehaviour.wheelAction(isDefined(wheelSnapshot[kind]), detail.value)
+        if (action === "ignore") {return}
+        if (action === "restore") {
+            const snapshot = wheelSnapshot[kind]
+            wheelSnapshot[kind] = undefined
+            if (isDefined(snapshot)) {applyMacros(snapshot, true)}
+            refresh()
+            return
+        }
+        if (action === "snapshot") {
+            wheelSnapshot[kind] = kind === "pitch"
+                ? {tone: readMacro("tone"), air: readMacro("air")}
+                : {echo: readMacro("echo"), space: readMacro("space")}
+            context()?.project.editing.mark()
+        }
+        if (kind === "pitch") {applyMacros({tone: detail.value, air: Math.max(0, detail.value)}, false)}
         else {applyMacros({echo: detail.value * 0.7, space: detail.value * 0.6}, false)}
         refresh()
     }
@@ -647,7 +680,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                 return isDefined(eq) && eq.enabled.getValue() ? clamp(eq.highShelf.gain.getValue() / 8, 0, 1) : 0
             }
             case "volume":
-                return clamp(unit.volume.getValue(), -36, 6)
+                return clamp(unit.volume.getValue(), -96, 6)
             case "pan":
                 return clamp(unit.panning.getValue(), -1, 1)
         }
@@ -697,25 +730,28 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         const pluginRow = element.querySelector<HTMLElement>("[data-plugin-buttons]")
         if (isDefined(pluginRow)) {
             const signature = current.host.audioEffects.mapOr(chain => chain.adapters(), [])
-                .map(entry => entry.uuid.toString()).join("|")
-                + (current.host.audioUnitBoxAdapter().input.adapter().mapOr(input => input.uuid.toString(), ""))
+                .map(entry => `${entry.uuid.toString()}:${(entry.box as any).label.getValue()}`).join("|")
+                + (current.host.audioUnitBoxAdapter().input.adapter()
+                    .mapOr(input => `${input.uuid.toString()}:${input.labelField.getValue()}`, ""))
             if (pluginRow.dataset.signature !== signature) {
                 pluginRow.dataset.signature = signature
                 pluginRow.replaceChildren()
-                const addPlugin = (label: string, device: any): void => {
+                const addPlugin = (label: string, device: any, kind: "instrument" | "effect"): void => {
                     const button = document.createElement("button")
                     button.className = "region-button"
                     button.textContent = `Open ${label} plugin`
                     button.onclick = () => {
-                        window.dispatchEvent(new CustomEvent("tablet-open-instrument"))
+                        if (MixSoundBehaviour.pluginButtonOpensWindow(kind)) {
+                            window.dispatchEvent(new CustomEvent("tablet-open-instrument"))
+                        }
                         DeviceNavigation.reveal(service, current.host.audioUnitBoxAdapter(), device)
                     }
                     pluginRow.append(button)
                 }
                 current.host.audioUnitBoxAdapter().input.adapter().ifSome(input =>
-                    addPlugin(input.labelField.getValue().length > 0 ? input.labelField.getValue() : "Instrument", input))
+                    addPlugin(MixSoundBehaviour.deviceLabel(input.labelField.getValue(), "Instrument"), input, "instrument"))
                 current.host.audioEffects.ifSome(chain => chain.adapters().forEach(entry =>
-                    addPlugin((entry.box as any).label.getValue().length > 0 ? (entry.box as any).label.getValue() : entry.box.name.replace("DeviceBox", ""), entry)))
+                    addPlugin(MixSoundBehaviour.deviceLabel((entry.box as any).label.getValue(), entry.box.name), entry, "effect")))
                 if (pluginRow.childElementCount === 0) {
                     pluginRow.textContent = "No plugins yet - use Add plugin below."
                 }
@@ -779,6 +815,10 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         applyMacro("body", 0, false)
         applyMacro("air", 0, false)
         applyMacro("pan", 0)
+        morphWood.morph = 0
+        morphWood.wood = 0.5
+        if (isDefined(morphWood.morphInput)) {morphWood.morphInput.valueAsNumber = 0}
+        if (isDefined(morphWood.woodInput)) {morphWood.woodInput.valueAsNumber = 0.5}
         refresh()
     })))
     stripButtons.forEach(button => lifecycle.own(Events.subscribe(button, "click", () => inOneUndoStep(() => {

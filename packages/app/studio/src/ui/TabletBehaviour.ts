@@ -691,6 +691,15 @@ export namespace TabletBehaviour {
     // Cancelling a preview must release notes already sounding, not just timers
     export const previewStopPitches = (sounding: ReadonlyArray<number>): ReadonlyArray<number> =>
         [...new Set(sounding)]
+    // Edit audit: a drag is never a long-press delete, and tap-created notes stay in range
+    export const longPressDeleteAllowed = (movedPx: number, activePointers: number): boolean =>
+        movedPx <= 12 && activePointers === 1
+    export const editorNotePulse = (pulse: number): number => Math.max(0, Math.round(pulse))
+    export const editorNotePitch = (pitch: number): number => Math.min(127, Math.max(0, Math.round(pitch)))
+    // Library audit: Add with nothing selected stays open; a second Add tap waits
+    export const libraryApproveAction = (hasSelection: boolean, approving: boolean):
+        "approve" | "select-first" | "wait" =>
+        approving ? "wait" : hasSelection ? "approve" : "select-first"
     // Pass 68: first 10 seconds - one tap lands on a playable surface,
     // cycle on, Capture listening (MIDI capture is always-on in engine)
     export const startPlan = (focus: string): {surface: "keyboard" | "pads", action: string} =>

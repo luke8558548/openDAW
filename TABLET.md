@@ -847,3 +847,39 @@ and green active states kept). Tests: TabletBehaviour 51/51 + TrackColours
 2/2; tsc clean in touched files (62 pre-existing elsewhere); view-bar sass
 compiles. Luke test: Play (purple, Tracks unlights), close Keyboard from its
 row, tap Play again (reopens); Sound likewise; Keep that at far right.
+
+Pass 81 (2026-12-23, feature freeze - Mix + Sound audit vs dark-pro
+reference): Mix - orphan send menu no longer crashes (Remove Send with no
+target), new send index never duplicates after a removal, strip symbol row
+keeps grid alignment on fine pointers and follows renames, EQ visual says
+tap to add / EQ off / tap to edit and redraws on enable toggle, peak label
+actually resets, mastering panel rapid-toggle race and missing-output
+overlap fixed, mixer swipes sideways on touch, device cells show a plain
+name when unlabelled with a real LED tap target and readable label, Add
+device is keyboard/aria reachable, output selector is touch-sized,
+Inspector insert-device slots are 44px and labelled.
+Sound - plugin window Close button works (drag capture no longer steals
+the tap), open-instrument event opens instead of toggling shut, window
+closes on track/profile change and on panel teardown instead of going
+stale/orphaned, drag keeps the header on screen, preset/mic choices show
+active, Space/Pedal sliders stay in sync, stored Velocity 0 stays 0;
+SmartControls reads no longer adopt a track (only real edits do, never the
+output as fallback), Open <effect> plugin no longer opens the instrument
+window, plugin buttons follow renames, EQ graph stops timer redraws when
+unchanged, Wide/Narrow on a shelf explains instead of silently enabling
+EQ, Reset also resets Morph/wood, pitch/mod wheels snapshot and restore
+Tone/Air/Echo/Space instead of wiping strip settings, Volume macro covers
+-96..+6 so it never jumps. Tests: MixSoundBehaviour 9/9 + TabletBehaviour
+56/56; tsc clean in touched files (62 pre-existing elsewhere); mixer sass
+compiles. Luke test: Mix swipe sideways, tap LED on a device cell, EQ
+off/add labels, remove a send whose bus was deleted; Sound open plugin
+window, Close it, reopen, switch track (window closes), Open EQ plugin
+(no instrument window), pitch bend then release (Tone/Air back as set).
+
+Pass 81 (2026-12-23, feature freeze, Edit/Library + Mix/Sound audit):
+Edit long-press delete no longer fires mid-drag/pinch; note create clamped;
+Typing Keys releases on blur/teardown; silent no-ops explain. Library Add
+with nothing selected stays open, double-Add guarded, Sample waits for load
+and stops on Add/close, opens clean on Start here. Mix/Sound audit fixes +
+MixSoundBehaviour tests. Tests: targeted 90/90, full suite 665 passed
+(3 files fail loading unbuilt studio-scripting, pre-existing).

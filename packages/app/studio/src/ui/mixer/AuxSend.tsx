@@ -12,6 +12,7 @@ import {IconCartridge} from "@/ui/components/Icon.tsx"
 import {SnapCenter} from "@/ui/configs.ts"
 import {Html} from "@opendaw/lib-dom"
 import {AutomationControl} from "@/ui/components/AutomationControl"
+import {MixSoundBehaviour} from "@/ui/mixer/MixSoundBehaviour"
 
 const className = Html.adoptStyleSheet(css, "AuxSend")
 
@@ -107,7 +108,8 @@ export const AuxSend = ({lifecycle, project, audioUnitAdapter, adapter}: Constru
                             item("Post Fader", AudioSendRouting.Post)
                         )
                     }))
-                .addMenuItem(MenuItem.default({label: `Remove Send '${adapter.targetBus.labelField.getValue()}'`})
+                .addMenuItem(MenuItem.default({label: MixSoundBehaviour.removeSendLabel(
+                        adapter.optTargetBus.mapOr(bus => bus.labelField.getValue(), undefined))})
                     .setTriggerProcedure(() => editing.modify(() => adapter.delete()))))}
                         style={{flex: "0 1 auto"}}
                         pointer>

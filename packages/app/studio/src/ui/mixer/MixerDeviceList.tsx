@@ -36,14 +36,20 @@ export const MixerDeviceList = ({lifecycle, service, unit, kind, collapsed}: Con
     const scroll: HTMLElement = <div className="scroll"/>
     const scrollModel = new ScrollModel()
     const count: HTMLElement = <div className="count"/>
+    const openAdd = (): void => {
+        if (frozen.getValue()) {return}
+        project.userEditingManager.audioUnit.editIfDifferent(unit.box.editing)
+        DeviceDialog.open(service, {
+            type: "insert", host: unit, accepts: kind, index: chain.mapOr(collection => collection.adapters().length, 0)
+        })
+    }
     const add: HTMLElement = (
-        <div className="add" onclick={() => {
-            if (frozen.getValue()) {return}
-            project.userEditingManager.audioUnit.editIfDifferent(unit.box.editing)
-            DeviceDialog.open(service, {
-                type: "insert", host: unit, accepts: kind, index: chain.mapOr(collection => collection.adapters().length, 0)
-            })
-        }}>
+        <div className="add" role="button" tabIndex={0}
+             aria-label={kind === "midi" ? "Add MIDI Effect" : "Add Audio Effect"}
+             onclick={openAdd}
+             onkeydown={(event: KeyboardEvent) => {
+                 if (event.key === "Enter" || event.key === " ") {event.preventDefault(); openAdd()}
+             }}>
             <Icon symbol={IconSymbol.Add}/>
         </div>
     )

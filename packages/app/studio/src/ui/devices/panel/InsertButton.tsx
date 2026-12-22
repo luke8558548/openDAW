@@ -8,7 +8,11 @@ import {Icon} from "@/ui/components/Icon"
 const className = Html.adoptStyleSheet(css, "InsertButton")
 
 export const InsertButton = ({onClick}: { onClick: Exec }): HTMLElement => (
-    <div className={className} title="Add a device here" onclick={onClick}>
+    <div className={className} title="Add a device here" role="button" tabIndex={0}
+         aria-label="Add a device here" onclick={onClick}
+         onkeydown={(event: KeyboardEvent) => {
+             if (event.key === "Enter" || event.key === " ") {event.preventDefault(); onClick()}
+         }}>
         <Icon symbol={IconSymbol.Add}/>
     </div>
 )

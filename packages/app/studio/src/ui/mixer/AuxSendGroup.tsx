@@ -21,6 +21,7 @@ import {showNewAudioBusOrAuxDialog} from "@/ui/dialogs.tsx"
 import {Html} from "@opendaw/lib-dom"
 import {Checkbox} from "@/ui/components/Checkbox"
 import {TextTooltip} from "@/ui/surface/TextTooltip"
+import {MixSoundBehaviour} from "@/ui/mixer/MixSoundBehaviour"
 
 const className = Html.adoptStyleSheet(css, "AuxSendGroup")
 
@@ -83,7 +84,7 @@ export const AuxSendGroup = ({lifecycle, project, audioUnitAdapter, mastering}: 
                         box.routing.setValue(AudioSendRouting.Post)
                         box.sendGain.setValue(-6.0)
                         box.targetBus.refer(auxSendAdapter.box.input)
-                        box.index.setValue(currentAuxSends.length)
+                        box.index.setValue(MixSoundBehaviour.nextSendIndex(currentAuxSends.map(send => send.indexField.getValue())))
                     })
                 }, true)))
             parent
@@ -103,7 +104,7 @@ export const AuxSendGroup = ({lifecycle, project, audioUnitAdapter, mastering}: 
                                 box.targetBus.refer(audioBusBox.input)
                                 box.routing.setValue(AudioSendRouting.Post)
                                 box.sendGain.setValue(-6.0)
-                                box.index.setValue(currentAuxSends.length)
+                                box.index.setValue(MixSoundBehaviour.nextSendIndex(currentAuxSends.map(send => send.indexField.getValue())))
                             })
                         })
                     }, IconSymbol.Effects)))

@@ -53,6 +53,7 @@ import {DeviceDialog} from "@/ui/browse/DeviceDialog"
 import {DeviceSlot} from "@/ui/browse/DeviceSlot"
 import {SmartControls} from "@/ui/devices/panel/SmartControls"
 import {TabletBehaviour} from "@/ui/TabletBehaviour"
+import {MixSoundBehaviour} from "@/ui/mixer/MixSoundBehaviour"
 
 const className = Html.adoptStyleSheet(css, "DevicePanel")
 
@@ -117,6 +118,8 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             {section("Add plugin", "effects", audioEffectsContainer)}
         </div>
     )
+    let closePluginWindow: () => void = () => {}
+    let pluginTrackKey = ""
     if (coarsePointer) {
         // Pass 54: floating VST-style window. The live instrument editor
         // (real Surge/OB-Xf GUI, or sampled instrument editor) moves into
@@ -131,10 +134,15 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             instrumentSection.append(instrumentContainer)
             pluginWindow.remove()
             pluginWindow = undefined
+            pluginTrackKey = ""
             openButton.textContent = "Open instrument plugin"
         }
+        closePluginWindow = closeWindow
         const openWindow = (): void => {
-            if (pluginWindow !== undefined) {closeWindow(); return}
+            if (pluginWindow !== undefined) {return}
+            pluginTrackKey = service.hasProfile
+                ? service.project.userEditingManager.audioUnit.get()
+                    .map(unit => unit.box.address.toString()).unwrapOrElse("") : ""
             const label = service.hasProfile
                 ? service.project.userEditingManager.audioUnit.get()
                     .map(unit => service.project.boxAdapters.adapterFor(unit.box, Devices.isHost).audioUnitBoxAdapter().label).unwrapOrElse("Instrument") : "Instrument"
@@ -159,15 +167,20 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             head.append(title, kindLabel, close)
             let drag: {x: number, y: number, left: number, top: number} | undefined
             head.onpointerdown = event => {
+                if (event.target instanceof Element && event.target.closest("button") !== null) {return}
                 drag = {x: event.clientX, y: event.clientY, left: win.offsetLeft, top: win.offsetTop}
                 head.setPointerCapture(event.pointerId)
             }
             head.onpointermove = event => {
                 if (drag === undefined) {return}
-                win.style.left = `${Math.max(0, drag.left + event.clientX - drag.x)}px`
-                win.style.top = `${Math.max(0, drag.top + event.clientY - drag.y)}px`
+                const clamped = MixSoundBehaviour.clampPluginWindow(
+                    drag.left + event.clientX - drag.x, drag.top + event.clientY - drag.y,
+                    window.innerWidth, window.innerHeight)
+                win.style.left = `${clamped.left}px`
+                win.style.top = `${clamped.top}px`
             }
             head.onpointerup = () => {drag = undefined}
+            head.onpointercancel = () => {drag = undefined}
             const presets = document.createElement("div")
             presets.style.cssText = "display:flex;gap:10px;overflow-x:auto;padding:0 18px 12px"
             const presetSearch = document.createElement("input")
@@ -181,14 +194,21 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
                 chip.textContent = preset
                 chip.style.cssText = "font-size:18px;padding:10px 16px;border-radius:999px;white-space:nowrap"
                 chip.onclick = () => {
-                    presets.querySelectorAll("button").forEach(b => b.classList.remove("active"))
+                    presets.querySelectorAll("button").forEach(b => {
+                        b.classList.remove("active")
+                        ;(b as HTMLElement).style.background = ""
+                        ;(b as HTMLElement).style.color = ""
+                    })
                     chip.classList.add("active")
+                    chip.style.background = "hsl(145,55%,42%)"
+                    chip.style.color = "white"
                     window.dispatchEvent(new CustomEvent("tablet-preset", {detail: {label, preset}}))
                 }
                 presets.append(chip)
             })
             const controls = document.createElement("div")
             controls.style.cssText = "display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:0 18px 14px"
+            const windowSliders: Array<{macroName: string, slider: HTMLInputElement}> = []
             TabletBehaviour.windowControls.forEach(name => {
                 const wrap = document.createElement("label")
                 wrap.style.cssText = "display:flex;flex-direction:column;gap:6px;font-size:17px"
@@ -209,14 +229,21 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
                     return found
                 }
                 const current = macroInput()
+                slider.setAttribute("aria-label", name)
+                windowSliders.push({macroName, slider})
                 slider.value = String(Math.round(100 * (name === "Velocity"
-                    ? Math.min(1, Math.max(0, parseFloat(
-                        localStorage.getItem("tablet-velocity-curve") ?? "0.5") || 0.5))
+                    ? MixSoundBehaviour.storedUnitValue(
+                        localStorage.getItem("tablet-velocity-curve"), 0.5)
                     : current === null ? 0.5
                     : macroName === "Tone" ? (current.valueAsNumber + 1) / 2
                     : Math.min(1, Math.max(0, current.valueAsNumber)))))
                 slider.oninput = () => {
                     const value = Number(slider.value) / 100
+                    windowSliders.forEach(entry => {
+                        if (entry.macroName === macroName && entry.slider !== slider) {
+                            entry.slider.value = slider.value
+                        }
+                    })
                     if (name === "Velocity") {localStorage.setItem("tablet-velocity-curve", String(value))}
                     const input = macroInput()
                     if (input !== null && name !== "Velocity") {
@@ -272,7 +299,15 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
                 const button = document.createElement("button")
                 button.textContent = mic
                 button.style.cssText = "font-size:18px;padding:10px 16px;border-radius:999px"
-                button.onclick = () => window.dispatchEvent(new CustomEvent("tablet-mic", {detail: {label, mic}}))
+                button.onclick = () => {
+                    micRow.querySelectorAll("button").forEach(other => {
+                        other.style.background = ""
+                        other.style.color = ""
+                    })
+                    button.style.background = "hsl(145,55%,42%)"
+                    button.style.color = "white"
+                    window.dispatchEvent(new CustomEvent("tablet-mic", {detail: {label, mic}}))
+                }
                 micRow.append(button)
             })
             const woodHint = document.createElement("div")
@@ -287,9 +322,14 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             pluginWindow = win
             openButton.textContent = "Close instrument plugin"
         }
-        openButton.onclick = openWindow
+        openButton.onclick = () => pluginWindow !== undefined ? closeWindow() : openWindow()
         instrumentSection.append(openButton)
-        window.addEventListener("tablet-open-instrument", openWindow)
+        const onOpenInstrument = (): void => openWindow()
+        window.addEventListener("tablet-open-instrument", onOpenInstrument)
+        lifecycle.own({terminate: () => {
+            window.removeEventListener("tablet-open-instrument", onOpenInstrument)
+            closeWindow()
+        }})
     }
     const devices: HTMLElement = (
         <div className="editors">
@@ -493,10 +533,14 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
     lifecycle.own(service.projectProfileService.catchupAndSubscribe((option: Option<ProjectProfile>) => {
             chainLifeTime.terminate()
             freezeLifecycle.terminate()
+            if (option.isEmpty()) {closePluginWindow()}
             option.ifSome(({project}) => {
                 freezeLifecycle.own(project.audioUnitFreeze.subscribe(() => updateFrozenState()))
-                project.userEditingManager.audioUnit.catchupAndSubscribe((target) => {
+                freezeLifecycle.own(project.userEditingManager.audioUnit.catchupAndSubscribe((target) => {
                     chainLifeTime.terminate()
+                    const trackKey = target.map(unit => unit.box.address.toString()).unwrapOrElse("")
+                    if (pluginTrackKey !== "" && trackKey !== pluginTrackKey) {closePluginWindow()}
+                    else if (pluginTrackKey === "" && trackKey !== "") {pluginTrackKey = trackKey}
                     if (target.isEmpty()) {return}
                     const editingBox = target.unwrap().box
                     const {deviceHost, instrument} = getContext(project, editingBox)
@@ -507,7 +551,7 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
                         host: deviceHost
                     }))
                     updateFrozenState()
-                })
+                }))
             })
         })
     )

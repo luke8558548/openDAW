@@ -8,6 +8,7 @@ import {
     Lifecycle,
     panic,
     Procedure,
+    RuntimeNotifier,
     Terminable,
     Terminator,
     UUID
@@ -189,20 +190,32 @@ export const NoteEditor =
                 typingKeys.held.clear()
             }
         }
+        const releaseTypingKeys = (): void => {
+            typingKeys.held.forEach(pitch =>
+                captureRef.current.notify(NoteSignal.off(captureRef.current.uuid, pitch)))
+            typingKeys.held.clear()
+        }
         lifecycle.ownAll(
             (() => {
                 window.addEventListener("keydown", onTypingKey, true)
                 window.addEventListener("keyup", onTypingKey, true)
+                window.addEventListener("blur", releaseTypingKeys)
                 return Terminable.create(() => {
                     window.removeEventListener("keydown", onTypingKey, true)
                     window.removeEventListener("keyup", onTypingKey, true)
+                    window.removeEventListener("blur", releaseTypingKeys)
+                    releaseTypingKeys()
                 })
             })()
         )
         const transformNotes = (transform: Procedure<NoteEventBoxAdapter>): void => {
             const selected = selection.selected()
             const targets = selected.length > 0 ? selected : [...reader.content.events.asArray()]
-            if (targets.length > 0) {editing.modify(() => targets.forEach(transform))}
+            if (targets.length === 0) {
+                RuntimeNotifier.notify({message: "No notes here yet - tap the grid to add one first.", icon: "Info"})
+                return
+            }
+            editing.modify(() => targets.forEach(transform))
         }
         const humaniseNotes = (): void => {
             const shifts = new Map<number, number>()
@@ -326,9 +339,11 @@ export const NoteEditor =
                         <button onclick={() => selection.select(...reader.content.events.asArray())}>Select all</button>
                         <button onclick={() => {
                             const selected = selection.selected()
-                            if (selected.length > 0) {
-                                editing.modify(() => selected.forEach(adapter => adapter.box.delete()))
+                            if (selected.length === 0) {
+                                RuntimeNotifier.notify({message: "Tap a note first, then Delete. Long-press deletes too.", icon: "Info"})
+                                return
                             }
+                            editing.modify(() => selected.forEach(adapter => adapter.box.delete()))
                         }}>Delete</button>
                         <button className="typing-keys" onclick={(event: MouseEvent) => toggleTypingKeys(event.currentTarget as HTMLButtonElement)}>Typing Keys: Off</button>
                         <button onclick={(event: MouseEvent) => {

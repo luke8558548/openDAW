@@ -19,6 +19,7 @@ import {dynamicImportWithRetry} from "@/ui/components/dynamicImportWithRetry"
 import {Icon} from "@/ui/components/Icon"
 import {TextTooltip} from "@/ui/surface/TextTooltip"
 import {IconSymbol} from "@opendaw/studio-enums"
+import {MixSoundBehaviour} from "@/ui/mixer/MixSoundBehaviour"
 
 const loadMasteringPanel = dynamicImportWithRetry(() => import("@/ui/mixer/MasteringPanel"))
 
@@ -112,14 +113,17 @@ export const Mixer = ({lifecycle, service}: Construct) => {
     const masteringLifecycle = lifecycle.own(new Terminator())
     const masteringPanel = new MutableObservableOption<HTMLElement>()
     const revealMastering = new DefaultObservableValue(false)
+    const masteringGeneration = {value: 0}
     const toggleMastering = async (open: boolean): Promise<void> => {
+        const generation = ++masteringGeneration.value
         masteringLifecycle.terminate()
         masteringPanel.ifSome(panel => panel.remove())
         masteringPanel.clear()
         const outputUnit = audioUnits.values().find(({adapter}) => adapter.isOutput)
         if (open && isDefined(outputUnit)) {
             const {MasteringPanel} = await loadMasteringPanel()
-            if (!mastering.getValue()) {return}
+            if (generation !== masteringGeneration.value || !mastering.getValue()) {return}
+            masteringPanel.ifSome(panel => panel.remove())
             masteringPanel.wrap(MasteringPanel({lifecycle: masteringLifecycle, service, outputUnit: outputUnit.adapter}))
             revealMastering.setValue(true)
         }
@@ -136,8 +140,10 @@ export const Mixer = ({lifecycle, service}: Construct) => {
             channelStripContainer.appendChild(editor)
         })
         masteringPanel.ifSome(panel => {
-            const outputIndex = sorted.findIndex(({adapter}) => adapter.isOutput)
-            panel.style.gridColumn = String(outputIndex + 3)
+            const column = MixSoundBehaviour.masteringColumn(
+                sorted.findIndex(({adapter}) => adapter.isOutput))
+            if (column === undefined) {panel.remove(); return}
+            panel.style.gridColumn = String(column)
             panel.style.gridRow = "2 / 13"
             channelStripContainer.appendChild(panel)
         })

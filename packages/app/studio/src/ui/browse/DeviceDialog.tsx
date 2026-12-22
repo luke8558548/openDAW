@@ -164,8 +164,10 @@ const heroOf = (entry: DeviceEntry): string => {
 const heroBriefOf = (entry: DeviceEntry): string => {
     switch (heroOf(entry)) {
         case "Piano":
-            return entry.name.toLowerCase().includes("salamander")
+            const pianoName = entry.name.toLowerCase()
+            return pianoName.includes("salamander")
                 ? "Yamaha C5 grand · long natural ring"
+                : pianoName.includes("steinway") ? "Steinway grand · concert ring"
                 : "Warm upright piano"
         case "Synth": {
             const name = entry.name.toLowerCase()
@@ -266,6 +268,10 @@ export namespace DeviceDialog {
         const color = colorOf[category]
         const searchText = searchOf[category]
         const tagName = tagOf[category]
+        if (coarsePointer) {
+            searchText.setValue("")
+            tagName.setValue(category === "instrument" ? HeroesTag : "")
+        }
         const sources = new DefaultObservableValue<DeviceCatalog.Sources>({presets: [], scripts: [], wclaps: [], soundfonts: []})
         const selected = new MutableObservableOption<DeviceEntry>()
         const elements = new Map<string, HTMLElement>()
@@ -323,6 +329,7 @@ export namespace DeviceDialog {
                     - (preferred.indexOf(right) < 0 ? 99 : preferred.indexOf(right)))
                 : names
             const tags = ordered.map(name => ({name, count: shown.filter(entry => DeviceTags.accepts(name, entry.tags)).length}))
+                .filter(({count}) => count > 0)
             const labelOf = (name: string): string => !coarsePointer ? name
                 : name === HeroesTag ? "★ Start here"
                 : name === "Keys" ? "Piano & Keys"
@@ -334,7 +341,7 @@ export namespace DeviceDialog {
             const heroTag = heroCount > 0 ? [{name: HeroesTag, count: heroCount}] : []
             tagList.replaceChildren(...[...heroTag, {name: "", count: shown.length}, ...tags].map(({name, count}) => (
                 <button className={name === tagName.getValue() ? "selected" : ""} onclick={() => tagName.setValue(name)}>
-                    <span>{name.length > 0 ? labelOf(name) : "All Instruments"}</span>
+                    <span>{name.length > 0 ? labelOf(name) : category === "instrument" ? "All Instruments" : "All Effects"}</span>
                     <span className="count">{count}</span>
                 </button>
             )))
@@ -399,7 +406,9 @@ export namespace DeviceDialog {
         }
         const previewTimers: Array<number> = []
         const previewSounding: Array<number> = []
+        const previewToken = {value: 0}
         const cancelPreview = (): void => {
+            previewToken.value += 1
             previewTimers.forEach(timer => window.clearTimeout(timer))
             previewTimers.length = 0
             TabletBehaviour.previewStopPitches(previewSounding)
@@ -407,9 +416,11 @@ export namespace DeviceDialog {
             previewSounding.length = 0
         }
         lifecycle.own({terminate: cancelPreview})
-        const samplePhrase = (entry: DeviceEntry): void => {
+        const samplePhrase = async (entry: DeviceEntry): Promise<void> => {
             cancelPreview()
-            pick(entry)
+            const token = previewToken.value
+            await pick(entry)
+            if (token !== previewToken.value || !dialog.open) {return}
             const text = [entry.name, ...entry.tags].join(" ").toLowerCase()
             const kind = entry.name.toLowerCase().includes("808 bass") ? "bass808"
                 : /drum|percussion|opendrum/.test(text) ? "drums" : "keys"
@@ -458,12 +469,13 @@ export namespace DeviceDialog {
                             localStorage.setItem("tablet-favourites", JSON.stringify(favourites.value))
                             refreshStars()
                             render()
+                            elementOf(entry).scrollIntoView({block: "nearest"})
                         }}>☆</button>
                     )}
                     {coarsePointer && category === "instrument" && (
                         <button className="sample-button" onclick={(event: MouseEvent) => {
                             event.stopPropagation()
-                            samplePhrase(entry)
+                            samplePhrase(entry).catch(console.warn)
                         }}>▶ Sample</button>
                     )}
                     {bundle}
@@ -582,20 +594,31 @@ export namespace DeviceDialog {
             pendingPick.terminate()
             pendingPick.own(Runtime.scheduleTimeout(() => choose(entry), PickDelayMs))
         }
+        const approving = {value: false}
         const approve = async (): Promise<void> => {
             // Add must wait for the pick to actually apply (built-ins included),
             // otherwise approve() runs before anything is loaded and closes empty.
             const entry = selected.unwrapOrNull()
-            if (entry !== null && !audition.applied.mapOr(({key}) => key === entry.key, false)) {
-                await pick(entry)
+            const action = TabletBehaviour.libraryApproveAction(entry !== null, approving.value)
+            if (action === "wait") {return}
+            if (action === "select-first" || entry === null) {
+                RuntimeNotifier.notify({message: "Tap a sound first, then Add loads it.", icon: "Info"})
+                return
             }
-            if (entry !== null) {
+            approving.value = true
+            cancelPreview()
+            try {
+                if (!audition.applied.mapOr(({key}) => key === entry.key, false)) {
+                    await pick(entry)
+                }
                 recent.value = [...TabletBehaviour.pushRecent(recent.value, entry.key)]
                 localStorage.setItem("tablet-recent-sounds", JSON.stringify(recent.value))
+                await audition.approve()
+                approved.value = true
+                dialog.close("approve")
+            } finally {
+                approving.value = false
             }
-            await audition.approve()
-            approved.value = true
-            dialog.close("approve")
         }
         const togglePlayback = (): void => {
             const {engine} = service
