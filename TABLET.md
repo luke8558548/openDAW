@@ -695,3 +695,13 @@ Undo history jump back two steps.
   instead of a UI loop watcher; stop-at-end still watches position.
   Follow off resets sections to play once.
 - Library favourites/recent keyed by stable entry key, not name.
+
+## Pass 64 Tier 2 audit (2026-12-22)
+- Undo history is session-only now: persisted named steps could undo
+  edits in a different song. Pointer clamped; failed step writes no
+  longer record a history step.
+- Follow stop watcher now watches the last section end (native marker
+  repeats advance sections, so the old loop-wrap check never fired);
+  changing Follow setting while running reapplies it immediately.
+- Big-button strip buttons share width equally with rounded corners;
+  step grid scrolls sideways instead of overflowing on narrower views.

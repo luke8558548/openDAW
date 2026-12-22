@@ -629,13 +629,10 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         return button
     }
     // Undo history: named steps recorded from Tools taps, tap a step to jump
-    const historyState = {
-        entries: readJson<ReadonlyArray<TabletBehaviour.HistoryEntry>>("tablet-history", []),
-        pointer: readJson<number>("tablet-history-pointer", 0)
-    }
+    // Session-only: named steps must never undo edits in a different song
+    const historyState = {entries: [] as ReadonlyArray<TabletBehaviour.HistoryEntry>, pointer: 0}
     const saveHistory = (): void => {
-        localStorage.setItem("tablet-history", JSON.stringify(historyState.entries))
-        localStorage.setItem("tablet-history-pointer", JSON.stringify(historyState.pointer))
+        historyState.pointer = Math.min(historyState.entries.length, Math.max(0, historyState.pointer))
     }
     const recordHistory = (label: string): void => {
         const clean = TabletBehaviour.historyLabelForTool(label)
@@ -725,7 +722,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 pitch: note.pitch, velocity: note.velocity}))
             return true
         }).unwrapOrUndefined()
-        recordHistory("Write step pattern")
+        if (made === true) {recordHistory("Write step pattern")}
         notify(made === true
             ? `Step pattern written on "${drum.label}" at bar ${at / 3840 + 1} - ordinary MIDI notes, Logic sees the same hits. Undo removes it.`
             : "Could not write the pattern there - move the playhead to a free bar and try again.")
@@ -883,7 +880,17 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         const section = sections[followState.section]
         if (!isDefined(section)) {return}
         const position = service.project.engine.position.getValue()
-        if (followState.lastPosition > section.to - 480 && position < section.from + 480) {
+        const last = sections[sections.length - 1]
+        if (followState.action === "stop" && position >= last.to - 120
+            && followState.lastPosition < last.to - 120) {
+            followState.on = false
+            window.clearInterval(followState.timer)
+            service.project.engine.stop()
+            service.project.editing.modify(() =>
+                service.project.timelineBoxAdapter.markerTrack.events.asArray()
+                    .forEach(marker => marker.box.plays.setValue(1)))
+            notify(`Follow: ${last.label} done - stopped. Tap Follow sections to run it again.`)
+        } else if (followState.lastPosition > section.to - 480 && position < section.from + 480) {
             followState.loops++
             const decision = TabletBehaviour.followDecision(followState.loops,
                 followState.repeats, followState.action,
@@ -944,6 +951,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         else if (followState.action === "repeat") {followState.action = "stop"; followState.repeats = 1}
         else {followState.action = "next"; followState.repeats = 1}
         notify(`Follow setting: each section ×${followState.repeats}, then ${followState.action}. Tap Follow sections to start/stop.`)
+        if (followState.on) {toggleFollow(); toggleFollow()}
     }
     // Track presets: whole sound (name + level/pan) saved on the tablet
     const presetState = {
