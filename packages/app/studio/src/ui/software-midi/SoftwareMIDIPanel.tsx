@@ -177,6 +177,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
     const chordSection: HTMLElement = <div className="chord-section"/>
     const drumSection: HTMLElement = <div className="drum-section"/>
     const fretSection: HTMLElement = <div className="fret-section"/>
+    const sketchSection: HTMLElement = <div className="sketch-section"/>
     // Pass 46: panel adapts to the patch - drums get pads only, piano gets
     // keys only, other instruments get keys + chord pads (Luke feedback).
     let playMode = sessionStorage.getItem("tablet-play-mode") ?? "keyboard"
@@ -189,6 +190,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             chordSection.style.display = "none"
             drumSection.style.display = ""
             fretSection.style.display = "none"
+            sketchSection.style.display = "none"
             wheels.style.display = "none"
         } else if (playMode === "fretboard") {
             // Pass 59: Fretboard window is strings only, big frets for thumbs
@@ -196,14 +198,31 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             chordSection.style.display = "none"
             drumSection.style.display = "none"
             fretSection.style.display = ""
+            sketchSection.style.display = "none"
             wheels.style.display = "none"
             renderFretboard()
+        } else if (playMode === "chords") {
+            pianoSection.style.display = "none"
+            chordSection.style.display = ""
+            drumSection.style.display = "none"
+            fretSection.style.display = "none"
+            sketchSection.style.display = "none"
+            wheels.style.display = "none"
+        } else if (playMode === "sketch") {
+            pianoSection.style.display = "none"
+            chordSection.style.display = "none"
+            drumSection.style.display = "none"
+            fretSection.style.display = "none"
+            sketchSection.style.display = ""
+            wheels.style.display = "none"
+            renderSketch()
         } else {
             wheels.style.display = "flex"
             pianoSection.style.display = ""
             chordSection.style.display = "none"
             drumSection.style.display = "none"
             fretSection.style.display = "none"
+            sketchSection.style.display = "none"
         }
     }
     window.addEventListener("tablet-play-mode", event => {
@@ -265,6 +284,48 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
     }
     fretSection.append(fretboard)
     lifecycle.own(octave.subscribe(() => {if (playMode === "fretboard") {renderFretboard()}}))
+
+    // Pass 65: one-finger in-key sketch surface
+    const sketchPad: HTMLElement = <div className="sketch-pad"/>
+    const renderSketch = (): void => {
+        const {root, bits} = service.projectProfileService.getValue()
+            .mapOr(({project: {engine, timelineBoxAdapter: {keyTrack}}}) =>
+                keyTrack.keyAt(engine.position.getValue()), Harmony.DefaultKey)
+        const minor = (bits & (1 << 3)) !== 0 && (bits & (1 << 4)) === 0
+        sketchPad.style.cssText = "height:min(42dvh,340px);border-radius:1rem;touch-action:none;" +
+            "background:linear-gradient(90deg,hsl(145,45%,18%),hsl(145,55%,30%),hsl(45,80%,35%));" +
+            "border:1px solid hsl(145,45%,45%);display:flex;align-items:center;justify-content:center;" +
+            "color:white;font-size:1.2rem;text-align:center;padding:1rem;user-select:none"
+        sketchPad.textContent = "Sketch: drag one finger - across changes note (always in key), up is louder"
+        const active = {pitch: -1, pointer: -1}
+        const stop = (): void => {
+            if (active.pitch >= 0) {softwareMIDIInput.sendNoteOff(active.pitch)}
+            active.pitch = -1
+            active.pointer = -1
+        }
+        const play = (event: PointerEvent): void => {
+            const rect = sketchPad.getBoundingClientRect()
+            const note = TabletBehaviour.sketchNote((event.clientX - rect.left) / rect.width,
+                (event.clientY - rect.top) / rect.height, root, minor, octave.getValue() - 5)
+            if (note.pitch === active.pitch) {return}
+            stop()
+            active.pitch = note.pitch
+            active.pointer = event.pointerId
+            autoArm()
+            softwareMIDIInput.sendNoteOn(note.pitch, fullVelocity ? 100 / 127 : note.velocity)
+            velocityLabel.textContent = `Sketch ${TabletBehaviour.noteName(note.pitch)} · Velocity ${Math.round(note.velocity * 127)}`
+            sketchPad.textContent = TabletBehaviour.noteName(note.pitch)
+        }
+        sketchPad.onpointerdown = event => {
+            event.preventDefault()
+            sketchPad.setPointerCapture(event.pointerId)
+            play(event)
+        }
+        sketchPad.onpointermove = event => {if (event.buttons > 0) {play(event)}}
+        sketchPad.onpointerup = stop
+        sketchPad.onpointercancel = stop
+    }
+    sketchSection.append(sketchPad)
     // Pass 59: ? help overlay for the play surfaces
     const showPlayHelp = (): void => {
         document.querySelector("[data-tablet-help]")?.remove()
@@ -401,6 +462,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
         {chordSection}
         {drumSection}
         {fretSection}
+        {sketchSection}
         {coarsePointer && (
             <div className="drum-pads">
                 {TabletBehaviour.DrumPads

@@ -400,21 +400,21 @@ export namespace DeviceDialog {
         const samplePhrase = (entry: DeviceEntry): void => {
             pick(entry)
             const text = [entry.name, ...entry.tags].join(" ").toLowerCase()
-            const drum = /drum|percussion|opendrum/.test(text)
-            // 808 bass only spans F1-F3, so its sample is a low bassline, not the chord phrase
-            const bass808 = entry.name.toLowerCase().includes("808 bass")
-            const phrase: ReadonlyArray<readonly [number, number, number, number]> = bass808
-                ? [[33, 0, 0.95, 700], [33, 480, 0.8, 300], [36, 960, 0.9, 700],
-                    [38, 1440, 0.85, 500], [41, 1920, 0.95, 1200]]
-                : drum
-                ? [[36, 0, 1, 300], [42, 240, 0.55, 120], [38, 480, 0.95, 250], [42, 720, 0.5, 120],
-                    [36, 960, 0.9, 300], [42, 1200, 0.55, 120], [38, 1440, 0.95, 250], [49, 1680, 0.8, 900]]
-                : [[48, 0, 0.7, 2400], [55, 0, 0.55, 2400], [60, 0, 0.75, 2400], [64, 0, 0.7, 2400],
-                    [67, 480, 0.85, 700], [72, 960, 0.9, 900], [71, 1440, 0.8, 700], [67, 1920, 0.75, 1200]]
+            const kind = entry.name.toLowerCase().includes("808 bass") ? "bass808"
+                : /drum|percussion|opendrum/.test(text) ? "drums" : "keys"
+            const {project} = service
+            const key = project.timelineBoxAdapter.keyTrack.keyAt(project.engine.position.getValue())
+            const minor = (key.bits & (1 << 3)) !== 0 && (key.bits & (1 << 4)) === 0
+            const bpm = project.timelineBox.bpm.getValue()
+            const align = TabletBehaviour.nextBeatDelayMs(project.engine.position.getValue(), bpm,
+                project.engine.isPlaying.getValue())
+            const phrase = TabletBehaviour.previewPhrase(kind, key.root, minor, bpm)
             const {softwareMIDIInput} = MidiDevices
-            phrase.forEach(([pitch, delay, velocity, hold]) => {
-                setTimeout(() => softwareMIDIInput.sendNoteOn(pitch, velocity), delay + 350)
-                setTimeout(() => softwareMIDIInput.sendNoteOff(pitch), delay + 350 + hold)
+            phrase.forEach(note => {
+                setTimeout(() => softwareMIDIInput.sendNoteOn(note.pitch, note.velocity),
+                    note.delayMs + 350 + align)
+                setTimeout(() => softwareMIDIInput.sendNoteOff(note.pitch),
+                    note.delayMs + 350 + align + note.holdMs)
             })
         }
         const elementOf = (entry: DeviceEntry): HTMLElement => {
@@ -673,7 +673,7 @@ export namespace DeviceDialog {
                         {text: "Cancel", onClick: () => dialog.close()},
                         {text: "Add", primary: true, onClick: () => {approve().catch(console.warn)}}
                     ]}>
-                {coarsePointer && <div style={{fontSize: "1.05rem", opacity: "0.85", padding: "0.25rem 0"}}>★ Start here is the shortlist. Tap to select, ▶ Sample to preview it in context, ☆ to favourite (favourites and recent sit on top), Add to load it.</div>}
+                {coarsePointer && <div style={{fontSize: "1.05rem", opacity: "0.85", padding: "0.25rem 0"}}>★ Start here is the shortlist. Tap to select, ▶ Sample to preview in your key and tempo, ☆ to favourite (favourites and recent sit on top), Add to load it.</div>}
                 <div style={{height: "1em"}}/>
                 {content}
             </Dialog>

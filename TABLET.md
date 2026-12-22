@@ -705,3 +705,18 @@ Undo history jump back two steps.
   changing Follow setting while running reapplies it immediately.
 - Big-button strip buttons share width equally with rounded corners;
   step grid scrolls sideways instead of overflowing on narrower views.
+
+## Pass 65 preview / lazy chop / section chords / sketch / audio capture (2026-12-22)
+- Library Sample preview now plays in the song key at the song tempo, aligned
+  to the next beat while the transport plays (drums stay GM, 808 bass in key).
+- Tools > Lazy chop: play an audio region, tap Chop point in time, Make slices
+  puts tap-ordered slices on the pads; original untouched, one Undo.
+- Chords surface (bottom bar): chord pads follow section markers, label shows
+  current -> next section and suggested progression, suggested pads highlighted.
+- Sketch surface (bottom bar): one finger, always in key; across changes note,
+  up is louder. Ordinary MIDI notes, so Capture/Record/Logic export work.
+- Tools > Audio capture (opt-in): mic only starts after Start listening, max
+  8 bars, Keep imports to a new audio track at nearest bar, Discard stops mic
+  and keeps nothing. No always-listening buffer.
+Tests: TabletBehaviour 42/42; tsc clean in touched files. Touch/mic feel is
+Luke's verdict.

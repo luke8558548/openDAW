@@ -6,6 +6,7 @@ import {Harmony} from "@opendaw/lib-dsp"
 import {StudioService} from "@/service/StudioService"
 import {ChordPadPlayer} from "@/ui/software-midi/ChordPadPlayer"
 import {ChordShortcuts} from "@/ui/shortcuts/SoftwareMIDIShortcuts"
+import {TabletBehaviour} from "@/ui/TabletBehaviour"
 
 const className = Html.adoptStyleSheet(css, "ChordPads")
 
@@ -32,6 +33,7 @@ export const ChordPads = ({lifecycle, service, player}: Construct) => {
         )
     })
     const keyLabel: HTMLElement = <span className="key-label"/>
+    const sectionLabel: HTMLElement = <span className="section-label"/>
     const majorButton: HTMLButtonElement = <button className="key-button">Major</button>
     const strumButton: HTMLButtonElement = <button className="key-button">Strum</button>
     const minorButton: HTMLButtonElement = <button className="key-button">Minor</button>
@@ -53,6 +55,17 @@ export const ChordPads = ({lifecycle, service, player}: Construct) => {
         updateKey()
     })
     const updateNames = () => {
+        service.projectProfileService.getValue().ifSome(({project}) => {
+            const markers = project.timelineBoxAdapter.markerTrack.events.asArray()
+            const sections = markers.map((marker, index) => ({label: marker.label,
+                from: marker.position, to: markers[index + 1]?.position ?? marker.position + 3840}))
+            const section = TabletBehaviour.sectionAt(sections, project.engine.position.getValue())
+            sectionLabel.textContent = section.nextLabel.length > 0
+                ? `${section.label} → ${section.nextLabel} · try ${section.progression.join(" – ")}`
+                : `${section.label} · try ${section.progression.join(" – ")}`
+            pads.forEach((pad, index) => pad.classList.toggle("suggested",
+                section.progression.includes(index + 1)))
+        })
         names.forEach((name, index) => {
             const text = player.chordAt(index + 1).mapOr(chord => Harmony.chordName(chord), "-")
             if (name.textContent !== text) {name.textContent = text}
@@ -83,7 +96,7 @@ export const ChordPads = ({lifecycle, service, player}: Construct) => {
     const keyBar: HTMLElement = (
         <div className="key-bar">
             <button className="key-button" onclick={() => setKey(-1, currentKey().bits)}>Key −</button>
-            {keyLabel}
+            {keyLabel}{sectionLabel}
             <button className="key-button" onclick={() => setKey(1, currentKey().bits)}>Key +</button>
             {majorButton}
             {minorButton}

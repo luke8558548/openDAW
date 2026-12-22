@@ -319,3 +319,60 @@ describe("pass 62 tier 2 standout upgrades", () => {
         expect(plan.oneShot).toBe(false)
     })
 })
+
+describe("pass 65 preview, lazy chop, section chords, sketch, audio capture", () => {
+    it("preview phrase is in key, tempo-scaled, drums stay GM", () => {
+        const gMajor = TabletBehaviour.previewPhrase("keys", 7, false, 120)
+        expect(gMajor.every(note => TabletBehaviour.inScale(note.pitch, 7, false))).toBe(true)
+        expect(gMajor.some(note => note.delayMs === 500)).toBe(true)
+        const slow = TabletBehaviour.previewPhrase("keys", 0, false, 60)
+        expect(Math.max(...slow.map(note => note.delayMs))).toBe(3000)
+        expect(TabletBehaviour.previewPhrase("drums", 7, false, 120)[0].pitch).toBe(36)
+        expect(TabletBehaviour.previewPhrase("bass808", 9, true, 90)
+            .every(note => TabletBehaviour.inScale(note.pitch, 9, true))).toBe(true)
+        expect(TabletBehaviour.nextBeatDelayMs(480, 120, true)).toBe(250)
+        expect(TabletBehaviour.nextBeatDelayMs(480, 120, false)).toBe(0)
+        expect(TabletBehaviour.nextBeatDelayMs(960, 120, true)).toBe(0)
+    })
+    it("lazy chop cleans taps, caps pads, zones contiguous in tap order", () => {
+        expect(TabletBehaviour.lazyChopBoundaries(1, 5, [3, 2, 2.01, 0.5, 5.5, 4]))
+            .toEqual([2, 3, 4])
+        const zones = TabletBehaviour.lazyChopZonePlan(0, 4, [3, 1], 48000)
+        expect(zones).toHaveLength(3)
+        expect(zones.map(zone => zone.startFrame)).toEqual([0, 48000, 144000])
+        expect(zones[2].endFrame).toBe(192000)
+        expect(zones.map(zone => zone.rootKey))
+            .toEqual(TabletBehaviour.DrumPads.slice(0, 3).map(([, pitch]) => pitch))
+        expect(TabletBehaviour.lazyChopZonePlan(0, 4, [], 48000)).toEqual([])
+        expect(TabletBehaviour.lazyChopBoundaries(0, 0.1, [0.05])).toEqual([])
+    })
+    it("chord pads follow sections with suggested progressions", () => {
+        const sections = [{label: "Verse", from: 0, to: 3840},
+            {label: "Chorus", from: 3840, to: 7680}, {label: "Bridge", from: 7680, to: 11520}]
+        expect(TabletBehaviour.sectionAt(sections, 100))
+            .toMatchObject({label: "Verse", nextLabel: "Chorus", progression: [1, 6, 4, 5]})
+        expect(TabletBehaviour.sectionAt(sections, 4000).progression).toEqual([4, 1, 5, 6])
+        expect(TabletBehaviour.sectionAt(sections, 99999).label).toBe("Bridge")
+        expect(TabletBehaviour.sectionAt([], 0).label).toBe("Song")
+        expect(TabletBehaviour.sectionProgression("Pre-Chorus")).toEqual([4, 5, 6, 5])
+    })
+    it("sketch is always in key, across rises, up is louder", () => {
+        const low = TabletBehaviour.sketchNote(0, 1, 7, false)
+        const high = TabletBehaviour.sketchNote(0.99, 0, 7, false)
+        expect(TabletBehaviour.inScale(low.pitch, 7, false)).toBe(true)
+        expect(TabletBehaviour.inScale(high.pitch, 7, false)).toBe(true)
+        expect(high.pitch).toBeGreaterThan(low.pitch)
+        expect(high.velocity).toBeGreaterThan(low.velocity)
+        expect(TabletBehaviour.sketchNote(-1, 2, 9, true).velocity).toBeCloseTo(0.18)
+    })
+    it("audio capture needs opt-in and caps at bars", () => {
+        expect(TabletBehaviour.audioCapturePlan(false, 120).allowed).toBe(false)
+        expect(TabletBehaviour.audioCapturePlan(true, 120, 8))
+            .toMatchObject({allowed: true, maxSeconds: 16})
+        expect(TabletBehaviour.audioCapturePlan(true, 60, 99).maxSeconds).toBe(64)
+        const active = TabletBehaviour.viewBarActive({screen: "default", editorVisible: false,
+            inspectorVisible: false, keyboardVisible: true, lastKeyboardKey: "sketch",
+            tunerOpen: false, takesOn: false, captureAvailable: false})
+        expect(active.sketch).toBe(true)
+    })
+})

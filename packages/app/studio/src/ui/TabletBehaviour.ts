@@ -188,6 +188,8 @@ export namespace TabletBehaviour {
         ["Step sequencer", "Tools > Step sequencer: tap drum steps on/off, Velocity/Chance/Ratchet locks underneath, Swing, then Write steps makes a one-bar MIDI region on your drum track."],
         ["Big buttons + Follow", "Tools > Big buttons pins up to 6 big buttons that stay on screen. Follow sections loops each marked section, then moves on hands-free - good for playing along."],
         ["Favourites + History", "In Library, star sounds with the star button - favourites and recent sit on top, Sample previews, Add loads. Tools > Undo history lists named steps; tap one to jump back."],
+        ["Preview, Sketch + Chords", "Library Sample previews in your song key and tempo. Sketch is one finger, always in key: across changes note, up is louder. Chords follows your section markers and highlights the suggested progression."],
+        ["Lazy chop + Audio capture", "Tools > Lazy chop: play the loop and tap Chop point in time, then Make slices. Audio capture only turns the mic on after you tap Start listening, and Discard stops it straight away."],
         ["Safe to try", "Almost everything is one Undo step. Nothing here deletes your takes unless you tap a Delete tool."]
     ]
     // Pass 59: motion polish respects reduced-motion, one shared timing scale
@@ -257,6 +259,8 @@ export namespace TabletBehaviour {
         keyboard: state.keyboardVisible && state.lastKeyboardKey === "keyboard",
         pads: state.keyboardVisible && state.lastKeyboardKey === "pads",
         fretboard: state.keyboardVisible && state.lastKeyboardKey === "fretboard",
+        chords: state.keyboardVisible && state.lastKeyboardKey === "chords",
+        sketch: state.keyboardVisible && state.lastKeyboardKey === "sketch",
         tuner: state.tunerOpen,
         takes: state.takesOn,
         capture: state.captureAvailable
@@ -505,5 +509,109 @@ export namespace TabletBehaviour {
         return {startFrame: start, endFrame: end, loopStart,
             loopEnd: Math.max(loopStart + 1, loopEnd),
             rootKey: 60, keyLow: 36, keyHigh: 84, oneShot: false}
+    }
+
+    // Pass 65: preview in the song key and tempo, aligned to the next beat
+    export type PreviewNote = {pitch: number, delayMs: number, velocity: number, holdMs: number}
+    export const previewPhrase = (kind: "keys" | "drums" | "bass808", root: number,
+                                  minor: boolean, bpm: number): ReadonlyArray<PreviewNote> => {
+        const beat = 60000 / Math.min(240, Math.max(40, bpm > 0 ? bpm : 120))
+        const scale = minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]
+        const degree = (step: number, octave = 0): number =>
+            60 + ((root % 12) + 12) % 12 + scale[((step % 7) + 7) % 7]
+            + Math.floor(step / 7) * 12 + octave * 12 - (root > 6 ? 12 : 0)
+        if (kind === "drums") {
+            return [[36, 0, 1], [42, 0.5, 0.55], [38, 1, 0.95], [42, 1.5, 0.5],
+                [36, 2, 0.9], [42, 2.5, 0.55], [38, 3, 0.95], [49, 3.5, 0.8]]
+                .map(([pitch, beats, velocity]) => ({pitch, delayMs: Math.round(beats * beat),
+                    velocity, holdMs: Math.round(beat * 0.45)}))
+        }
+        if (kind === "bass808") {
+            return [0, 0, 2, 4, 0].map((step, index) => ({
+                pitch: degree(step, -2) + (index === 4 ? 12 : 0),
+                delayMs: Math.round(index * beat * 0.5), velocity: index % 2 === 0 ? 0.95 : 0.82,
+                holdMs: Math.round(beat * (index === 4 ? 1.4 : 0.8))}))
+        }
+        const chord = [0, 2, 4].map(step => ({pitch: degree(step, -1), delayMs: 0,
+            velocity: 0.62, holdMs: Math.round(beat * 4)}))
+        const melody = [4, 7, 6, 4].map((step, index) => ({pitch: degree(step),
+            delayMs: Math.round(index * beat), velocity: 0.78 + index * 0.04,
+            holdMs: Math.round(beat * (index === 3 ? 1.6 : 0.85))}))
+        return [...chord, ...melody]
+    }
+    export const nextBeatDelayMs = (positionPpqn: number, bpm: number, playing: boolean): number => {
+        if (!playing) {return 0}
+        const beatPpqn = 960
+        const intoBeat = ((positionPpqn % beatPpqn) + beatPpqn) % beatPpqn
+        const remaining = intoBeat === 0 ? 0 : beatPpqn - intoBeat
+        return Math.round(remaining / beatPpqn * 60000 / Math.min(240, Math.max(40, bpm > 0 ? bpm : 120)))
+    }
+    // Lazy chop: tap slice points by ear while it plays; clean, cap, map to pads
+    export const lazyChopBoundaries = (startSeconds: number, endSeconds: number,
+                                       tapsSeconds: ReadonlyArray<number>): ReadonlyArray<number> => {
+        const duration = endSeconds - startSeconds
+        if (duration < 0.24) {return []}
+        const minGap = Math.max(0.08, duration / 24)
+        const clean: Array<number> = []
+        ;[...tapsSeconds].toSorted((left, right) => left - right).forEach(tap => {
+            if (tap <= startSeconds + minGap || tap >= endSeconds - minGap) {return}
+            if (clean.length > 0 && tap - clean[clean.length - 1] < minGap) {return}
+            if (clean.length < DrumPads.length - 1) {clean.push(tap)}
+        })
+        return clean
+    }
+    export const lazyChopZonePlan = (startSeconds: number, endSeconds: number,
+                                     tapsSeconds: ReadonlyArray<number>, sampleRate: number):
+        ReadonlyArray<SamplerZonePlan> => {
+        const bounds = [startSeconds, ...lazyChopBoundaries(startSeconds, endSeconds, tapsSeconds), endSeconds]
+        if (bounds.length < 3) {return []}
+        const rate = sampleRate > 0 ? sampleRate : 48000
+        return bounds.slice(0, -1).map((start, index) => {
+            const pitch = DrumPads[index][1]
+            return {label: `Slice ${index + 1}`, keyLow: pitch, keyHigh: pitch, rootKey: pitch,
+                startFrame: Math.round(start * rate),
+                endFrame: Math.max(Math.round(start * rate) + 1, Math.round(bounds[index + 1] * rate)),
+                oneShot: true}
+        })
+    }
+    // Chord pads follow the section you are in: suggested progression per section
+    export const sectionProgression = (label: string): ReadonlyArray<number> => {
+        const name = label.toLowerCase()
+        if (/pre/.test(name)) {return [4, 5, 6, 5]}
+        if (/chorus|hook/.test(name)) {return [4, 1, 5, 6]}
+        if (/bridge|middle/.test(name)) {return [6, 4, 1, 5]}
+        if (/intro|outro|ending/.test(name)) {return [1, 5, 6, 4]}
+        return [1, 6, 4, 5]
+    }
+    export const sectionAt = (sections: ReadonlyArray<Section>, position: number):
+        {index: number, label: string, nextLabel: string, progression: ReadonlyArray<number>} => {
+        if (sections.length === 0) {
+            return {index: -1, label: "Song", nextLabel: "", progression: sectionProgression("")}
+        }
+        const found = sections.findIndex(section => position >= section.from && position < section.to)
+        const index = found >= 0 ? found : position < sections[0].from ? 0 : sections.length - 1
+        return {index, label: sections[index].label,
+            nextLabel: sections[index + 1]?.label ?? "",
+            progression: sectionProgression(sections[index].label)}
+    }
+    // One-finger in-key sketch: across = scale steps, up = louder/brighter
+    export const sketchNote = (x: number, y: number, root: number, minor: boolean,
+                               octaveShift = 0): {pitch: number, velocity: number, degree: number} => {
+        const scale = minor ? [0, 2, 3, 5, 7, 8, 10] : [0, 2, 4, 5, 7, 9, 11]
+        const steps = 15
+        const degree = Math.min(steps - 1, Math.max(0, Math.floor(Math.min(0.999, Math.max(0, x)) * steps)))
+        const pitch = 60 + ((root % 12) + 12) % 12 - (root > 6 ? 12 : 0)
+            + scale[degree % 7] + Math.floor(degree / 7) * 12 + octaveShift * 12
+        const velocity = Math.min(1, Math.max(0.18, 1 - Math.min(1, Math.max(0, y)) * 0.82))
+        return {pitch: Math.min(108, Math.max(36, pitch)), velocity, degree}
+    }
+    // Audio capture is opt-in only: no mic until Luke taps, capped length, discard stops it
+    export const audioCapturePlan = (optedIn: boolean, bpm: number, bars = 8):
+        {allowed: boolean, maxSeconds: number, label: string} => {
+        const safeBars = Math.min(16, Math.max(1, Math.floor(bars)))
+        const maxSeconds = Math.round(safeBars * 4 * 60 / Math.min(240, Math.max(40, bpm > 0 ? bpm : 120)))
+        return {allowed: optedIn, maxSeconds,
+            label: optedIn ? `Listening for up to ${safeBars} bars - tap Keep or Discard`
+                : "Audio capture is off - tap Start listening only when you want the mic on"}
     }
 }

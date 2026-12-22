@@ -15,6 +15,8 @@ import {AudioUnitBox, MarkerBox, NoteRegionBox, SamplerDeviceBox, SamplerGroupBo
 import {TrackColours} from "@/ui/timeline/TrackColours"
 import {TabletBehaviour} from "@/ui/TabletBehaviour"
 import {Bounces} from "@/service/Bounces"
+import {AudioContentFactory} from "@opendaw/studio-core"
+import {TimelineDragAndDrop} from "@/ui/timeline/tracks/audio-unit/TimelineDragAndDrop"
 
 const className = Html.adoptStyleSheet(css, "TabletViewBar")
 const coarsePointer = typeof matchMedia !== "undefined" && matchMedia("(pointer: coarse)").matches
@@ -347,7 +349,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     // Pass 61: sampler-lite + chop-to-pads as real sampler zones (Logic Quick
     // Sampler style). The original region stays put, the transport is never
     // hijacked, and pads/keys play only the new sampler track.
-    const makeSampler = async (slices: number): Promise<void> => {
+    const makeSampler = async (slices: number, lazyTapPositions: ReadonlyArray<number> = []): Promise<void> => {
         const region = selectedRegions().find(candidate => candidate.isAudioRegion())
         if (!isDefined(region) || !region.isAudioRegion()) {
             notify(slices > 1
@@ -382,7 +384,15 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             ? [{label: "Pad", keyLow: padPlan.keyLow, keyHigh: padPlan.keyHigh,
                 rootKey: padPlan.rootKey, startFrame: padPlan.startFrame,
                 endFrame: padPlan.endFrame, oneShot: padPlan.oneShot}]
+            : lazyTapPositions.length > 0
+            ? TabletBehaviour.lazyChopZonePlan(range.start, range.end,
+                lazyTapPositions.map(position => range.start
+                    + project.tempoMap.intervalToSeconds(region.position, position)), info.sampleRate)
             : TabletBehaviour.samplerZonePlan(range.start, range.end, info.sampleRate, slices)
+        if (zones.length === 0) {
+            notify("Tap at least one Chop point inside the region while it plays, then Make slices.")
+            return
+        }
         const name = slices > 1 ? `Slices: ${region.label}`
             : slices === 0 ? `Pad: ${region.label}` : `Sampler: ${region.label}`
         const product = project.editing.modify(() => {
@@ -627,6 +637,128 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         button.className = "tablet-tier2-button"
         button.onclick = action
         return button
+    }
+    // Pass 65: lazy chop - tap slice points by ear while the loop plays
+    const showLazyChop = (): void => {
+        const region = selectedRegions().find(candidate => candidate.isAudioRegion())
+        if (!isDefined(region)) {
+            notify("Tap an audio region first, then Lazy chop - play it and tap Chop point in time.")
+            return
+        }
+        const taps: Array<number> = []
+        const {overlay, card} = overlayCard("Lazy chop - tap Chop point in time")
+        const hint = document.createElement("p")
+        hint.textContent = "Press Play, then tap the big button on each slice you hear. " +
+            "Make slices puts them on the pads in tap order. Original region untouched."
+        const status = document.createElement("p")
+        status.textContent = "No chop points yet."
+        const tap = cardButton("✂ Chop point", () => {
+            const position = service.project.engine.position.getValue()
+            if (position <= region.position || position >= region.complete) {
+                status.textContent = "That tap was outside the region - play through it and tap inside."
+                return
+            }
+            taps.push(position)
+            status.textContent = `${taps.length} chop point${taps.length === 1 ? "" : "s"} - keep tapping, then Make slices.`
+        })
+        tap.style.cssText = "min-height:6rem;font-size:1.4rem;width:100%"
+        const make = cardButton("Make slices on pads", () => {
+            overlay.remove()
+            void makeSampler(Math.min(12, taps.length + 1), taps)
+        })
+        const clear = cardButton("Clear points", () => {
+            taps.length = 0
+            status.textContent = "Cleared. Play it again and tap Chop point in time."
+        })
+        card.append(hint, tap, status, make, clear)
+    }
+    // Pass 65: audio capture, opt-in only - mic starts only on Start, Discard stops it
+    const showAudioCapture = (): void => {
+        if (!service.hasProfile) {notify("Open a song first, then Audio capture."); return}
+        const bpm = service.project.timelineBox.bpm.getValue()
+        const plan = TabletBehaviour.audioCapturePlan(false, bpm, 8)
+        const {overlay, card} = overlayCard("Audio capture - opt-in")
+        const hint = document.createElement("p")
+        hint.textContent = `${plan.label}. Nothing is recorded or kept until you tap Keep. ` +
+            `Max ${plan.maxSeconds} seconds (8 bars).`
+        const status = document.createElement("p")
+        status.textContent = "Mic is off."
+        const state: {stream?: MediaStream, recorder?: MediaRecorder, chunks: Array<Blob>,
+            timer?: number, keep: boolean} = {chunks: [], keep: false}
+        const stopStream = (): void => {
+            if (state.timer !== undefined) {window.clearTimeout(state.timer)}
+            state.stream?.getTracks().forEach(track => track.stop())
+            state.stream = undefined
+        }
+        const finish = async (): Promise<void> => {
+            stopStream()
+            if (!state.keep || state.chunks.length === 0) {
+                status.textContent = "Discarded - mic off, nothing kept."
+                return
+            }
+            const blob = new Blob(state.chunks, {type: state.recorder?.mimeType || "audio/webm"})
+            const file = new File([blob], "Audio capture.webm", {type: blob.type})
+            status.textContent = "Keeping your capture as a new audio track..."
+            const resolved = await TimelineDragAndDrop.resolveSamples(service,
+                {type: "file", files: [file], entries: []}).catch(() => [])
+            if (resolved.length === 0 || !service.hasProfile) {
+                status.textContent = "That capture could not be imported - mic is off, nothing kept."
+                return
+            }
+            const {project} = service
+            const position = Math.max(0, Math.floor(project.engine.position.getValue() / 3840) * 3840)
+            project.editing.modify(() => resolved.forEach(({sample, audioFileBoxFactory}) => {
+                const {trackBox} = project.api.createInstrument(InstrumentFactories.Tape,
+                    {name: "Audio capture"})
+                AudioContentFactory.createNotStretchedRegion({boxGraph: project.boxGraph,
+                    targetTrack: trackBox, audioFileBox: audioFileBoxFactory(), sample, position})
+            }))
+            overlay.remove()
+            notify("Audio capture kept on a new track at the nearest bar. Undo removes it.")
+        }
+        const start = cardButton("● Start listening", () => {
+            if (!TabletBehaviour.audioCapturePlan(true, bpm, 8).allowed) {return}
+            if (!isDefined(navigator.mediaDevices?.getUserMedia) || typeof MediaRecorder === "undefined") {
+                status.textContent = "This browser cannot record audio here - mic stayed off."
+                return
+            }
+            navigator.mediaDevices.getUserMedia({audio: true}).then(stream => {
+                state.stream = stream
+                state.chunks = []
+                state.keep = false
+                const recorder = new MediaRecorder(stream)
+                state.recorder = recorder
+                recorder.ondataavailable = event => {
+                    if (event.data.size > 0) {state.chunks.push(event.data)}
+                }
+                recorder.onstop = () => {void finish()}
+                recorder.start()
+                status.textContent = TabletBehaviour.audioCapturePlan(true, bpm, 8).label
+                state.timer = window.setTimeout(() => {
+                    if (recorder.state !== "inactive") {recorder.stop()}
+                }, plan.maxSeconds * 1000)
+            }).catch(() => {
+                status.textContent = "Mic permission was not given - nothing recorded."
+            })
+        })
+        const keep = cardButton("Keep capture", () => {
+            state.keep = true
+            if (isDefined(state.recorder) && state.recorder.state !== "inactive") {
+                state.recorder.stop()
+            } else {
+                status.textContent = "Tap Start listening first, play or sing, then Keep capture."
+            }
+        })
+        const discard = cardButton("Discard - mic off", () => {
+            state.keep = false
+            if (isDefined(state.recorder) && state.recorder.state !== "inactive") {
+                state.recorder.stop()
+            } else {
+                stopStream()
+                overlay.remove()
+            }
+        })
+        card.append(hint, status, start, keep, discard)
     }
     // Undo history: named steps recorded from Tools taps, tap a step to jump
     // Session-only: named steps must never undo edits in a different song
@@ -1066,6 +1198,8 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             })}
             {toolButton("✂ Chop to pads ×8", () => chopToPads(8))}
             {toolButton("✂ Chop to pads ×12", () => chopToPads(12))}
+            {toolButton("✂ Lazy chop - tap in time", showLazyChop)}
+            {toolButton("● Audio capture (opt-in)", showAudioCapture)}
             {toolButton("♪ Make playable sampler", () => {void makeSampler(1)})}
             {toolButton("↯ Beat breaker stutter", beatBreaker)}
             {toolButton("▦ Step sequencer", showSteps)}
@@ -1301,6 +1435,22 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 lastKeyboardKey = "fretboard"
                 sessionStorage.setItem("tablet-play-mode", "fretboard")
                 window.dispatchEvent(new CustomEvent("tablet-play-mode", {detail: "fretboard"}))
+                if (!wasOpen && !service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
+                else if (wasOpen) {toggleKeyboard()}
+            })}
+            {make("chords", "Chords", () => {
+                const wasOpen = service.isSoftwareKeyboardVisible() && lastKeyboardKey === "chords"
+                lastKeyboardKey = "chords"
+                sessionStorage.setItem("tablet-play-mode", "chords")
+                window.dispatchEvent(new CustomEvent("tablet-play-mode", {detail: "chords"}))
+                if (!wasOpen && !service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
+                else if (wasOpen) {toggleKeyboard()}
+            })}
+            {make("sketch", "Sketch", () => {
+                const wasOpen = service.isSoftwareKeyboardVisible() && lastKeyboardKey === "sketch"
+                lastKeyboardKey = "sketch"
+                sessionStorage.setItem("tablet-play-mode", "sketch")
+                window.dispatchEvent(new CustomEvent("tablet-play-mode", {detail: "sketch"}))
                 if (!wasOpen && !service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
                 else if (wasOpen) {toggleKeyboard()}
             })}
