@@ -605,6 +605,18 @@ export namespace TabletBehaviour {
         const velocity = Math.min(1, Math.max(0.18, 1 - Math.min(1, Math.max(0, y)) * 0.82))
         return {pitch: Math.min(108, Math.max(36, pitch)), velocity, degree}
     }
+    // Pass 67: a capture closed while mic permission is pending must never start
+    export const captureMayStart = (closed: boolean, starting: boolean, recording: boolean): boolean =>
+        !closed && !starting && !recording
+    // Cancelling a preview must release notes already sounding, not just timers
+    export const previewStopPitches = (sounding: ReadonlyArray<number>): ReadonlyArray<number> =>
+        [...new Set(sounding)]
+    // Pass 68: first 10 seconds - one tap lands on a playable surface,
+    // cycle on, Capture listening (MIDI capture is always-on in engine)
+    export const startPlan = (focus: string): {surface: "keyboard" | "pads", action: string} =>
+        /drum|808|beat/i.test(focus) ? {surface: "pads", action: "Play the pads"}
+            : {surface: "keyboard", action: "Play the keys"}
+    export const startAccents = [145, 160, 265, 18, 45, 195] as const
     // Audio capture is opt-in only: no mic until Luke taps, capped length, discard stops it
     export const audioCapturePlan = (optedIn: boolean, bpm: number, bars = 8):
         {allowed: boolean, maxSeconds: number, label: string} => {

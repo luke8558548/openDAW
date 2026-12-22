@@ -2,49 +2,79 @@ component
   display: flex
   flex-direction: column
   align-items: center
-  row-gap: 0.6em
+  row-gap: 0.75em
   width: 100%
+  max-width: 72em
 
   > .heading
     color: white
-    font-size: 1.05em
-    font-weight: 600
+    font-size: 1.35em
+    font-weight: 700
+    letter-spacing: 0.01em
 
   > .cards
-    display: flex
-    flex-wrap: wrap
-    justify-content: center
-    gap: 0.75em
+    display: grid
+    grid-template-columns: repeat(3, 1fr)
+    gap: 0.9em
     width: 100%
 
     > .card
+      --accent: 145
       display: flex
       flex-direction: column
       align-items: flex-start
-      row-gap: 0.25em
-      flex: 1 1 13em
-      max-width: 17em
-      min-height: 6.5rem
-      padding: 1em 1.1em
-      border-radius: 1em
-      border: 1px solid hsl(145, 35%, 34%)
-      background: linear-gradient(hsl(145, 28%, 20%), hsl(145, 30%, 14%))
+      row-gap: 0.35em
+      min-height: 8.5rem
+      padding: 1.15em 1.25em
+      border-radius: 1.25em
+      border: 1px solid hsl(var(--accent), 42%, 38%)
+      background: linear-gradient(150deg, hsl(var(--accent), 38%, 24%), hsl(var(--accent), 42%, 13%) 72%)
+      box-shadow: 0 0.75em 1.75em rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14)
       color: white
       cursor: pointer
       font: inherit
       text-align: left
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease
+
+      &.featured
+        min-height: 9.5rem
 
       &:active
-        background: linear-gradient(hsl(145, 38%, 27%), hsl(145, 36%, 19%))
+        transform: scale(0.985)
+        border-color: hsl(var(--accent), 65%, 58%)
+
+      &:focus-visible
+        outline: 3px solid hsl(var(--accent), 80%, 72%)
+        outline-offset: 3px
 
       > .name
-        font-size: 1.25em
-        font-weight: 700
+        font-size: 1.45em
+        font-weight: 750
+        letter-spacing: -0.01em
 
       > .brief
-        font-size: 0.92em
-        opacity: 0.9
+        font-size: 0.98em
+        line-height: 1.35
+        opacity: 0.92
 
       > .meta
-        font-size: 0.82em
-        color: hsl(110, 55%, 76%)
+        font-size: 0.85em
+        font-weight: 600
+        color: hsl(var(--accent), 70%, 80%)
+
+      > .play
+        margin-top: auto
+        padding: 0.42em 0.95em
+        border-radius: 999px
+        background: rgba(255, 255, 255, 0.94)
+        color: hsl(var(--accent), 55%, 18%)
+        font-size: 0.95em
+        font-weight: 750
+
+  @media (max-width: 900px)
+    > .cards
+      grid-template-columns: repeat(2, 1fr)
+
+  @media (prefers-reduced-motion: reduce)
+    > .cards > .card
+      transition: none

@@ -106,6 +106,11 @@ export namespace SongTemplates {
             project.audioUnitSelection.select(focus.audioUnitBox)
             project.userEditingManager.audioUnit.edit(focus.audioUnitBox.editing)
         })
+        // First 10 seconds: keys/pads open now, samples stream in behind them.
+        const surface = template.focus === "Drums" ? "pads" : "keyboard"
+        sessionStorage.setItem("tablet-play-mode", surface)
+        if (!service.isSoftwareKeyboardVisible()) {service.toggleSoftwareKeyboard()}
+        window.dispatchEvent(new CustomEvent("tablet-play-mode", {detail: surface}))
         if (isDefined(heroBoxes.piano) || isDefined(heroBoxes.drums)) {
             const {SamplerImporter} = await import("@/ui/devices/instruments/SamplerDeviceEditor/SamplerImporter")
             await Promise.all([
@@ -117,7 +122,7 @@ export namespace SongTemplates {
         RuntimeNotifier.notify({
             message: `${template.name} ready: Piano, Synth and Drums at ${template.bpm} BPM in ${template.keyLabel}, ` +
                 `${template.bars}-bar cycle on${salamanderReady ? " with Salamander Grand" : isDefined(piano) ? "" : " (piano download unavailable, synth piano instead)"}${drumsReady ? " and Big Rusty Drums" : ""}. ` +
-                "Tap Keyboard or Pads and play; it autosaves as you go.",
+                "Play now - Capture is listening, Keep that saves it. Autosaves as you go.",
             icon: "Info"
         })
     }

@@ -349,7 +349,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     // Pass 61: sampler-lite + chop-to-pads as real sampler zones (Logic Quick
     // Sampler style). The original region stays put, the transport is never
     // hijacked, and pads/keys play only the new sampler track.
-    const makeSampler = async (slices: number, lazyTapPositions: ReadonlyArray<number> = []): Promise<void> => {
+    const makeSampler = async (slices: number, lazyTapPositions: ReadonlyArray<number> = []): Promise<boolean> => {
         const region = selectedRegions().find(candidate => candidate.isAudioRegion())
         if (!isDefined(region) || !region.isAudioRegion()) {
             notify(slices > 1
@@ -357,14 +357,14 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 : slices === 0
                 ? "Tap an audio region first (a chord, a vocal, a guitar harmonic), then One-sample pad turns it into a playable pad sound."
                 : "Tap an audio region first, then Make playable sampler plays it from the keys.")
-            return
+            return false
         }
         const file = region.optFile.unwrapOrUndefined()
-        if (!isDefined(file)) {notify("That region has no audio file yet - wait for it to load, then try again."); return}
+        if (!isDefined(file)) {notify("That region has no audio file yet - wait for it to load, then try again."); return false}
         const info = await file.audioData.catch(() => undefined)
         if (!isDefined(info) || !service.hasProfile) {
             notify("That audio could not be loaded for sampling - play the region once so it loads, then try again.")
-            return
+            return false
         }
         const {project} = service
         const range = TabletBehaviour.regionFileRange({
@@ -391,7 +391,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             : TabletBehaviour.samplerZonePlan(range.start, range.end, info.sampleRate, slices)
         if (zones.length === 0) {
             notify("Tap at least one Chop point inside the region while it plays, then Make slices.")
-            return
+            return false
         }
         const name = slices > 1 ? `Slices: ${region.label}`
             : slices === 0 ? `Pad: ${region.label}` : `Sampler: ${region.label}`
@@ -421,7 +421,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             })
             return created
         }).unwrapOrUndefined()
-        if (!isDefined(product)) {notify("Could not make a sampler from that region."); return}
+        if (!isDefined(product)) {notify("Could not make a sampler from that region."); return false}
         project.trackFocus.focus(project.boxAdapters.adapterFor(product.trackBox, TrackBoxAdapter))
         const mode = slices > 1 ? "pads" : "keyboard"
         sessionStorage.setItem("tablet-chop-pads", slices > 1 ? "1" : "0")
@@ -438,6 +438,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             ? `One-sample pad made from "${region.label}" - the middle of the sound loops into a pad you play across the keyboard, middle C is the original pitch. Add Space/Warmth in Inspector to make it worship. Undo removes it.`
             : `Sampler track made from "${region.label}" - play it on the keyboard, middle C is the original pitch. Undo removes it.`)
         refresh()
+        return true
     }
     const chopToPads = (slices: number): void => {void makeSampler(slices)}
     // Pass 59: beat breaker - first 16th stutters across the bar (audio + notes)
@@ -671,8 +672,11 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 status.textContent = "Tap at least one Chop point inside the region first."
                 return
             }
-            overlay.remove()
-            void makeSampler(Math.min(12, taps.length + 1), taps)
+            status.textContent = "Making slices..."
+            void makeSampler(Math.min(12, taps.length + 1), taps).then(made => {
+                if (made) {overlay.remove()}
+                else {status.textContent = "Those points were too close to the edges - tap inside the region and try again. Your points are kept."}
+            })
         })
         const clear = cardButton("Clear points", () => {
             taps.length = 0
@@ -686,13 +690,15 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         const bpm = service.project.timelineBox.bpm.getValue()
         const plan = TabletBehaviour.audioCapturePlan(false, bpm, 8)
         const state: {stream?: MediaStream, recorder?: MediaRecorder, chunks: Array<Blob>,
-            timer?: number, keep: boolean, starting: boolean} = {chunks: [], keep: false, starting: false}
+            timer?: number, keep: boolean, starting: boolean, closed: boolean} =
+            {chunks: [], keep: false, starting: false, closed: false}
         const stopStream = (): void => {
             if (state.timer !== undefined) {window.clearTimeout(state.timer); state.timer = undefined}
             state.stream?.getTracks().forEach(track => track.stop())
             state.stream = undefined
         }
         const discardCapture = (): void => {
+            state.closed = true
             state.keep = false
             state.chunks = []
             if (isDefined(state.recorder) && state.recorder.state !== "inactive") {
@@ -723,6 +729,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             status.textContent = "Keeping your capture as a new audio track..."
             const resolved = await TimelineDragAndDrop.resolveSamples(service,
                 {type: "file", files: [file], entries: []}).catch(() => [])
+            if (state.closed) {return}
             if (resolved.length === 0 || !service.hasProfile) {
                 status.textContent = "That capture could not be imported - mic is off, nothing kept."
                 return
@@ -744,13 +751,15 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 status.textContent = "This browser cannot record audio here - mic stayed off."
                 return
             }
-            if (state.starting || (isDefined(state.recorder) && state.recorder.state !== "inactive")) {
+            if (!TabletBehaviour.captureMayStart(state.closed, state.starting,
+                isDefined(state.recorder) && state.recorder.state !== "inactive")) {
                 status.textContent = "Already listening - tap Keep capture or Discard."
                 return
             }
             state.starting = true
             navigator.mediaDevices.getUserMedia({audio: true}).then(stream => {
                 state.starting = false
+                if (state.closed) {stream.getTracks().forEach(track => track.stop()); return}
                 state.stream = stream
                 state.chunks = []
                 state.keep = false
@@ -760,6 +769,10 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                     if (event.data.size > 0) {state.chunks.push(event.data)}
                 }
                 recorder.onstop = () => {void finish()}
+                recorder.onerror = () => {
+                    stopStream()
+                    status.textContent = "Recording hit a problem - mic off, nothing kept. Try Start listening again."
+                }
                 recorder.start()
                 status.textContent = TabletBehaviour.audioCapturePlan(true, bpm, 8).label
                 state.timer = window.setTimeout(() => {

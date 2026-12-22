@@ -730,3 +730,36 @@ Luke's verdict.
 - Sketch: second finger can no longer steal/stop the first finger's note.
 - Library Sample: new preview cancels the previous phrase's timers so
   previews never overlap.
+
+## Pass 67 pass-65/66 deep audit (2026-12-22 night)
+- Pass 66 verified live first: Actions success a46d72c, live bundle has the
+  pass-66 lazy-chop explanation, COOP same-origin / COEP require-corp intact.
+- Audio capture privacy race fixed: closing the card while the mic
+  permission prompt is pending can no longer turn the mic on afterwards;
+  Discard during Keep-import cancels the import; recorder errors stop the
+  mic with a plain message.
+- Library Sample preview: cancelling a preview now releases notes already
+  sounding (timer-cancel alone stranded them), and closing Library stops it.
+- Sketch: switching surface while a note is held releases it (was stuck).
+- Chords: pointer-cancel releases the chord; section label/highlight only
+  re-render when the section or key actually changes (was every position
+  tick during playback).
+- Lazy chop: card stays open with your points kept if slices cannot be made,
+  instead of closing and losing the taps.
+Tests: TabletBehaviour 43/43; tsc clean in touched files (62 pre-existing
+errors elsewhere from unbuilt dist types). Touch/mic feel is Luke's verdict.
+Status: pass 67 is LOCAL ONLY as of 2026-12-22 night - background push was
+policy-denied (not Luke). Push from main session with github push-files,
+paths /tmp/pass67-paths.txt, then verify Actions + live marker
+"Your points are kept" / "Recording hit a problem".
+
+## Pass 68 look + first 10 seconds (2026-12-22 night)
+- Cold open: starting-point cards come FIRST (New Project / Import from
+  Logic below as secondary), heading "Start playing", tagline "Pick a
+  starting point - play in seconds".
+- Cards: distinct accent hue each, featured Piano Ballad/Worship larger,
+  clear "▶ Play the keys/pads" pill, press/focus states, reduced-motion.
+- One tap lands playable: template opens Keyboard (piano) or Pads (drums)
+  immediately, samples stream in behind; 4-bar cycle on, Capture
+  listening, autosave. Notice says play now / Keep that.
+Tests: TabletBehaviour 44/44; tsc clean in touched files.

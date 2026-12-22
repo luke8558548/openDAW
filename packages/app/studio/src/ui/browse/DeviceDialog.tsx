@@ -398,9 +398,17 @@ export namespace DeviceDialog {
             )
         }
         const previewTimers: Array<number> = []
-        const samplePhrase = (entry: DeviceEntry): void => {
+        const previewSounding: Array<number> = []
+        const cancelPreview = (): void => {
             previewTimers.forEach(timer => window.clearTimeout(timer))
             previewTimers.length = 0
+            TabletBehaviour.previewStopPitches(previewSounding)
+                .forEach(pitch => MidiDevices.softwareMIDIInput.sendNoteOff(pitch))
+            previewSounding.length = 0
+        }
+        lifecycle.own({terminate: cancelPreview})
+        const samplePhrase = (entry: DeviceEntry): void => {
+            cancelPreview()
             pick(entry)
             const text = [entry.name, ...entry.tags].join(" ").toLowerCase()
             const kind = entry.name.toLowerCase().includes("808 bass") ? "bass808"
@@ -414,12 +422,15 @@ export namespace DeviceDialog {
             const phrase = TabletBehaviour.previewPhrase(kind, key.root, minor, bpm)
             const {softwareMIDIInput} = MidiDevices
             phrase.forEach(note => {
-                previewTimers.push(window.setTimeout(() =>
-                    softwareMIDIInput.sendNoteOn(note.pitch, note.velocity),
-                    note.delayMs + 350 + align))
-                previewTimers.push(window.setTimeout(() =>
-                    softwareMIDIInput.sendNoteOff(note.pitch),
-                    note.delayMs + 350 + align + note.holdMs))
+                previewTimers.push(window.setTimeout(() => {
+                    previewSounding.push(note.pitch)
+                    softwareMIDIInput.sendNoteOn(note.pitch, note.velocity)
+                }, note.delayMs + 350 + align))
+                previewTimers.push(window.setTimeout(() => {
+                    const at = previewSounding.indexOf(note.pitch)
+                    if (at >= 0) {previewSounding.splice(at, 1)}
+                    softwareMIDIInput.sendNoteOff(note.pitch)
+                }, note.delayMs + 350 + align + note.holdMs))
             })
         }
         const elementOf = (entry: DeviceEntry): HTMLElement => {

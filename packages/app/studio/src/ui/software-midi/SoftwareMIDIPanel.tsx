@@ -181,8 +181,15 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
     // Pass 46: panel adapts to the patch - drums get pads only, piano gets
     // keys only, other instruments get keys + chord pads (Luke feedback).
     let playMode = sessionStorage.getItem("tablet-play-mode") ?? "keyboard"
+    const sketchActive = {pitch: -1, pointer: -1}
+    const stopSketch = (): void => {
+        if (sketchActive.pitch >= 0) {softwareMIDIInput.sendNoteOff(sketchActive.pitch)}
+        sketchActive.pitch = -1
+        sketchActive.pointer = -1
+    }
     const adaptToPatch = (label: string): void => {
         void label
+        if (playMode !== "sketch") {stopSketch()}
         // Pass 48: separate windows - Keyboard is keys only, Pads is pads only
         if (playMode === "pads") {
             // Pass 50: Pads window is solid drum pads only - no chords, ever.
@@ -297,12 +304,9 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             "border:1px solid hsl(145,45%,45%);display:flex;align-items:center;justify-content:center;" +
             "color:white;font-size:1.2rem;text-align:center;padding:1rem;user-select:none"
         sketchPad.textContent = "Sketch: drag one finger - across changes note (always in key), up is louder"
-        const active = {pitch: -1, pointer: -1}
-        const stop = (): void => {
-            if (active.pitch >= 0) {softwareMIDIInput.sendNoteOff(active.pitch)}
-            active.pitch = -1
-            active.pointer = -1
-        }
+        stopSketch()
+        const active = sketchActive
+        const stop = stopSketch
         const play = (event: PointerEvent): void => {
             if (active.pointer >= 0 && event.pointerId !== active.pointer) {return}
             const rect = sketchPad.getBoundingClientRect()

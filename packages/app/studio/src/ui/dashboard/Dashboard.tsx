@@ -31,7 +31,7 @@ export const Dashboard = ({lifecycle, service}: Construct) => (
             <div className="intro">
                 <header className="hero">
                     <h1>{coarsePointer ? "Tablet DAW" : "openDAW"}</h1>
-                    <div className="tagline">{coarsePointer ? "Make music" : "Create Music Online"}</div>
+                    <div className="tagline">{coarsePointer ? "Pick a starting point — play in seconds" : "Create Music Online"}</div>
                 </header>
                 <ActionButtons lifecycle={lifecycle} service={service}/>
                 {coarsePointer && <TemplateCards lifecycle={lifecycle} service={service}/>}

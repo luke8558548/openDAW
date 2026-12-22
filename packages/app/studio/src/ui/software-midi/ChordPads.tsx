@@ -54,18 +54,25 @@ export const ChordPads = ({lifecycle, service, player}: Construct) => {
         })
         updateKey()
     })
+    const shownSection = {signature: ""}
     const updateNames = () => {
+        const changed = {value: true}
         service.projectProfileService.getValue().ifSome(({project}) => {
             const markers = project.timelineBoxAdapter.markerTrack.events.asArray()
             const sections = markers.map((marker, index) => ({label: marker.label,
                 from: marker.position, to: markers[index + 1]?.position ?? marker.position + 3840}))
             const section = TabletBehaviour.sectionAt(sections, project.engine.position.getValue())
+            const key = currentKey()
+            const signature = `${section.label}|${section.nextLabel}|${key.root}|${key.bits}|${markers.length}`
+            if (signature === shownSection.signature) {changed.value = false; return}
+            shownSection.signature = signature
             sectionLabel.textContent = section.nextLabel.length > 0
                 ? `${section.label} → ${section.nextLabel} · try ${section.progression.join(" – ")}`
                 : `${section.label} · try ${section.progression.join(" – ")}`
             pads.forEach((pad, index) => pad.classList.toggle("suggested",
                 section.progression.includes(index + 1)))
         })
+        if (!changed.value) {return}
         names.forEach((name, index) => {
             const text = player.chordAt(index + 1).mapOr(chord => Harmony.chordName(chord), "-")
             if (name.textContent !== text) {name.textContent = text}
@@ -77,6 +84,7 @@ export const ChordPads = ({lifecycle, service, player}: Construct) => {
     lifecycle.ownAll(
         service.projectProfileService.catchupAndSubscribe(optProfile => {
             projectLifetime.terminate()
+            shownSection.signature = ""
             updateNames()
             optProfile.ifSome(({project: {engine, timelineBoxAdapter: {keyTrack}}}) => projectLifetime.ownAll(
                 keyTrack.subscribe(updateNames),
@@ -87,10 +95,13 @@ export const ChordPads = ({lifecycle, service, player}: Construct) => {
             if (!Events.isPrimaryButton(event)) {return}
             event.stopPropagation()
             player.press(index + 1)
-            const subscription = Events.subscribe(window, "pointerup", () => {
-                subscription.terminate()
+            const release = () => {
+                upSubscription.terminate()
+                cancelSubscription.terminate()
                 player.release(index + 1)
-            }, {capture: true})
+            }
+            const upSubscription = Events.subscribe(window, "pointerup", release, {capture: true})
+            const cancelSubscription = Events.subscribe(window, "pointercancel", release, {capture: true})
         }))
     )
     const keyBar: HTMLElement = (
