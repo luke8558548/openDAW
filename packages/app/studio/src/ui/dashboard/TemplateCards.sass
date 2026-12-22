@@ -101,3 +101,18 @@ component
   @media (prefers-reduced-motion: reduce)
     > .cards > .card
       transition: none
+
+component
+  // Pass 83: reels turn slowly like tape, cards warm and toned down
+  > .tape-reels > .reel
+    animation: tablet-reel-turn 24s linear infinite
+  > .cards > .card
+    border: 1px solid hsl(42, 34%, 52%)
+    background: linear-gradient(150deg, hsl(var(--accent), 24%, 25%), hsl(35, 26%, 17%) 58%, hsl(var(--accent), 26%, 13%) 100%)
+    box-shadow: 0 0.8rem 1.8rem rgba(0, 0, 0, 0.38), inset 0 2px 0 hsla(42, 48%, 72%, 0.55)
+@keyframes tablet-reel-turn
+  to
+    transform: rotate(360deg)
+@media (prefers-reduced-motion: reduce)
+  component > .tape-reels > .reel
+    animation: none

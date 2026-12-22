@@ -295,6 +295,12 @@ export namespace TabletBehaviour {
         mixer: "Drag a fader", sound: "Open instrument", library: "Add",
         capture: "Keep that"
     } as Record<string, string>)[destination] ?? "Play"
+    // Pass 83 designer look: Forest Studio + Warm Analog, both toned down.
+    // Desaturated forest, warm cream/amber, walnut sparingly, tape motif.
+    export const DesignTokens = {
+        forestHue: 145, forestSaturation: 28, creamHue: 42, amberHue: 36,
+        walnutHue: 28, tapeLinePx: 2, reelSeconds: 24, radiusRem: 1.1
+    } as const
     export const emptyStateHint = (context: string): string => ({
         tracks: "No regions yet — tap Play, then play the keys. Keep that saves it.",
         editor: "No notes yet — tap the grid to add one, drag to move it.",

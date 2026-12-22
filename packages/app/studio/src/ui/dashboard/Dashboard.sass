@@ -103,3 +103,21 @@ component
           flex-direction: column
           row-gap: 1.5em
           min-width: 0
+@media (pointer: coarse)
+  component
+    background-image: radial-gradient(120% 90% at 50% 0%, hsl(150, 14%, 16%), hsl(35, 14%, 9%) 72%)
+    > .scroll > .intro > .hero
+      > h1
+        color: hsl(42, 42%, 93%)
+        text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5)
+      > .tagline
+        color: hsl(42, 40%, 78%)
+      &::before, &::after
+        animation: tablet-hero-reel 24s linear infinite
+@keyframes tablet-hero-reel
+  to
+    transform: rotate(360deg)
+@media (prefers-reduced-motion: reduce)
+  component > .scroll > .intro > .hero
+    &::before, &::after
+      animation: none

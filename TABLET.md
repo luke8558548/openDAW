@@ -897,3 +897,10 @@ instrument icons replaced in headers/mixer/plugin window), empty states teach
 TabletBehaviour 57/57 + MixSound 9/9 + TrackColours 2/2; tsc clean in
 touched files (pre-existing unbuilt-module errors elsewhere); sass blocks
 compile. Touch feel/look closeness = Luke verdict.
+
+Pass 83 designer look (2026-12-23): Forest Studio + Warm Analog toned down
+everywhere, not just start screen - desaturated forest chrome, warm cream
+text, soft amber tape thread (2px) on header/view-bar/dialogs/play surface,
+walnut edges, warm LCD, start cards toned with amber top thread, tape reels
+turn slowly (24s, reduced-motion off). Purple play surface and saturated
+regions from Luke's reference kept. DesignTokens tested (saturation capped).

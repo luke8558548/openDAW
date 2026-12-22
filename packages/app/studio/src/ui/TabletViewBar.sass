@@ -287,3 +287,19 @@ component
       box-shadow: 0 0 0 1px hsla(36, 85%, 62%, 0.5) inset
     &[data-key="library"], &[data-key="editor"]
       opacity: 0.92
+
+component
+  // Pass 83: warm tape thread over forest chrome
+  background: linear-gradient(hsl(150, 11%, 14%), hsl(35, 13%, 9%))
+  border-top: 2px solid hsl(36, 44%, 50%)
+  > nav.bar > button
+    background: linear-gradient(hsl(150, 10%, 23%), hsl(35, 12%, 15%))
+    color: hsl(42, 36%, 90%)
+    &.active
+      background: linear-gradient(hsl(145, 34%, 38%), hsl(145, 36%, 26%))
+    &[data-key="play"].active
+      background: linear-gradient(hsl(275, 48%, 42%), hsl(275, 44%, 29%))
+    &[data-key="capture"].active
+      background: linear-gradient(hsl(36, 72%, 48%), hsl(28, 68%, 36%))
+  > div.tablet-subbar > button
+    background: linear-gradient(hsl(275, 32%, 27%), hsl(275, 36%, 18%))

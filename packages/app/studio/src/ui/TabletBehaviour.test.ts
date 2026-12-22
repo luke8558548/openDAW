@@ -528,4 +528,10 @@ describe("mix/sound desk audit", () => {
         expect(new Set(glyphs).size).toBe(glyphs.length)
         glyphs.forEach(glyph => expect(glyph.codePointAt(0)).toBeLessThan(0x1F000))
     })
+    it("pass 83 designer tokens stay toned down", () => {
+        const tokens = TabletBehaviour.DesignTokens
+        expect(tokens.forestSaturation).toBeLessThanOrEqual(32)
+        expect(tokens.tapeLinePx).toBeLessThanOrEqual(3)
+        expect(tokens.reelSeconds).toBeGreaterThanOrEqual(18)
+    })
 })
