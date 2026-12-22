@@ -340,7 +340,7 @@ export namespace DeviceDialog {
                 ? shown.filter(entry => heroOf(entry).length > 0).length : 0
             const heroTag = heroCount > 0 ? [{name: HeroesTag, count: heroCount}] : []
             tagList.replaceChildren(...[...heroTag, {name: "", count: shown.length}, ...tags].map(({name, count}) => (
-                <button className={name === tagName.getValue() ? "selected" : ""} onclick={() => tagName.setValue(name)}>
+                <button className={name === tagName.getValue() ? "selected" : ""} onclick={() => {blurSearch(); tagName.setValue(name)}}>
                     <span>{name.length > 0 ? labelOf(name) : category === "instrument" ? "All Instruments" : "All Effects"}</span>
                     <span className="count">{count}</span>
                 </button>
@@ -349,7 +349,18 @@ export namespace DeviceDialog {
         const card: HTMLElement = (
             <div className="card" onConnect={element => lifecycle.own(installScrollbars(element))}/>
         )
-        const search: HTMLElement = <SearchInput lifecycle={lifecycle} model={searchText} placeholder="Search by feel: warm, bright, worship…"/>
+        const search: HTMLElement = <SearchInput lifecycle={lifecycle} model={searchText}
+            placeholder={coarsePointer ? "Tap to search by feel: warm, bright, worship…" : "Search by feel: warm, bright, worship…"}/>
+        const searchInput = search.querySelector("input")
+        if (coarsePointer && searchInput !== null) {
+            searchInput.setAttribute("tabindex", "-1")
+            searchInput.setAttribute("inputmode", "search")
+            searchInput.setAttribute("enterkeyhint", "search")
+            searchInput.setAttribute("aria-label", "Search sounds. Tap to type.")
+            search.addEventListener("pointerdown", () => searchInput.removeAttribute("tabindex"))
+            search.addEventListener("click", () => searchInput.focus())
+        }
+        const blurSearch = (): void => {if (coarsePointer) {searchInput?.blur()}}
         const count: HTMLElement = <span className="count"/>
         const toggle = (model: DefaultObservableValue<boolean>, tooltip: string, symbol: IconSymbol) => (
             <Checkbox lifecycle={lifecycle} model={model}
@@ -455,7 +466,7 @@ export namespace DeviceDialog {
             const brief: HTMLElement = <span className="brief"/>
             briefs.set(entry.key, brief)
             const element: HTMLElement = (
-                <div className="entry" onclick={() => choose(entry)} ondblclick={() => approve().catch(console.warn)}>
+                <div className="entry" onclick={() => {blurSearch(); choose(entry)}} ondblclick={() => approve().catch(console.warn)}>
                     {entry.iconUrl.match({
                         none: () => <div className="icon"><Icon symbol={entry.icon}/></div>,
                         some: url => <div className="icon external"><img src={url} alt=""/></div>
@@ -677,6 +688,7 @@ export namespace DeviceDialog {
                         <div className="feel-chips" aria-label="Search by feel">
                             {TabletBehaviour.FeelChips.map(feel => (
                                 <button className="feel-chip" onclick={() => {
+                                    blurSearch()
                                     searchText.setValue(searchText.getValue() === feel ? "" : feel)
                                 }}>{feel}</button>
                             ))}
@@ -793,7 +805,12 @@ export namespace DeviceDialog {
         Surface.get().body.appendChild(dialog)
         dialog.showModal()
         lifecycle.own(followLayout(dialog, list))
-        search.focus()
-        search.querySelector("input")?.select()
+        if (coarsePointer) {
+            const active = document.activeElement
+            if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) {active.blur()}
+        } else {
+            search.focus()
+            search.querySelector("input")?.select()
+        }
     }
 }

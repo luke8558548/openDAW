@@ -12,11 +12,22 @@ import {
     Subscription,
     Terminable,
     Terminator,
-    unitValue
+    unitValue,
+    UUID
 } from "@opendaw/lib-std"
 import {MidiData} from "@opendaw/lib-midi"
 import {Promises} from "@opendaw/lib-runtime"
-import {AudioUnitBox, CaptureMidiBox} from "@opendaw/studio-boxes"
+import {
+    AudioUnitBox,
+    CaptureMidiBox,
+    CubedDeviceBox,
+    KorpusDeviceBox,
+    NanoDeviceBox,
+    NeonDeviceBox,
+    SamplerDeviceBox,
+    TubularDeviceBox,
+    VaporisateurDeviceBox
+} from "@opendaw/studio-boxes"
 import {NoteSignal} from "@opendaw/studio-adapters"
 import {bpm, ppqn, PPQN} from "@opendaw/lib-dsp"
 import {MidiDevices} from "../midi"
@@ -25,6 +36,7 @@ import {Capture} from "./Capture"
 import {CaptureDevices} from "./CaptureDevices"
 import {RecordMidi} from "./RecordMidi"
 import {TransportLog} from "./TransportLog"
+import {WheelMapping} from "./WheelMapping"
 
 // `time` is the audio context time the note was heard at
 type RawNoteOn = { type: "on", pitch: byte, velocity: unitValue, time: number }
@@ -40,6 +52,12 @@ export class CaptureMidi extends Capture<CaptureMidiBox> {
     readonly #streamGenerator: Func<void, Promise<void>>
     readonly #notifier = new Notifier<NoteSignal>()
     readonly #captureNoteOnCount = new DefaultObservableValue<int>(0)
+    readonly #pitchBendCent = new DefaultObservableValue(0)
+    readonly #modulation = new DefaultObservableValue(0)
+    // Override keys currently bent/modulated on the instrument, so centre /
+    // mod-off / disarm can clear exactly what the wheels set (NaN clears).
+    #appliedPitchKeys: Array<{uuid: UUID.Bytes, key: int}> = []
+    #appliedModKeys: Array<{uuid: UUID.Bytes, key: int}> = []
     readonly #captureSubscriptions = new Terminator()
     readonly #input: MidiInputPort
     readonly #clock: ContextClock
@@ -95,7 +113,13 @@ export class CaptureMidi extends Capture<CaptureMidiBox> {
                     await this.#streamGenerator()
                 }
             }),
+            // a fresh engine has none of the wheel overrides: re-send them
+            manager.project.engine.subscribeWorkletChanged(() => {
+                this.#applyPitchBend(this.#pitchBendCent.getValue())
+                this.#applyModulation(this.#modulation.getValue())
+            }),
             Terminable.create(() => {
+                this.#clearWheelOverrides()
                 this.#stopStream()
                 this.#stopCapture()
             })
@@ -103,6 +127,8 @@ export class CaptureMidi extends Capture<CaptureMidiBox> {
     }
 
     get captureNoteOnCount(): ObservableValue<int> {return this.#captureNoteOnCount}
+    get pitchBendCent(): ObservableValue<number> {return this.#pitchBendCent}
+    get modulation(): ObservableValue<number> {return this.#modulation}
 
     resolveCapture(): Option<CaptureResult> {
         const notes = this.#resolveNotes()
@@ -266,7 +292,6 @@ export class CaptureMidi extends Capture<CaptureMidiBox> {
         const activeNotes = new Int8Array(128)
         const sustainedNotes = new Int8Array(128)
         const pedal = {down: false}
-        const bend = {cent: 0}
         const noteOff = (pitch: byte, timeStamp: number): void => {
             activeNotes[pitch]--
             this.#notifier.notify({type: "note-off", uuid: this.uuid, pitch, timeStamp})
@@ -277,7 +302,13 @@ export class CaptureMidi extends Capture<CaptureMidiBox> {
                 if (!this.#filterChannel.mapOr(channel => MidiData.readChannel(data) === channel, true)) {return}
                 const pitch = MidiData.readPitch(data)
                 if (MidiData.isPitchWheel(data)) {
-                    bend.cent = MidiData.asPitchBend(data) * 200
+                    const cent = WheelMapping.pitchBendCents(MidiData.asPitchBend(data))
+                    this.#pitchBendCent.setValue(cent)
+                    this.#applyPitchBend(cent)
+                } else if (MidiData.isController(data) && MidiData.readParam1(data) === 1) {
+                    const value = WheelMapping.modulationValue(MidiData.readParam2(data))
+                    this.#modulation.setValue(value)
+                    this.#applyModulation(value)
                 } else if (MidiData.isController(data) && MidiData.readParam1(data) === 64) {
                     pedal.down = MidiData.readParam2(data) >= 64
                     if (!pedal.down) {
@@ -292,7 +323,10 @@ export class CaptureMidi extends Capture<CaptureMidiBox> {
                         noteOff(pitch, timeStamp)
                     }
                     activeNotes[pitch]++
-                    this.#notifier.notify({type: "note-on", uuid: this.uuid, pitch, velocity: MidiData.readVelocity(data), cent: bend.cent, timeStamp})
+                    // Live-bent instruments already carry the bend in their tune
+                    // override; adding cent here would bend new notes twice.
+                    const cent = this.#hasLiveBend() ? 0 : this.#pitchBendCent.getValue()
+                    this.#notifier.notify({type: "note-on", uuid: this.uuid, pitch, velocity: MidiData.readVelocity(data), cent, timeStamp})
                 } else if (MidiData.isNoteOff(data) && activeNotes[pitch] > sustainedNotes[pitch]) {
                     if (pedal.down) {sustainedNotes[pitch]++} else {noteOff(pitch, timeStamp)}
                 }
@@ -311,5 +345,109 @@ export class CaptureMidi extends Capture<CaptureMidiBox> {
     #stopStream(): void {
         this.#stream.ifSome(terminable => terminable.terminate())
         this.#stream = Option.None
+        this.#pitchBendCent.setValue(0)
+        this.#modulation.setValue(0)
+        this.#clearWheelOverrides()
+    }
+
+    #instrumentBox(): Optional<object> {
+        return this.audioUnitBox.input.pointerHub.incoming().at(0)?.box
+    }
+
+    #hasLiveBend(): boolean {
+        const box = this.#instrumentBox()
+        return box instanceof SamplerDeviceBox || box instanceof NeonDeviceBox
+            || box instanceof NanoDeviceBox || box instanceof VaporisateurDeviceBox
+            || box instanceof TubularDeviceBox || box instanceof CubedDeviceBox
+    }
+
+    #override(applied: Array<{uuid: UUID.Bytes, key: int}>, uuid: UUID.Bytes, path: ReadonlyArray<int>, value: number): void {
+        const key = WheelMapping.packedKey(path)
+        this.manager.project.engine.overrideDeviceField(uuid, key, value)
+        if (!applied.some(entry => entry.key === key && entry.uuid.join() === uuid.join())) {
+            applied.push({uuid, key})
+        }
+    }
+
+    #clearApplied(applied: Array<{uuid: UUID.Bytes, key: int}>): void {
+        applied.forEach(({uuid, key}) =>
+            this.manager.project.engine.overrideDeviceField(uuid, key, Number.NaN))
+        applied.length = 0
+    }
+
+    #clearWheelOverrides(): void {
+        this.#clearApplied(this.#appliedPitchKeys)
+        this.#clearApplied(this.#appliedModKeys)
+    }
+
+    // Held + new notes: the instrument tune parameter is overridden live
+    // (base + bend, never saved); centre clears back to the stored patch.
+    #applyPitchBend(cent: number): void {
+        if (Math.abs(cent) < 0.5) {
+            this.#clearApplied(this.#appliedPitchKeys)
+            return
+        }
+        const box = this.#instrumentBox()
+        const applied = this.#appliedPitchKeys
+        if (box instanceof SamplerDeviceBox) {
+            const {transpose, tune} = WheelMapping.splitBend(
+                box.transpose.getValue(), box.tune.getValue(), cent, -12, 12)
+            this.#override(applied, box.address.uuid, [24], transpose)
+            this.#override(applied, box.address.uuid, [25], tune)
+        } else if (box instanceof NeonDeviceBox) {
+            this.#override(applied, box.address.uuid, [16],
+                WheelMapping.tuneWithBend(box.tune.getValue(), cent))
+        } else if (box instanceof NanoDeviceBox) {
+            this.#override(applied, box.address.uuid, [13],
+                WheelMapping.tuneWithBend(box.tune.getValue(), cent))
+        } else if (box instanceof VaporisateurDeviceBox) {
+            box.oscillators.fields().forEach((oscillator, index) =>
+                this.#override(applied, box.address.uuid, [40, index, 4],
+                    WheelMapping.tuneWithBend(oscillator.tune.getValue(), cent)))
+        } else if (box instanceof TubularDeviceBox) {
+            const {transpose, tune} = WheelMapping.splitBend(
+                box.transpose.getValue(), box.tune.getValue(), cent, 0, 48)
+            this.#override(applied, box.address.uuid, [22], transpose)
+            this.#override(applied, box.address.uuid, [14], tune)
+        } else if (box instanceof CubedDeviceBox) {
+            this.#override(applied, box.address.uuid, [10],
+                WheelMapping.tuneWithBend(box.tuning.getValue(), cent))
+        }
+    }
+
+    // CC1 mapped audibly per instrument (vibrato / filter sweep); instruments
+    // without a live target keep the SmartControls echo/space macro route.
+    #applyModulation(value: number): void {
+        if (value <= 0.001) {
+            this.#clearApplied(this.#appliedModKeys)
+            return
+        }
+        const box = this.#instrumentBox()
+        const applied = this.#appliedModKeys
+        if (box instanceof SamplerDeviceBox) {
+            const {filterType, cutoff, resonance} = WheelMapping.samplerMod(value)
+            this.#override(applied, box.address.uuid, [30], filterType)
+            this.#override(applied, box.address.uuid, [31], cutoff)
+            this.#override(applied, box.address.uuid, [32], resonance)
+        } else if (box instanceof NeonDeviceBox) {
+            const {depth, rate} = WheelMapping.neonMod(value, box.vibrato.depth.getValue(), box.vibrato.rate.getValue())
+            this.#override(applied, box.address.uuid, [20, 4], depth)
+            this.#override(applied, box.address.uuid, [20, 3], rate)
+        } else if (box instanceof VaporisateurDeviceBox) {
+            const {cutoff, lfoTune} = WheelMapping.vaporisateurMod(
+                value, box.cutoff.getValue(), box.lfo.targetTune.getValue())
+            this.#override(applied, box.address.uuid, [14], cutoff)
+            this.#override(applied, box.address.uuid, [30, 10], lfoTune)
+        } else if (box instanceof TubularDeviceBox) {
+            const {depth, speed} = WheelMapping.tubularMod(value, box.lfo.pmDepth.getValue(), box.lfo.speed.getValue())
+            this.#override(applied, box.address.uuid, [20, 3], depth)
+            this.#override(applied, box.address.uuid, [20, 1], speed)
+        } else if (box instanceof KorpusDeviceBox) {
+            this.#override(applied, box.address.uuid, [13], Math.max(box.vibrato.getValue(), value))
+        } else if (box instanceof CubedDeviceBox) {
+            this.#override(applied, box.address.uuid, [11], Math.max(box.cutoff.getValue(), value))
+        } else if (box instanceof NanoDeviceBox) {
+            this.#override(applied, box.address.uuid, [28], WheelMapping.nanoModPan(value, box.panning.getValue()))
+        }
     }
 }

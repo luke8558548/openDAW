@@ -9,6 +9,7 @@ import {GroupOverviewUpdates} from "./GroupOverviewUpdates"
 import {RegionLaneClassName} from "./TrackStyles"
 import {RegionPaintBucket} from "./regions/RegionPaintBucket"
 import {StudioService} from "@/service/StudioService"
+import {TimelineGrid} from "@/ui/timeline/TimelineGrid"
 
 type Construct = {lifecycle: Lifecycle, service: StudioService, unit: AudioUnitBox}
 
@@ -22,9 +23,11 @@ export const GroupOverview = ({lifecycle, service, unit}: Construct): HTMLElemen
         context.clearRect(0, 0, canvas.width, canvas.height)
         context.save()
         context.scale(dpr, dpr)
-        context.fillStyle = "rgba(0, 0, 0, 0.3)"
-        TimeGrid.fragment(project.timelineBoxAdapter.signatureTrack, range, ({pulse}) =>
-            context.fillRect(Math.floor(range.unitToX(pulse)), 0, 1, height), {minLength: 32})
+        TimeGrid.fragment(project.timelineBoxAdapter.signatureTrack, range, ({pulse, isBar, isBeat}) => {
+            const line = TimelineGrid.line(isBar, isBeat)
+            context.fillStyle = line.color
+            context.fillRect(Math.floor(range.unitToX(pulse)), 0, line.width, height)
+        }, {minLength: 32})
         if (collapsed.getValue()) {
             const lanes = AudioUnitGroups.subtree(project.rootBox, unit).filter(child => child !== unit)
                 .flatMap(child => project.boxAdapters.adapterFor(child, AudioUnitBoxAdapter).tracks.values()

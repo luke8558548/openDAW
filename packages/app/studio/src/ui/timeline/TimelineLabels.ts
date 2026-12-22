@@ -19,6 +19,16 @@ const Unresolved = "N/A"
 const orPlaceholder = (label: string): string => label.length === 0 ? Placeholder : label
 
 export namespace TimelineLabels {
+    // The instrument/device name leads the track header; the lane target (Notes, Volume…) is the detail.
+    export const forTrackHeader = (device: string, target: string): {name: string, detail: string} => {
+        const name = device.trim().length > 0 ? device.trim() : target.trim()
+        const detail = target.trim()
+        return {
+            name: name.length > 0 ? name : "Track",
+            detail: detail.toLowerCase() === name.toLowerCase() ? "" : detail
+        }
+    }
+
     export const withGain = (label: string, gain: number): string => {
         if (Math.round(gain * 10.0) === 0) {return label}
         const text = Number.isFinite(gain) ? `${gain > 0.0 ? "+" : ""}${gain.toFixed(1)}` : "-∞"

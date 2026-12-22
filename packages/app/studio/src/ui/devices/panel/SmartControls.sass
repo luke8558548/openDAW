@@ -1,21 +1,24 @@
 @use "@/colors"
 
 component
-  flex: 0 0 24rem
+  flex: 0 0 19.5rem
+  width: 19.5rem
+  max-width: 42vw
   display: flex
   flex-direction: column
-  row-gap: 0.3em
-  padding: 0.5em 0.7em
+  row-gap: 0.25em
+  padding: 0.45em 0.6em
   overflow-y: auto
   overflow-x: hidden
   touch-action: pan-y
   background: linear-gradient(hsl(140, 16%, 22%), hsl(140, 18%, 15%))
   border-right: 1px solid hsl(0, 0%, 8%)
+  font-size: 0.95em
 
   > div.head
     display: flex
     align-items: center
-    column-gap: 0.6em
+    column-gap: 0.5em
 
     > span.title
       font-weight: 600
@@ -27,23 +30,23 @@ component
       overflow: hidden
       text-overflow: ellipsis
       white-space: nowrap
-      font-size: 0.85em
+      font-size: 0.82em
       opacity: 0.85
 
     > button.reset
-      min-height: 2.2em
+      min-height: 2.1em
       min-width: auto
-      padding: 0 0.8em
+      padding: 0 0.7em
       border-radius: 0.6em
       border: 1px solid rgba(white, 0.18)
       background: hsl(145, 35%, 28%)
       color: white
-      font-size: 0.9em
+      font-size: 0.88em
 
   > div.grid
     display: grid
     grid-template-columns: repeat(3, 1fr)
-    column-gap: 0.9em
+    column-gap: 0.6em
     row-gap: 0.1em
 
     > label.macro
@@ -53,10 +56,11 @@ component
 
       > span.name
         font-weight: 600
+        font-size: 0.92em
 
       > input
         width: 100%
-        min-height: 2.4em
+        min-height: 2em
         min-width: 0
         accent-color: hsl(145, 55%, 45%)
         touch-action: pan-y
@@ -65,7 +69,7 @@ component
         display: flex
         justify-content: space-between
         column-gap: 0.4em
-        font-size: 0.75em
+        font-size: 0.72em
         opacity: 0.85
 
         > span.value
@@ -75,16 +79,39 @@ component
   > div.region
     display: flex
     flex-direction: column
-    row-gap: 0.25em
-    padding-top: 0.4em
+    row-gap: 0.22em
+    padding-top: 0.32em
     border-top: 1px solid rgba(white, 0.14)
 
     > span.name
       font-weight: 600
 
     > span.region-summary
-      font-size: 0.8em
+      font-size: 0.78em
       opacity: 0.85
+
+    > div.strip-presets
+      display: flex
+      flex-wrap: nowrap
+      column-gap: 0.35em
+      overflow-x: auto
+      overflow-y: hidden
+      padding: 0.1em 0.1em 0.35em 0.1em
+      scrollbar-width: none
+      touch-action: pan-x pan-y
+      &::-webkit-scrollbar
+        display: none
+      > button.region-button
+        flex: 0 0 auto
+        white-space: nowrap
+        min-height: 2.3em
+        min-width: auto
+        padding: 0 0.8em
+        border-radius: 999px
+        border: 1px solid rgba(white, 0.18)
+        background: hsl(145, 35%, 28%)
+        color: white
+        font-size: 0.9em
 
     > div.region-buttons
       display: flex
@@ -92,14 +119,55 @@ component
       gap: 0.35em
 
       > button.region-button
-        min-height: 2.4em
+        min-height: 2.3em
         min-width: auto
-        padding: 0 0.7em
+        padding: 0 0.65em
         border-radius: 0.6em
         border: 1px solid rgba(white, 0.18)
         background: hsl(145, 35%, 28%)
         color: white
-        font-size: 0.9em
+        font-size: 0.88em
 
         &:disabled
           opacity: 0.4
+
+  &.tablet-eq-window
+    position: fixed
+    left: 24%
+    top: 12%
+    width: min(34rem, 92vw)
+    max-width: 92vw
+    max-height: 78%
+    z-index: 9999
+    overflow-y: auto
+    overflow-x: hidden
+    padding: 0 1em 1em 1em
+    border: 2px solid hsl(145, 45%, 32%)
+    border-radius: 1em
+    box-shadow: 0 1.5em 3.5em rgba(black, 0.6)
+    background: linear-gradient(160deg, hsl(140, 32%, 16%), hsl(140, 18%, 10%))
+    color: hsl(140, 30%, 92%)
+    touch-action: pan-y
+    > div.eq-window-head
+      display: flex
+      align-items: center
+      column-gap: 0.75em
+      padding: 0.8em 0
+      cursor: grab
+      touch-action: none
+      > strong
+        flex: 1 0 0
+        min-width: 0
+        overflow: hidden
+        text-overflow: ellipsis
+        white-space: nowrap
+        font-size: 1.35em
+      > button.region-button
+        min-height: 2.4em
+        min-width: auto
+        padding: 0 0.9em
+        border-radius: 0.7em
+        border: 1px solid rgba(white, 0.22)
+        background: hsl(145, 35%, 28%)
+        color: white
+        font-size: 0.95em

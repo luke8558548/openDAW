@@ -42,7 +42,7 @@ export const TimeAxis = ({lifecycle, service, snapping, range, mapper}: Construc
     const painter = lifecycle.own(new CanvasPainter(canvas, ({context}) => {
         const {height} = canvas
         const {fontFamily, fontSize} = getComputedStyle(canvas)
-        context.fillStyle = "rgba(190, 220, 195, 0.55)" // pass 49: identifiable sage ruler lines
+        context.fillStyle = "rgba(255, 255, 255, 0.68)"
         context.textBaseline = "alphabetic"
         context.font = `${parseFloat(fontSize) * devicePixelRatio}px ${fontFamily}`
         const textY = height - 4 * devicePixelRatio

@@ -125,11 +125,11 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
                                           style={{cursor: adapter.isOutput ? "auto" : "grab"}}>
         <IconCartridge lifecycle={lifecycle} symbol={adapter.input.iconValue}
                        style={{
-                           fontSize: "2em",
+                           fontSize: "1.55em",
                            alignSelf: "center",
                            justifySelf: "center",
-                           marginTop: "0.5em",
-                           marginBottom: "0.5em",
+                           marginTop: "0.2em",
+                           marginBottom: "0.2em",
                            color: ColorCodes.forAudioType(adapter.type).toString()
                        }}/>
         {adapter.isInstrument && lockIcon}
@@ -164,6 +164,12 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
     volumeControl.classList.add("full")
     peakMeter.classList.add("full")
     miniPeakMeter.classList.add("meter")
+    const labelledKnob = (control: HTMLElement, kind: "gain" | "pan"): HTMLElement => (
+        <div className="knob-with-label">
+            {control}
+            <span className="knob-label">{MixSoundBehaviour.knobLabel(kind)}</span>
+        </div>
+    )
     const volumeLayout: HTMLElement = (
         <div className="twin-layout volume">
             {volumeLabel}
@@ -171,15 +177,15 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
             {volumeControl}
             {peakMeter}
             <div className="compact-volume">
-                {volumeKnobControl}
+                {labelledKnob(volumeKnobControl, "gain")}
                 {miniPeakMeter}
             </div>
         </div>
     )
-    // Pass 49: Logic-style EQ visual at the top of every mixer strip.
-    // Tap it to open the full graphic EQ in the Inspector.
-    const eqVisual: HTMLElement = <div className="mixer-eq" title="EQ - tap to open" role="button"
-                                       tabIndex={0} aria-label="Open EQ"/>
+    // Logic-style EQ visual at the top of every mixer strip; tap opens the
+    // EQ plugin window over the mixer, not the Inspector.
+    const eqVisual: HTMLElement = <div className="mixer-eq" title="EQ - tap to open EQ plugin window" role="button"
+                                       tabIndex={0} aria-label="Open EQ plugin window"/>
     const drawEqVisual = (): void => {
         const chain = adapter.audioEffects
         const eq = chain.mapOr(effects => effects.adapters(), [])
@@ -190,16 +196,15 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
             ? [eq.lowShelf.gain.getValue(), eq.lowBell.gain.getValue(), eq.midBell.gain.getValue(),
                eq.highBell.gain.getValue(), eq.highShelf.gain.getValue()]
             : [0, 0, 0, 0, 0]
-        const points = gains.map((gain, index) =>
-            `${8 + index * 21},${38 - Math.max(-12, Math.min(12, gain)) / 12 * 30}`).join(" ")
+        const points = MixSoundBehaviour.eqVisualPoints(gains)
         const signature = MixSoundBehaviour.eqVisualSignature(points, eq !== undefined, enabled)
         if (eqVisual.dataset.signature === signature) {return}
         eqVisual.dataset.signature = signature
-        eqVisual.innerHTML = `<svg viewBox="0 0 100 84" style="width:100%;height:84px;display:block">` +
-            `<rect width="100" height="84" rx="6" fill="hsl(140,20%,10%)"/>` +
-            `<line x1="4" y1="38" x2="96" y2="38" stroke="rgba(255,255,255,0.25)"/>` +
+        eqVisual.innerHTML = `<svg viewBox="0 0 100 60" style="width:100%;height:${MixSoundBehaviour.eqVisualHeight}px;display:block">` +
+            `<rect width="100" height="60" rx="6" fill="hsl(140,20%,10%)"/>` +
+            `<line x1="4" y1="26" x2="96" y2="26" stroke="rgba(255,255,255,0.25)"/>` +
             `<polyline fill="none" stroke="${enabled ? "hsl(145,65%,55%)" : "rgba(255,255,255,0.35)"}" stroke-width="2.5" points="${points}"/>` +
-            `<text x="50" y="78" fill="rgba(255,255,255,0.7)" font-size="9" text-anchor="middle">${MixSoundBehaviour.eqVisualLabel(eq !== undefined, enabled)}</text></svg>`
+            `<text x="50" y="54" fill="rgba(255,255,255,0.7)" font-size="10" text-anchor="middle">${MixSoundBehaviour.eqVisualLabel(eq !== undefined, enabled)}</text></svg>`
     }
     drawEqVisual()
     const eqTimer = window.setInterval(drawEqVisual, 1200)
@@ -221,12 +226,19 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
             drawEqVisual()
         }
         project.userEditingManager.audioUnit.editIfDifferent(adapter.box.editing)
-        if (service.layout.screen.getValue() !== "default") {service.switchScreen("default")}
-        setTimeout(() => {
-            service.panelLayout.showIfAvailable(PanelType.DevicePanel)
-            if (entry !== undefined) {DeviceNavigation.reveal(service, adapter, entry)}
-            window.dispatchEvent(new Event("tablet-open-eq"))
-        }, 90)
+        drawEqVisual()
+        const detail = {
+            label: adapter.input.label.unwrapOrElse(isOutput ? "Output" : "Track"),
+            handled: false
+        }
+        window.dispatchEvent(new CustomEvent("tablet-open-eq", {detail}))
+        if (MixSoundBehaviour.eqOpenRoute(detail.handled) === "inspector-fallback") {
+            if (service.layout.screen.getValue() !== "default") {service.switchScreen("default")}
+            setTimeout(() => {
+                service.panelLayout.showIfAvailable(PanelType.DevicePanel)
+                if (entry !== undefined) {DeviceNavigation.reveal(service, adapter, entry)}
+            }, 90)
+        }
     }
     eqVisual.addEventListener("click", openEq)
     eqVisual.addEventListener("keydown", event => {
@@ -262,7 +274,7 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
                         ? <AudioOutputSelector lifecycle={lifecycle} output={service.audioDevices}/>
                         : <ChannelOutputSelector lifecycle={lifecycle} project={project} adapter={adapter}/>
                     }
-                    {panningControl}
+                    {labelledKnob(panningControl, "pan")}
                 </Frag>
             )}
             {volumeLayout}

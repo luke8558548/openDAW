@@ -10,6 +10,7 @@ import {Icon} from "@/ui/components/Icon.tsx"
 import {MenuButton} from "@/ui/components/MenuButton.tsx"
 import {Surface} from "@/ui/surface/Surface"
 import {TrackHeaderClassName} from "@/ui/timeline/tracks/audio-unit/TrackStyles.ts"
+import {TimelineLabels} from "@/ui/timeline/TimelineLabels"
 
 type Construct = {
     lifecycle: Lifecycle
@@ -39,7 +40,7 @@ export const ModulatorTrackHeader = ({lifecycle, service, trackBoxAdapter}: Cons
                 {nameLabel}
                 {controlLabel}
             </div>
-            <div/>
+            <div className="channel-controls-placeholder"/>
             <MenuButton root={MenuItem.root().setRuntimeChildrenProcedure(parent => parent.addMenuItem(
                 MenuItem.default({label: "Enabled", checked: trackBoxAdapter.enabled.getValue()})
                     .setTriggerProcedure(() => project.editing.modify(() => trackBoxAdapter.enabled.toggle())),
@@ -58,8 +59,11 @@ export const ModulatorTrackHeader = ({lifecycle, service, trackBoxAdapter}: Cons
                 controlLabel.textContent = ""
             },
             some: ([device, target]) => {
-                nameLabel.textContent = device
-                controlLabel.textContent = target
+                const headerLabels = TimelineLabels.forTrackHeader(device, target)
+                nameLabel.textContent = headerLabels.name
+                controlLabel.textContent = headerLabels.detail
+                nameLabel.title = headerLabels.detail.length > 0
+                    ? `${headerLabels.name} \u00b7 ${headerLabels.detail}` : headerLabels.name
             }
         })),
         project.trackFocus.track.catchupAndSubscribe(optTrack =>

@@ -112,3 +112,18 @@ describe("TimelineLabels.withGain", () => {
         expect(TimelineLabels.withGain("Loop", Number.NEGATIVE_INFINITY)).toBe("Loop -∞ dB")
     })
 })
+
+describe("TimelineLabels.forTrackHeader", () => {
+    it("leads with the instrument name and keeps the lane target as detail", () => {
+        expect(TimelineLabels.forTrackHeader("Grand Piano", "Notes"))
+            .toEqual({name: "Grand Piano", detail: "Notes"})
+        expect(TimelineLabels.forTrackHeader("Grand Piano", "Volume"))
+            .toEqual({name: "Grand Piano", detail: "Volume"})
+    })
+
+    it("never leaves the header nameless or repeats the same word twice", () => {
+        expect(TimelineLabels.forTrackHeader("", "Notes")).toEqual({name: "Notes", detail: ""})
+        expect(TimelineLabels.forTrackHeader("  ", "  ")).toEqual({name: "Track", detail: ""})
+        expect(TimelineLabels.forTrackHeader("Drums", "drums")).toEqual({name: "Drums", detail: ""})
+    })
+})

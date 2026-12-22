@@ -904,3 +904,18 @@ text, soft amber tape thread (2px) on header/view-bar/dialogs/play surface,
 walnut edges, warm LCD, start cards toned with amber top thread, tape reels
 turn slowly (24s, reduced-motion off). Purple play surface and saturated
 regions from Luke's reference kept. DesignTokens tested (saturation capped).
+
+Pass 84 major usability (2026-12-23, Luke: loving look/icons/mixer, not yet usable):
+grid channels stretch Compact/Normal/Tall/Extra tall + Taller/Shorter persisted,
+visible drag grip, white grid/ruler lines, instrument name big on track side,
+Gain/Pan labels under track+mixer knobs; Inspector top grip pull up/down
+reveals/scrolls more (side mover gone); Studio Channel Strip smaller, presets
+sideways swipe row; mixer EQ opens floating EQ plugin window not Inspector;
+mixer strips shorter/bottom reachable; VST windows redesigned clean-room
+(piano lid/keys, drum kit diagram, bass knobs, preset row, big controls);
+Play shows purple options only, never auto-opens last surface; Tuner small
+centred card big note/cents; Library typing keyboard only on search tap.
+Pitch/mod root cause: held-note tune override silently missed bound params in
+Rust, CC1 dropped in CaptureMidi. Engine override now routes to bound params
+(NaN clears), CaptureMidi applies live bend +/-200c + per-instrument mod
+(filter/vibrato/LFO), no double-bend, centre/disarm/close clears.

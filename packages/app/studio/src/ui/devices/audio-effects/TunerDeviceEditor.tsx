@@ -2,6 +2,7 @@ import {clamp, isDefined, Lifecycle, MutableObservableValue, Option, Optional} f
 import {Dragging, Events, Html} from "@opendaw/lib-dom"
 import {createElement} from "@opendaw/lib-jsx"
 import {DeviceHost, TunerDeviceBoxAdapter} from "@opendaw/studio-adapters"
+import {MidiKeys} from "@opendaw/lib-dsp"
 import {CanvasPainter, EffectFactories} from "@opendaw/studio-core"
 import {StudioService} from "@/service/StudioService"
 import {ParameterLabel} from "@/ui/components/ParameterLabel"
@@ -25,19 +26,52 @@ export const TunerDeviceEditor = ({lifecycle, service, adapter, deviceHost}: Con
     const {box} = adapter
     const {reference} = adapter.namedParameter
     const canvas: HTMLCanvasElement = <canvas/>
+    const noteReadout: HTMLElement = <span className="note">–</span>
+    const centsReadout: HTMLElement = <span className="cents">Play one note</span>
+    const statusReadout: HTMLElement = <span className="status">Waiting for a note…</span>
+    const readout: HTMLElement = (
+        <div className="big-readout" aria-live="off">{noteReadout}
+            <span className="readout-side">{centsReadout}{statusReadout}</span>
+        </div>
+    )
+    const readoutCache = {text: ""}
     const state = new TunerViewState(box.historyCenter.getValue(), box.historySpan.getValue())
     const renderer = new TunerRenderer(state)
     const pending: {timer: Optional<number>} = {timer: undefined}
     const range = (): TunerRange => ({center: box.historyCenter.getValue(), span: box.historySpan.getValue()})
     const update = () => state.update(performance.now(), box.enabled.getValue(),
         reference.getControlledValue(), box.autoFollow.getValue(), range())
+    const renderReadout = (): void => {
+        const midi = state.visible ? state.display.midi : state.display.last
+        const hasNote = Number.isFinite(midi)
+        const cents = hasNote ? Math.round((midi - Math.round(midi)) * 100) : 0
+        const hz = hasNote ? reference.getControlledValue() * Math.pow(2, (midi - 69) / 12) : 0
+        const note = hasNote ? MidiKeys.toFullString(Math.round(midi)) : "–"
+        const value = !hasNote ? "Play one note"
+            : box.showFrequency.getValue() ? `${hz.toFixed(1)} Hz`
+            : `${cents > 0 ? "+" : ""}${cents} cents`
+        const status = !state.visible ? hasNote ? "Last note" : "Waiting for a note…"
+            : Math.abs(cents) <= 5 ? "● In tune"
+            : cents > 5 ? "♯ Sharp — tune down" : "♭ Flat — tune up"
+        const key = `${note}|${value}|${status}|${state.visible}`
+        if (key === readoutCache.text) {return}
+        readoutCache.text = key
+        noteReadout.textContent = note
+        centsReadout.textContent = value
+        statusReadout.textContent = status
+        readout.classList.toggle("in-tune", state.visible && Math.abs(cents) <= 5)
+        readout.classList.toggle("off-tune", state.visible && Math.abs(cents) > 5)
+        readout.classList.toggle("idle", !state.visible)
+    }
     const painter = lifecycle.own(new CanvasPainter(canvas, painter => {
         update()
+        renderReadout()
         renderer.paint(painter, performance.now(), box.view.getValue() === 1, box.strobe.getValue(),
             box.showFrequency.getValue(), reference.getControlledValue())
     }))
     const refresh = () => {
         update()
+        renderReadout()
         painter.requestUpdate()
         if (isDefined(pending.timer) || !state.animating(box.view.getValue() === 1)) {return}
         pending.timer = window.setTimeout(() => {
@@ -143,6 +177,7 @@ export const TunerDeviceEditor = ({lifecycle, service, adapter, deviceHost}: Con
                     </RelativeUnitValueDragging>
                 </div>
             </div>
+            {readout}
             {canvas}
         </div>}
         populateMeter={() => <DevicePeakMeter lifecycle={lifecycle} receiver={project.liveStreamReceiver}

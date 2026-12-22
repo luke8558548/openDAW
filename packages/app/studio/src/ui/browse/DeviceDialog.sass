@@ -369,3 +369,16 @@ component
       transition: none
     > div.list > div.rows > div.entry
       transition: none
+
+@media (pointer: coarse)
+  component
+    > div.filter-bar
+      > div.query
+        > :has(> input:not([type="checkbox"]))
+          min-height: 3.6rem
+          border-radius: 0.9rem
+          border: 1px solid hsla(145, 40%, 55%, 0.35)
+          background: rgba(255, 255, 255, 0.05)
+          padding: 0 0.8rem
+          > input
+            font-size: 19px

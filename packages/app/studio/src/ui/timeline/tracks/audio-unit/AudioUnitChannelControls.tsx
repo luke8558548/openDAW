@@ -33,26 +33,32 @@ export const AudioUnitChannelControls = ({lifecycle, service, adapter}: Construc
     const {volume, panning, mute, solo} = adapter.namedParameter
     const tracks = adapter.tracks
     const volumeControl = (
-        <AutomationControl lifecycle={lifecycle} editing={editing} midiLearning={midiLearning}
-                           tracks={tracks} parameter={volume} offset={2}>
-            <RelativeUnitValueDragging lifecycle={lifecycle}
-                                       editing={project.editing}
-                                       parameter={volume}
-                                       options={SnapCommonDecibel}>
-                <Knob lifecycle={lifecycle} value={volume} anchor={0.0} color={Colors.yellow}/>
-            </RelativeUnitValueDragging>
-        </AutomationControl>
+        <div className="knob-control" title="Gain">
+            <AutomationControl lifecycle={lifecycle} editing={editing} midiLearning={midiLearning}
+                               tracks={tracks} parameter={volume} offset={2}>
+                <RelativeUnitValueDragging lifecycle={lifecycle}
+                                           editing={project.editing}
+                                           parameter={volume}
+                                           options={SnapCommonDecibel}>
+                    <Knob lifecycle={lifecycle} value={volume} anchor={0.0} color={Colors.yellow}/>
+                </RelativeUnitValueDragging>
+            </AutomationControl>
+            <span className="knob-label">Gain</span>
+        </div>
     )
     const panningControl = (
-        <AutomationControl lifecycle={lifecycle} editing={editing} midiLearning={midiLearning}
-                           tracks={tracks} parameter={panning} offset={2}>
-            <RelativeUnitValueDragging lifecycle={lifecycle}
-                                       editing={editing}
-                                       parameter={panning}
-                                       options={SnapCenter}>
-                <Knob lifecycle={lifecycle} value={panning} anchor={0.5} color={Colors.green}/>
-            </RelativeUnitValueDragging>
-        </AutomationControl>
+        <div className="knob-control" title="Pan">
+            <AutomationControl lifecycle={lifecycle} editing={editing} midiLearning={midiLearning}
+                               tracks={tracks} parameter={panning} offset={2}>
+                <RelativeUnitValueDragging lifecycle={lifecycle}
+                                           editing={editing}
+                                           parameter={panning}
+                                           options={SnapCenter}>
+                    <Knob lifecycle={lifecycle} value={panning} anchor={0.5} color={Colors.green}/>
+                </RelativeUnitValueDragging>
+            </AutomationControl>
+            <span className="knob-label">Pan</span>
+        </div>
     )
     const muteControl = (
         <AutomationControl lifecycle={lifecycle} editing={editing} midiLearning={midiLearning}

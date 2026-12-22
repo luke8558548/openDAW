@@ -90,7 +90,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         {key: "highBell", label: "High Mid", freq: 3500},
         {key: "highShelf", label: "High", freq: 8000}
     ] as const
-    const eqSvg: SVGSVGElement = <svg className="eq-graph" viewBox="0 0 320 190" style={{width: "100%", minHeight: "190px", touchAction: "none"}}/>
+    const eqSvg: SVGSVGElement = <svg className="eq-graph" viewBox="0 0 320 190" style={{width: "100%", minHeight: "150px", touchAction: "none"}}/>
     const eqReadout: HTMLElement = <span className="region-summary">Drag a dot: up/down = gain, left/right = frequency</span>
     const eqFine = (label: string, action: string): HTMLButtonElement =>
         <button className="region-button" data-eq={action}>{label}</button>
@@ -116,8 +116,8 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             </div>
             <div className="region">
                 <span className="name">Sound — start here</span>
-                <span className="region-summary">One tap sets EQ, compression, saturation, echo and reverb for the part. The sliders below still adjust it after.</span>
-                <select className="strip-menu" aria-label="Choose studio channel strip" onchange={(event: Event) => {const s = event.currentTarget as HTMLSelectElement; const b = stripButtons.find(x => x.dataset.strip === s.value); b?.click(); s.selectedIndex = 0}}><option value="">Choose a strip…</option>{stripButtons.map(b => <option value={b.dataset.strip}>{b.textContent}</option>)}</select><div style={{display: "none"}}>{stripButtons}</div>
+                <span className="region-summary">Swipe sideways, tap a preset. Sliders below still adjust it.</span>
+                <div className="strip-presets" aria-label="Studio channel strip presets">{stripButtons}</div>
             </div>
             <div className="region" data-morph-perf/>
             {eqSection}
@@ -337,6 +337,82 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
     drawEq()
     const eqTimer = window.setInterval(drawEq, 1500)
     lifecycle.own({terminate: () => window.clearInterval(eqTimer)})
+    // EQ plugin window: the live graphic EQ moves out of the Inspector into
+    // a floating VST-style window; closing returns it to its exact place.
+    const eqPlaceholder = document.createComment("eq-section")
+    const eqWindowState: {window?: HTMLElement, title?: HTMLElement} = {}
+    const closeEqWindow = (): void => {
+        if (!isDefined(eqWindowState.window)) {return}
+        eqPlaceholder.replaceWith(eqSection)
+        eqWindowState.window.remove()
+        eqWindowState.window = undefined
+        eqWindowState.title = undefined
+    }
+    const openEqWindow = (trackLabel: string): boolean => {
+        if (!isDefined(context())) {return false}
+        if (isDefined(eqWindowState.window)) {
+            if (isDefined(eqWindowState.title)) {eqWindowState.title.textContent = `EQ — ${trackLabel}`}
+            drawEq()
+            return true
+        }
+        const win = document.createElement("div")
+        win.className = `${className} tablet-eq-window`
+        win.setAttribute("role", "dialog")
+        win.setAttribute("aria-label", `EQ plugin for ${trackLabel}`)
+        const head = document.createElement("div")
+        head.className = "eq-window-head"
+        const title = document.createElement("strong")
+        title.textContent = `EQ — ${trackLabel}`
+        const kind = document.createElement("span")
+        kind.textContent = "Plugin"
+        const close = document.createElement("button")
+        close.className = "region-button"
+        close.textContent = "✕ Close"
+        close.onclick = closeEqWindow
+        head.append(title, kind, close)
+        let drag: Optional<{x: number, y: number, left: number, top: number}> = undefined
+        head.onpointerdown = event => {
+            if (event.target instanceof Element && event.target.closest("button") !== null) {return}
+            drag = {x: event.clientX, y: event.clientY, left: win.offsetLeft, top: win.offsetTop}
+            head.setPointerCapture(event.pointerId)
+        }
+        head.onpointermove = event => {
+            if (!isDefined(drag)) {return}
+            const clamped = MixSoundBehaviour.clampPluginWindow(
+                drag.left + event.clientX - drag.x, drag.top + event.clientY - drag.y,
+                window.innerWidth, window.innerHeight)
+            win.style.left = `${clamped.left}px`
+            win.style.top = `${clamped.top}px`
+        }
+        head.onpointerup = () => {drag = undefined}
+        head.onpointercancel = () => {drag = undefined}
+        eqSection.replaceWith(eqPlaceholder)
+        win.append(head, eqSection)
+        document.body.append(win)
+        eqWindowState.window = win
+        eqWindowState.title = title
+        drawEq()
+        return true
+    }
+    const onOpenEq = (event: Event): void => {
+        const detail = (event as CustomEvent<{label?: string, handled?: boolean}>).detail
+        const handled = openEqWindow(isDefined(detail?.label) && detail.label.length > 0
+            ? detail.label : "Track")
+        if (isDefined(detail)) {detail.handled = handled}
+    }
+    const onEqEscape = (event: KeyboardEvent): void => {
+        if (event.key === "Escape" && isDefined(eqWindowState.window)) {
+            event.preventDefault()
+            closeEqWindow()
+        }
+    }
+    window.addEventListener("tablet-open-eq", onOpenEq)
+    window.addEventListener("keydown", onEqEscape)
+    lifecycle.own({terminate: () => {
+        window.removeEventListener("tablet-open-eq", onOpenEq)
+        window.removeEventListener("keydown", onEqEscape)
+        closeEqWindow()
+    }})
     const applyMacroInner = (key: MacroKey, amount: number, create: boolean = true): void => {
         const current = context()
         if (!isDefined(current)) {return}
@@ -719,6 +795,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             if (isDefined(morphWood.woodInput)) {morphWood.woodInput.valueAsNumber = 0.5}
         }
         const name = adapter.label.length > 0 ? adapter.label : "Track"
+        if (isDefined(eqWindowState.title)) {eqWindowState.title.textContent = `EQ — ${name}`}
         const volume = readMacro("volume")
         const pan = readMacro("pan")
         summary.textContent = `${name} · ${formatValue(macroOf("volume"), volume)} · ${formatValue(macroOf("pan"), pan)}`
@@ -736,11 +813,16 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             if (pluginRow.dataset.signature !== signature) {
                 pluginRow.dataset.signature = signature
                 pluginRow.replaceChildren()
-                const addPlugin = (label: string, device: any, kind: "instrument" | "effect"): void => {
+                const addPlugin = (label: string, device: any, kind: "instrument" | "effect",
+                                   isEq: boolean = false): void => {
                     const button = document.createElement("button")
                     button.className = "region-button"
                     button.textContent = `Open ${label} plugin`
                     button.onclick = () => {
+                        if (isEq) {
+                            openEqWindow(name)
+                            return
+                        }
                         if (MixSoundBehaviour.pluginButtonOpensWindow(kind)) {
                             window.dispatchEvent(new CustomEvent("tablet-open-instrument"))
                         }
@@ -751,7 +833,9 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                 current.host.audioUnitBoxAdapter().input.adapter().ifSome(input =>
                     addPlugin(MixSoundBehaviour.deviceLabel(input.labelField.getValue(), "Instrument"), input, "instrument"))
                 current.host.audioEffects.ifSome(chain => chain.adapters().forEach(entry =>
-                    addPlugin(MixSoundBehaviour.deviceLabel((entry.box as any).label.getValue(), entry.box.name), entry, "effect")))
+                    addPlugin(MixSoundBehaviour.deviceLabel((entry.box as any).label.getValue(), entry.box.name),
+                        entry, "effect",
+                        MixSoundBehaviour.isEqPlugin((entry.box as any).label.getValue(), entry.box.name))))
                 if (pluginRow.childElementCount === 0) {
                     pluginRow.textContent = "No plugins yet - use Add plugin below."
                 }

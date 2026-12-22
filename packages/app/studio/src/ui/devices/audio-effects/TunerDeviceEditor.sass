@@ -43,3 +43,68 @@ component
     height: 100%
     min-height: 0
     touch-action: none
+
+component
+  grid-template-rows: 36px auto 1fr
+  > div.big-readout
+    display: flex
+    align-items: center
+    justify-content: center
+    column-gap: 1rem
+    padding: 0.35rem 0.5rem
+    border-radius: 0.8rem
+    background: rgba(0, 0, 0, 0.28)
+    color: hsl(42, 30%, 88%)
+    > span.note
+      font-size: 3.4rem
+      font-weight: 750
+      line-height: 1
+      letter-spacing: 0.01em
+      min-width: 2.2ch
+      text-align: center
+    > span.readout-side
+      display: flex
+      flex-direction: column
+      row-gap: 0.15rem
+      > span.cents
+        font-size: 1.55rem
+        font-weight: 700
+        font-variant-numeric: tabular-nums
+        line-height: 1.1
+      > span.status
+        font-size: 1rem
+        opacity: 0.85
+    &.in-tune
+      color: hsl(145, 65%, 72%)
+      box-shadow: 0 0 0 2px hsla(145, 60%, 55%, 0.55) inset
+    &.off-tune
+      color: hsl(36, 85%, 72%)
+    &.idle
+      opacity: 0.72
+
+@media (pointer: coarse)
+  component
+    width: min(86vw, 33rem)
+    grid-template-rows: auto auto 9rem
+    row-gap: 0.65rem
+    > div.controls
+      font-size: 13px
+      column-gap: 0.5rem
+      > div
+        grid-template-rows: 1.4rem 2.6rem
+        row-gap: 0.3rem
+        > h1
+          border-radius: 0.55rem
+    > div.big-readout
+      padding: 0.6rem 0.8rem
+      > span.note
+        font-size: 4.2rem
+      > span.readout-side
+        > span.cents
+          font-size: 2rem
+        > span.status
+          font-size: 1.12rem
+    > canvas
+      min-height: 9rem
+      border-radius: 0.8rem
+      background: rgba(0, 0, 0, 0.22)

@@ -37,6 +37,10 @@ pub(crate) struct ParamHandle {
     pub(crate) modulation: Option<ModulationChain>,
     pub(crate) last: Rc<Cell<f32>>,
     pub(crate) last_modulation: Rc<Cell<f32>>,
+    // A live local override (`override_device_field`, e.g. a pitch/mod wheel):
+    // a real value in the field's own units, NaN when none. Wins over the
+    // stored field and any automation curve until cleared.
+    pub(crate) override_value: Rc<Cell<f32>>,
     // The UI broadcast slot at the parameter's FIELD ADDRESS (TS `AutomatableParameter.onStartAutomation`:
     // `broadcastFloat(adapter.address, () => getUnitValue())`) — `Some` only while a track is attached;
     // `resolve` keeps `[0]` at the current unit value, the worklet mirrors it, the knob animates.
@@ -130,6 +134,10 @@ impl ParamHandle {
     }
 
     fn resolve_base(&self, position: f64) -> (f32, u32) {
+        let override_value = self.override_value.get();
+        if !override_value.is_nan() {
+            return (override_value, self.kind);
+        }
         if self.suspended() {
             return (self.field.get(), self.kind);
         }
@@ -361,7 +369,28 @@ impl ParamCurve {
 
 #[cfg(test)]
 mod tests {
-    use super::ungrooved;
+    use super::{ungrooved, ParamHandle};
+    use alloc::rc::Rc;
+    use core::cell::Cell;
+
+    #[test]
+    fn a_live_override_wins_over_the_field_until_cleared() {
+        // The pitch/mod wheel path: tune is a bound parameter, so the override
+        // must resolve ahead of the stored field (and any curve) or the wheel
+        // is silently inaudible; NaN hands the parameter back to the patch.
+        let handle = ParamHandle {
+            id: 5, field: Rc::new(Cell::new(0.0)), kind: abi::PARAM_KIND_FLOAT,
+            track: None, modulation: None, last: Rc::new(Cell::new(f32::NAN)),
+            last_modulation: Rc::new(Cell::new(f32::NAN)),
+            override_value: Rc::new(Cell::new(f32::NAN)), broadcast: None
+        };
+        assert_eq!(handle.resolve(0.0).0, 0.0);
+        handle.override_value.set(200.0);
+        let (value, kind, _) = handle.resolve(0.0);
+        assert_eq!((value, kind), (200.0, abi::PARAM_KIND_FLOAT));
+        handle.override_value.set(f32::NAN);
+        assert_eq!(handle.resolve(0.0).0, 0.0);
+    }
 
     #[test]
     fn a_groove_pulling_earlier_holds_the_curve_end_instead_of_wrapping() {

@@ -2804,6 +2804,7 @@ fn a_suspended_lane_reads_the_parameter_field_and_the_curve_returns_after_the_tr
         modulation: None,
         last: Rc::new(core::cell::Cell::new(f32::NAN)),
         last_modulation: Rc::new(core::cell::Cell::new(f32::NAN)),
+        override_value: Rc::new(core::cell::Cell::new(f32::NAN)),
         broadcast: None
     };
     assert_eq!(handle.resolve(0.0).0, 0.7, "the curve rules while no hand is on the parameter");
@@ -2833,6 +2834,7 @@ fn a_suspended_lane_still_receives_its_modulation() {
         id: 0, field: Rc::new(core::cell::Cell::new(0.2)), kind: abi::PARAM_KIND_FLOAT, track: curve,
         modulation: Some(chain), last: Rc::new(core::cell::Cell::new(f32::NAN)),
         last_modulation: Rc::new(core::cell::Cell::new(f32::NAN)),
+        override_value: Rc::new(core::cell::Cell::new(f32::NAN)),
         broadcast: None
     };
     let (_, _, playing) = handle.resolve(0.0);
@@ -2857,6 +2859,7 @@ fn a_suspended_lane_publishes_no_automated_value_to_the_ui() {
         id: 0, field: Rc::new(core::cell::Cell::new(0.2)), kind: abi::PARAM_KIND_FLOAT, track: curve,
         modulation: None, last: Rc::new(core::cell::Cell::new(f32::NAN)),
         last_modulation: Rc::new(core::cell::Cell::new(f32::NAN)),
+        override_value: Rc::new(core::cell::Cell::new(f32::NAN)),
         broadcast: Some(slot.clone())
     };
     handle.resolve(0.0);

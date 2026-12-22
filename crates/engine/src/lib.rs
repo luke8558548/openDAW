@@ -86,6 +86,35 @@ struct DeviceReg {
     table_changed_index: u32 // slot of the device's `table_changed` export (observed tables); 0 if none
 }
 
+/// One built device's `override_device_field` routing: its observed plain
+/// fields (delivered via `field_changed`) and its bound parameters (delivered
+/// via `parameter_changed`, held in the handles so automation refreshes keep
+/// the override until it is cleared with NaN).
+pub(crate) struct DeviceFieldOverrides {
+    pub(crate) field_changed_index: u32,
+    pub(crate) parameter_changed_index: u32,
+    pub(crate) state_ptr: u32,
+    pub(crate) field_paths: Vec<Vec<u16>>,
+    pub(crate) param_paths: Vec<Vec<u16>>,
+    pub(crate) param_handles: Vec<param_automation::ParamHandle>,
+    pub(crate) param_values: Vec<(Vec<u16>, f32)>
+}
+
+/// The override key wire format: a plain field key (< 256) is itself; a nested
+/// path packs one (key + 1) byte per level, e.g. [20, 4] as 21 | (5 << 8).
+pub(crate) fn override_path(key: u32) -> Vec<u16> {
+    if key < 256 {
+        return vec![key as u16];
+    }
+    let mut path = Vec::new();
+    let mut packed = key;
+    while packed > 0 {
+        path.push(((packed & 0xFF) - 1) as u16);
+        packed >>= 8;
+    }
+    path
+}
+
 /// A registered COMPOSITE box type (e.g. Playfield): a device box that hosts a CHILD COLLECTION of its own
 /// instruments rather than a single DSP. The engine learns this as data (registered like a device box type),
 /// so it stays mapping-agnostic — no composite box name or field key is hardcoded. `children_field` is the
@@ -1736,9 +1765,9 @@ struct Engine {
     solo_dirty: Rc<Cell<bool>>,
     unit_changes: Rc<RefCell<Members>>, // recorded by the audio-units membership observer, drained by reconcile
     dirty_units: Rc<RefCell<Vec<Uuid>>>, // unit uuids a related edit touched; reconcile rewires ONLY these, not all
-    // Per built device: (field_changed index, state ptr, observed field paths), so `override_device_field` can
-    // deliver a local value (never written to the box, never synced). Entries live exactly as long as the device.
-    field_overrides: BTreeMap<Uuid, (u32, u32, Vec<Vec<u16>>)>,
+    // Per built device, so `override_device_field` can deliver a local value
+    // (never written to the box, never synced). Entries live exactly as long as the device.
+    field_overrides: BTreeMap<Uuid, DeviceFieldOverrides>,
     // The audio-output registry (Route C): each unit's strip output keyed by its box address, so a sidechain
     // pointer resolves to the buffer to read and the node to depend on. Each unit keeps its own persistent
     // sidechain bindings (see `AudioUnitBinding::sidechains`); the resolve pass re-resolves them per reconcile.
@@ -2479,11 +2508,41 @@ impl Engine {
         }
     }
 
-    fn override_device_field(&mut self, uuid: Uuid, key: u16, kind: u32, bits: u32) -> bool {
+    fn override_device_field(&mut self, uuid: Uuid, key: u32, kind: u32, bits: u32) -> bool {
         if !matches!(kind, abi::FIELD_KIND_INT | abi::FIELD_KIND_FLOAT | abi::FIELD_KIND_BOOL) {return false;}
-        let Some((field_changed_index, state_ptr, paths)) = self.field_overrides.get(&uuid) else {return false};
-        let Some(id) = paths.iter().position(|path| path.as_slice() == [key]) else {return false};
-        call_device_field_changed(*field_changed_index, *state_ptr, id as u32, kind, bits, 0);
+        let path = override_path(key);
+        let Some(entry) = self.field_overrides.get_mut(&uuid) else {return false};
+        // A bound parameter (tune, cutoff, vibrato depth, ...): hold the value
+        // in its handle so refreshes/automation keep it, and push it now. A
+        // NaN float clears back to the stored/automated value.
+        if let Some(index) = entry.param_paths.iter().position(|candidate| *candidate == path) {
+            let value = match kind {
+                abi::FIELD_KIND_INT => bits as i32 as f32,
+                abi::FIELD_KIND_BOOL => if bits != 0 {1.0} else {0.0},
+                _ => f32::from_bits(bits)
+            };
+            let handle = entry.param_handles[index].clone();
+            if value.is_nan() {
+                entry.param_values.retain(|(candidate, _)| *candidate != path);
+                handle.override_value.set(f32::NAN);
+                let (resolved, resolved_kind, modulation) = handle.resolve(self.transport.position());
+                handle.mark(resolved, modulation);
+                call_device_parameter_changed(entry.parameter_changed_index, entry.state_ptr,
+                    handle.id, resolved_kind, resolved, modulation);
+            } else {
+                match entry.param_values.iter().position(|(candidate, _)| *candidate == path) {
+                    Some(stored_index) => entry.param_values[stored_index].1 = value,
+                    None => entry.param_values.push((path, value))
+                }
+                handle.override_value.set(value);
+                handle.mark(value, handle.last_modulation.get());
+                call_device_parameter_changed(entry.parameter_changed_index, entry.state_ptr,
+                    handle.id, handle.kind, value, handle.last_modulation.get());
+            }
+            return true;
+        }
+        let Some(id) = entry.field_paths.iter().position(|candidate| *candidate == path) else {return false};
+        call_device_field_changed(entry.field_changed_index, entry.state_ptr, id as u32, kind, bits, 0);
         true
     }
 
@@ -3770,7 +3829,7 @@ pub extern "C" fn set_truncate_notes_at_region_end(enabled: i32) {
 #[no_mangle]
 pub extern "C" fn override_device_field(uuid_ptr: u32, key: u32, kind: u32, bits: u32) -> u32 {
     let uuid: Uuid = unsafe { *(uuid_ptr as *const Uuid) };
-    unsafe { ENGINE.get().as_mut() }.map_or(0, |engine| engine.override_device_field(uuid, key as u16, kind, bits) as u32)
+    unsafe { ENGINE.get().as_mut() }.map_or(0, |engine| engine.override_device_field(uuid, key, kind, bits) as u32)
 }
 
 /// Enable the metronome click.
@@ -4320,7 +4379,14 @@ fn panic(info: &core::panic::PanicInfo) -> ! {
 
 #[cfg(test)]
 mod tests {
-    use super::{compare_lifecycle};
+    use super::{compare_lifecycle, override_path};
+
+    #[test]
+    fn override_keys_decode_plain_and_packed_paths() {
+        assert_eq!(override_path(25), vec![25]);
+        assert_eq!(override_path(21 | (5 << 8)), vec![20, 4]);
+        assert_eq!(override_path(41 | (2 << 8) | (5 << 16)), vec![40, 1, 4]);
+    }
     use engine_env::event::Event;
 
     fn note_on(position: f64) -> Event {

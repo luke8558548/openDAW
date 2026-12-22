@@ -121,10 +121,8 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
     let closePluginWindow: () => void = () => {}
     let pluginTrackKey = ""
     if (coarsePointer) {
-        // Pass 54: floating VST-style window. The live instrument editor
-        // (real Surge/OB-Xf GUI, or sampled instrument editor) moves into
-        // the window; Keyscape-style header adds preset browser + Tone/
-        // Space/Pedal/Velocity. Close returns the editor to the Inspector.
+        // Floating instrument window: hero visual, preset browser and big
+        // controls around the live editor. Close returns it to Inspector.
         instrumentContainer.style.display = "none"
         const openButton: HTMLButtonElement = <button className="open-instrument">Open instrument plugin</button>
         let pluginWindow: HTMLElement | undefined
@@ -147,28 +145,39 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
                 ? service.project.userEditingManager.audioUnit.get()
                     .map(unit => service.project.boxAdapters.adapterFor(unit.box, Devices.isHost).audioUnitBoxAdapter().label).unwrapOrElse("Instrument") : "Instrument"
             const kind = TabletBehaviour.pluginWindowKind(label)
+            const lower = label.toLowerCase()
+            const family = /808 bass|mno|moog/.test(lower) || (/bass|sub/.test(lower) && !/drum/.test(lower)) ? "bass"
+                : /drum|kit|808|perc/.test(lower) ? "drums"
+                : /piano|grand|steinway|salamander|upright|keys|rhodes|organ/.test(lower) ? "piano" : "synth"
+            const familyLabel = family === "drums" ? "Drum kit" : family === "bass" ? "Bass synth"
+                : family === "piano" ? "Piano" : "Synth"
             const win = document.createElement("div")
-            win.className = "tablet-plugin-window"
-            win.style.cssText = "position:fixed;left:6%;top:8%;width:88%;max-height:84%;z-index:9998;" +
-                "background:linear-gradient(160deg,#17301f,#101613);border:2px solid #2e6b45;" +
-                "border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.6);color:#e8f2e9;" +
-                "display:flex;flex-direction:column;overflow:hidden;touch-action:none"
+            win.className = `tablet-plugin-window is-${family}`
+            win.setAttribute("role", "dialog")
+            win.setAttribute("aria-label", `${label} instrument window`)
             const head = document.createElement("div")
-            head.style.cssText = "display:flex;align-items:center;gap:12px;padding:14px 18px;cursor:grab"
+            head.className = "plugin-head"
+            const titleWrap = document.createElement("div")
+            titleWrap.className = "plugin-title"
+            const eyebrow = document.createElement("span")
+            eyebrow.className = "plugin-eyebrow"
+            eyebrow.textContent = `${familyLabel} · ${kind === "wclap" ? "Plugin" : kind === "sampled" ? "Sampled instrument" : "Synth"}`
             const title = document.createElement("strong")
-            title.style.cssText = "font-size:26px;flex:1"
             title.textContent = label
-            const kindLabel = document.createElement("span")
-            kindLabel.textContent = kind === "wclap" ? "Plugin" : kind === "sampled" ? "Sampled instrument" : "Synth"
+            titleWrap.append(eyebrow, title)
             const close = document.createElement("button")
             close.textContent = "✕ Close"
-            close.style.cssText = "font-size:18px;padding:10px 16px;border-radius:12px"
+            close.className = "plugin-close"
             close.onclick = closeWindow
-            head.append(title, kindLabel, close)
+            head.append(titleWrap, close)
             let drag: {x: number, y: number, left: number, top: number} | undefined
             head.onpointerdown = event => {
                 if (event.target instanceof Element && event.target.closest("button") !== null) {return}
-                drag = {x: event.clientX, y: event.clientY, left: win.offsetLeft, top: win.offsetTop}
+                const bounds = win.getBoundingClientRect()
+                win.style.transform = "none"
+                win.style.left = `${bounds.left}px`
+                win.style.top = `${bounds.top}px`
+                drag = {x: event.clientX, y: event.clientY, left: bounds.left, top: bounds.top}
                 head.setPointerCapture(event.pointerId)
             }
             head.onpointermove = event => {
@@ -181,43 +190,124 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             }
             head.onpointerup = () => {drag = undefined}
             head.onpointercancel = () => {drag = undefined}
+            const hero = document.createElement("div")
+            hero.className = `plugin-hero hero-${family}`
+            hero.setAttribute("aria-hidden", "true")
+            if (family === "drums") {
+                ;[["Crash", "crash"], ["Ride", "ride"], ["Hats", "hats"], ["Tom", "tom-left"],
+                    ["Tom", "tom-right"], ["Snare", "snare"], ["Kick", "kick"], ["Floor", "floor"]]
+                    .forEach(([name, position]) => {
+                        const piece = document.createElement("span")
+                        piece.className = `kit-piece kit-${position}`
+                        piece.textContent = name
+                        hero.append(piece)
+                    })
+            } else if (family === "bass") {
+                const wave = document.createElement("div")
+                wave.className = "bass-wave"
+                hero.append(wave)
+                ;["Cutoff", "Resonance", "Glide", "Drive"].forEach(name => {
+                    const knob = document.createElement("span")
+                    knob.className = "bass-knob"
+                    knob.textContent = name
+                    hero.append(knob)
+                })
+            } else if (family === "piano") {
+                const lid = document.createElement("div")
+                lid.className = "piano-lid"
+                lid.textContent = label
+                const keys = document.createElement("div")
+                keys.className = "piano-keys"
+                hero.append(lid, keys)
+            } else {
+                const wave = document.createElement("div")
+                wave.className = "synth-wave"
+                const keys = document.createElement("div")
+                keys.className = "piano-keys synth-keys"
+                hero.append(wave, keys)
+            }
+            const heroHint = document.createElement("p")
+            heroHint.className = "plugin-hero-hint"
+            heroHint.textContent = family === "drums" ? "Presets change the whole kit. Play it from Pads."
+                : family === "bass" ? "One note at a time, with glide. Tone is cutoff brightness."
+                : family === "piano" ? "Pick a preset, choose a mic position, then play."
+                : "Pick a preset, shape Tone and Space, then play."
+            const presetBar = document.createElement("div")
+            presetBar.className = "plugin-preset-bar"
+            const presetHeading = document.createElement("strong")
+            presetHeading.textContent = "Presets"
+            const presetName = document.createElement("span")
+            presetName.className = "plugin-preset-name"
+            presetName.textContent = "Choose a preset"
+            const stepPreset = (direction: number): void => {
+                const chips = Array.from(presets.querySelectorAll<HTMLButtonElement>("button"))
+                    .filter(chip => chip.style.display !== "none")
+                if (chips.length === 0) {return}
+                const current = chips.findIndex(chip => chip.classList.contains("active"))
+                const next = chips[(current + direction + chips.length) % chips.length]
+                next.click()
+                next.scrollIntoView({block: "nearest", inline: "nearest"})
+            }
+            const previousPreset = document.createElement("button")
+            previousPreset.textContent = "◀"
+            previousPreset.className = "plugin-preset-step"
+            previousPreset.setAttribute("aria-label", "Previous preset")
+            previousPreset.onclick = () => stepPreset(-1)
+            const nextPreset = document.createElement("button")
+            nextPreset.textContent = "▶"
+            nextPreset.className = "plugin-preset-step"
+            nextPreset.setAttribute("aria-label", "Next preset")
+            nextPreset.onclick = () => stepPreset(1)
+            const compare = document.createElement("button")
+            compare.textContent = "A/B plain"
+            compare.className = "plugin-compare"
+            compare.title = "Hear the plain sound. Undo brings your sound back."
+            compare.onclick = () => {
+                presetName.textContent = "Init (plain)"
+                presets.querySelectorAll("button").forEach(chip => chip.classList.remove("active"))
+                window.dispatchEvent(new CustomEvent("tablet-preset", {detail: {label, preset: "Init"}}))
+            }
+            presetBar.append(presetHeading, previousPreset, presetName, nextPreset, compare)
             const presets = document.createElement("div")
-            presets.style.cssText = "display:flex;gap:10px;overflow-x:auto;padding:0 18px 12px"
+            presets.className = "plugin-presets"
             const presetSearch = document.createElement("input")
-            presetSearch.placeholder = "Search presets…"
-            presetSearch.style.cssText = "margin:0 18px 10px;padding:12px 16px;border-radius:12px;font-size:18px"
+            presetSearch.placeholder = "Tap to search presets…"
+            presetSearch.className = "plugin-preset-search"
+            presetSearch.setAttribute("inputmode", "search")
+            presetSearch.setAttribute("enterkeyhint", "search")
+            presetSearch.setAttribute("aria-label", "Search presets. Tap to type.")
             presetSearch.oninput = () => presets.querySelectorAll("button").forEach(chip =>
                 (chip as HTMLElement).style.display =
                     chip.textContent.toLowerCase().includes(presetSearch.value.toLowerCase()) ? "" : "none")
             TabletBehaviour.presetsFor(label).forEach(preset => {
                 const chip = document.createElement("button")
                 chip.textContent = preset
-                chip.style.cssText = "font-size:18px;padding:10px 16px;border-radius:999px;white-space:nowrap"
+                chip.className = "plugin-preset-chip"
                 chip.onclick = () => {
-                    presets.querySelectorAll("button").forEach(b => {
-                        b.classList.remove("active")
-                        ;(b as HTMLElement).style.background = ""
-                        ;(b as HTMLElement).style.color = ""
-                    })
+                    presets.querySelectorAll("button").forEach(other => other.classList.remove("active"))
                     chip.classList.add("active")
-                    chip.style.background = "hsl(145,55%,42%)"
-                    chip.style.color = "white"
+                    presetName.textContent = preset
                     window.dispatchEvent(new CustomEvent("tablet-preset", {detail: {label, preset}}))
                 }
                 presets.append(chip)
             })
             const controls = document.createElement("div")
-            controls.style.cssText = "display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:0 18px 14px"
-            const windowSliders: Array<{macroName: string, slider: HTMLInputElement}> = []
-            TabletBehaviour.windowControls.forEach(name => {
+            controls.className = "plugin-controls"
+            const controlNames = family === "piano" ? TabletBehaviour.windowControls
+                : TabletBehaviour.windowControls.filter(name => name !== "Pedal")
+            controls.style.gridTemplateColumns = `repeat(${controlNames.length}, 1fr)`
+            const windowSliders: Array<{macroName: string, slider: HTMLInputElement, valueLabel: HTMLElement}> = []
+            controlNames.forEach(name => {
                 const wrap = document.createElement("label")
-                wrap.style.cssText = "display:flex;flex-direction:column;gap:6px;font-size:17px"
+                wrap.className = "plugin-control"
+                const caption = document.createElement("span")
+                caption.className = "plugin-control-name"
+                caption.textContent = name
+                const valueLabel = document.createElement("span")
+                valueLabel.className = "plugin-control-value"
                 const slider = document.createElement("input")
                 slider.type = "range"; slider.min = "0"; slider.max = "100"
-                slider.style.cssText = "width:100%;height:36px"
-                // Pass 71: start from the macro's real value (no jump on first
-                // touch) and dispatch "change" on release so the drag seals
-                // as ONE undo step instead of merging into the next edit.
+                slider.className = "plugin-control-slider"
                 const macroName = name === "Pedal" ? "Space" : name
                 const macroInput = (): HTMLInputElement | null => {
                     let found: HTMLInputElement | null = null
@@ -230,18 +320,20 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
                 }
                 const current = macroInput()
                 slider.setAttribute("aria-label", name)
-                windowSliders.push({macroName, slider})
+                windowSliders.push({macroName, slider, valueLabel})
                 slider.value = String(Math.round(100 * (name === "Velocity"
                     ? MixSoundBehaviour.storedUnitValue(
                         localStorage.getItem("tablet-velocity-curve"), 0.5)
                     : current === null ? 0.5
                     : macroName === "Tone" ? (current.valueAsNumber + 1) / 2
                     : Math.min(1, Math.max(0, current.valueAsNumber)))))
+                valueLabel.textContent = `${slider.value}%`
                 slider.oninput = () => {
                     const value = Number(slider.value) / 100
                     windowSliders.forEach(entry => {
-                        if (entry.macroName === macroName && entry.slider !== slider) {
+                        if (entry.macroName === macroName) {
                             entry.slider.value = slider.value
+                            entry.valueLabel.textContent = `${slider.value}%`
                         }
                     })
                     if (name === "Velocity") {localStorage.setItem("tablet-velocity-curve", String(value))}
@@ -257,67 +349,37 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
                         input.dispatchEvent(new Event("change", {bubbles: true}))
                     }
                 }
-                wrap.append(name, slider)
+                wrap.append(caption, valueLabel, slider)
                 controls.append(wrap)
             })
             const body = document.createElement("div")
-            body.style.cssText = "overflow:auto;padding:0 12px 16px"
+            body.className = "plugin-body"
             instrumentContainer.style.display = ""
             body.append(instrumentContainer)
-            const picture = document.createElement("div")
-            const lower = label.toLowerCase()
-            const isDrums = /drum|kit|808/.test(lower)
-            const isBass = /bass|mno|moog/.test(lower)
-            picture.style.cssText = "margin:0 18px 12px;padding:18px;border-radius:16px;text-align:center;background:linear-gradient(150deg,hsl(140,28%,24%),hsl(35,35%,20%));border:2px solid hsl(42,45%,62%)"
-            const picTitle = document.createElement("div")
-            picTitle.textContent = `${TabletBehaviour.instrumentIcon(label)} ${label}`
-            picTitle.style.cssText = "font-size:30px;font-weight:800;margin-bottom:12px"
-            picture.append(picTitle)
-            const visual = document.createElement("div")
-            if (isDrums) {
-                visual.textContent = "⊞  Kick · Snare · Hats · Toms · Crash · Ride"
-                visual.style.cssText = "font-size:22px;padding:26px;border-radius:50%/42%;background:radial-gradient(circle at 50% 42%,hsl(42,45%,72%) 0 18%,hsl(35,30%,26%) 19% 55%,hsl(140,24%,18%) 56%);border:3px solid hsl(42,45%,62%)"
-            } else if (isBass) {
-                visual.textContent = "◉ Cutoff    ◉ Resonance    ◉ Glide    ◉ Drive"
-                visual.style.cssText = "font-size:21px;font-weight:700;padding:26px;border-radius:14px;background:linear-gradient(180deg,hsl(35,28%,24%),hsl(140,20%,14%));border:2px solid hsl(42,45%,62%);letter-spacing:0.04em"
-            } else {
-                visual.style.cssText = "height:92px;border-radius:10px;border:2px solid hsl(35,30%,30%);background:repeating-linear-gradient(90deg,#f4ead2 0 34px,#2b2118 34px 38px),linear-gradient(#f4ead2,#d9c9a3)"
-                visual.title = "Piano"
+            const extras: Array<HTMLElement> = []
+            if (family === "piano") {
+                const micRow = document.createElement("div")
+                micRow.className = "plugin-mic-row"
+                const micLabel = document.createElement("strong")
+                micLabel.textContent = "Mic position"
+                micRow.append(micLabel)
+                ;["Close", "Room", "Overhead"].forEach(mic => {
+                    const button = document.createElement("button")
+                    button.textContent = mic
+                    button.className = "plugin-mic-button"
+                    button.onclick = () => {
+                        micRow.querySelectorAll("button").forEach(other => other.classList.remove("active"))
+                        button.classList.add("active")
+                        window.dispatchEvent(new CustomEvent("tablet-mic", {detail: {label, mic}}))
+                    }
+                    micRow.append(button)
+                })
+                const woodHint = document.createElement("p")
+                woodHint.className = "plugin-wood-hint"
+                woodHint.textContent = "Woody piano character: Inspector > Piano wood — Cleaner / Natural / More wood."
+                extras.push(micRow, woodHint)
             }
-            picture.append(visual)
-            const picHint = document.createElement("div")
-            picHint.textContent = isDrums ? "Kit window: presets below change the whole kit sound. Pads play it."
-                : isBass ? "Bass synth: presets below, Tone = cutoff brightness, Punch = resonance bite, Warmth = drive."
-                : "Piano window: presets below, Mic Close/Room/Overhead, Piano wood in Inspector."
-            picHint.style.cssText = "margin-top:10px;font-size:17px;opacity:.92"
-            picture.append(picHint)
-            const micRow = document.createElement("div")
-            micRow.style.cssText = "display:flex;gap:10px;align-items:center;padding:0 18px 12px;font-size:18px"
-            const micLabel = document.createElement("strong"); micLabel.textContent = "Mic:"
-            micRow.append(micLabel)
-            ;["Close", "Room", "Overhead"].forEach(mic => {
-                const button = document.createElement("button")
-                button.textContent = mic
-                button.style.cssText = "font-size:18px;padding:10px 16px;border-radius:999px"
-                button.onclick = () => {
-                    micRow.querySelectorAll("button").forEach(other => {
-                        other.style.background = ""
-                        other.style.color = ""
-                    })
-                    button.style.background = "hsl(145,55%,42%)"
-                    button.style.color = "white"
-                    window.dispatchEvent(new CustomEvent("tablet-mic", {detail: {label, mic}}))
-                }
-                micRow.append(button)
-            })
-            const woodHint = document.createElement("div")
-            woodHint.textContent = "Woody piano? Inspector > Piano wood: Cleaner / Natural / More wood."
-            woodHint.style.cssText = "padding:0 18px 12px;font-size:17px;opacity:.9"
-            const compare = document.createElement("button")
-            compare.textContent = "A/B Compare - hear plain (Undo brings your sound back)"
-            compare.style.cssText = "margin:0 18px 12px;font-size:18px;padding:12px;border-radius:12px"
-            compare.onclick = () => window.dispatchEvent(new CustomEvent("tablet-preset", {detail: {label, preset: "Init"}}))
-            win.append(head, picture, micRow, woodHint, compare, presetSearch, presets, controls, body)
+            win.append(head, hero, heroHint, presetBar, presetSearch, presets, controls, ...extras, body)
             document.body.append(win)
             pluginWindow = win
             openButton.textContent = "Close instrument plugin"
@@ -555,19 +617,20 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             })
         })
     )
-    const grip: HTMLElement = <div className="inspector-grip" title="Drag up/down to resize the Inspector, double-tap for tall/default"
-        style={{touchAction: "none", cursor: "ns-resize"}}>↕ Inspector</div>
+    const grip: HTMLElement = <div className="inspector-grip" role="slider" aria-label="Inspector height"
+        aria-orientation="vertical" title="Drag up/down to resize the Inspector, tap for tall/default"
+        style={{touchAction: "none", cursor: "ns-resize"}}>↕ Inspector — drag up/down · tap tall/default</div>
+    const smartControls: HTMLElement | undefined = coarsePointer
+        ? <SmartControls lifecycle={lifecycle} service={service}/> : undefined
+    smartControls?.classList.add("inspector-smart")
+    const shadertoyPreview: HTMLElement = <ShadertoyPreview lifecycle={lifecycle} service={service}/>
+    shadertoyPreview.classList.add("inspector-preview")
     if (coarsePointer) {
-        let startY = 0
-        let startHeight = 0
-        grip.addEventListener("pointerdown", event => {
-            startY = event.clientY
-            startHeight = (grip.closest<HTMLElement>("[data-panel-type]") ?? grip.parentElement ?? grip).getBoundingClientRect().height
-            grip.setPointerCapture(event.pointerId)
-            event.preventDefault()
-        })
+        const drag = {startY: 0, startHeight: 0, moved: 0, active: false}
+        const panelOf = (): HTMLElement | null =>
+            grip.closest<HTMLElement>("[data-panel-type]") ?? grip.parentElement
         const applyHeight = (height: number): void => {
-            const panel = grip.closest<HTMLElement>("[data-panel-type]") ?? grip.parentElement
+            const panel = panelOf()
             if (panel !== null) {
                 panel.style.height = `${height}px`
                 panel.style.maxHeight = `${height}px`
@@ -575,39 +638,50 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
                 panel.style.flex = "0 0 auto"
                 panel.style.flexBasis = `${height}px`
             }
+            grip.setAttribute("aria-valuenow", String(height))
             localStorage.setItem("tablet-inspector-height", String(height))
         }
+        grip.addEventListener("pointerdown", event => {
+            drag.startY = event.clientY
+            drag.startHeight = (panelOf() ?? grip).getBoundingClientRect().height
+            drag.moved = 0
+            drag.active = true
+            grip.setPointerCapture(event.pointerId)
+            event.preventDefault()
+        })
         grip.addEventListener("pointermove", event => {
-            if (startHeight === 0 || event.buttons === 0) {return}
+            if (!drag.active || event.buttons === 0) {return}
             event.preventDefault()
-            applyHeight(TabletBehaviour.inspectorHeight(
-                startHeight + (startY - event.clientY), window.innerHeight))
+            drag.moved = Math.max(drag.moved, Math.abs(event.clientY - drag.startY))
+            applyHeight(MixSoundBehaviour.inspectorHeightFromDrag(
+                drag.startHeight, drag.startY, event.clientY, window.innerHeight))
         })
-        grip.addEventListener("dblclick", event => {
-            event.preventDefault()
-            const panel = grip.closest<HTMLElement>("[data-panel-type]") ?? grip.parentElement
-            const current = panel?.getBoundingClientRect().height ?? 340
-            applyHeight(TabletBehaviour.inspectorToggleHeight(current, window.innerHeight))
+        grip.addEventListener("pointerup", () => {
+            if (drag.active && MixSoundBehaviour.inspectorTapToggles(drag.moved)) {
+                const current = panelOf()?.getBoundingClientRect().height ?? drag.startHeight
+                applyHeight(MixSoundBehaviour.inspectorToggleHeight(current, window.innerHeight))
+            }
+            drag.active = false
+            drag.startHeight = 0
         })
-        grip.addEventListener("pointerup", () => {startHeight = 0})
-        grip.addEventListener("pointercancel", () => {startHeight = 0})
+        grip.addEventListener("pointercancel", () => {drag.active = false; drag.startHeight = 0})
         const saved = parseFloat(localStorage.getItem("tablet-inspector-height") ?? "")
-        if (Number.isFinite(saved) && saved >= 220) {
-            requestAnimationFrame(() =>
-                applyHeight(TabletBehaviour.inspectorHeight(saved, window.innerHeight)))
+        if (Number.isFinite(saved) && saved >= 200) {
+            requestAnimationFrame(() => applyHeight(MixSoundBehaviour.inspectorHeightFromDrag(
+                saved, 0, 0, window.innerHeight)))
         }
     }
     const element: HTMLElement = (
         <div className={className} data-device-panel>
             {coarsePointer && grip}
-            {coarsePointer && <SmartControls lifecycle={lifecycle} service={service}/>}
+            {smartControls}
             <div className="devices">
                 {devices}
                 <Scroller lifecycle={lifecycle} model={scrollModel} floating={true}
                           orientation={Orientation.horizontal}/>
             </div>
             {channelStripContainer}
-            <ShadertoyPreview lifecycle={lifecycle} service={service}/>
+            {shadertoyPreview}
         </div>
     )
     updateDom.request()

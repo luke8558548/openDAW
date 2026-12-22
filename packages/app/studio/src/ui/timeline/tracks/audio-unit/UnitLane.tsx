@@ -177,8 +177,11 @@ export const UnitLane = ({lifecycle, service, trackManager, audioUnitBoxAdapter}
             enter: (allowDrop: boolean) => header.classList.toggle("accept-drop", allowDrop),
             leave: () => header.classList.remove("accept-drop")
         }),
-        audioUnitBoxAdapter.input.catchupAndSubscribeLabelChange(option =>
-            nameLabel.textContent = option.unwrapOrElse("")),
+        audioUnitBoxAdapter.input.catchupAndSubscribeLabelChange(option => {
+            const label = option.unwrapOrElse("")
+            nameLabel.textContent = label.length > 0 ? label : "Track"
+            if (!AudioUnitGroups.isGroup(audioUnitBoxAdapter.box)) {nameLabel.title = nameLabel.textContent}
+        }),
         // The clip column mirrors the ClipLane's placeholder cells (no clips can exist on this lane).
         service.timeline.clips.visible.catchupAndSubscribe(visibleOwner => {
             if (AudioUnitGroups.isGroup(box)) {return}

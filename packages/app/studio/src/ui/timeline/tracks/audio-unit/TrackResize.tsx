@@ -33,7 +33,9 @@ export const installTrackResize = (lifecycle: Lifecycle, service: StudioService,
             const startY = event.clientY
             const startScroll = scrollModel.position
             const viewport = asDefined(scrollableContainer.parentElement, "no viewport")
-            const minimum = Math.ceil(parseFloat(getComputedStyle(header).gridTemplateRows))
+            const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize)
+            const minimum = Math.ceil(parseFloat(getComputedStyle(header)
+                .getPropertyValue("--track-min-height")) * rootFontSize)
             let pointerY = event.clientY
             const apply = () => {
                 const value = clamp(Math.round(startHeight + pointerY - startY + scrollModel.position - startScroll),

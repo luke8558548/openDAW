@@ -2,13 +2,13 @@ component
   display: grid
   grid-template-columns: subgrid
   grid-column: 1 / -1
-  height: var(--track-height, var(--track-min-height))
+  height: max(var(--track-height, 0px), var(--track-min-height))
   position: relative
   pointer-events: none
 
   // Tree-guide geometry, consumed by the header's pseudo elements: the vertical drop starts below the device
   // name on a group's first lane, passes through on followers, and stops at the label on the last lane.
-  --head-center: calc(var(--track-min-height) / 2)
+  --head-center: calc(var(--track-min-height) * 0.22)
   --guide-top: calc(var(--head-center) + 1px)
   --guide-bottom: 0px
   --stub-top: calc(var(--head-center) + 7px)
@@ -19,9 +19,11 @@ component
     left: 36px
     right: 0
     bottom: 0
-    height: 5px
+    height: 10px
     z-index: 4
     cursor: ns-resize
+    background: linear-gradient(to top, hsl(36, 48%, 58%) 0, hsl(36, 48%, 58%) 2px, transparent 2px)
+    opacity: 0.45
     pointer-events: all
     touch-action: none
     outline: none

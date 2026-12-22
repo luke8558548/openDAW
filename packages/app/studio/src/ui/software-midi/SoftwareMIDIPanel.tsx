@@ -34,7 +34,7 @@ import {FlexSpacer} from "@/ui/components/FlexSpacer"
 import {PianoRoll} from "@/ui/software-midi/PianoRoll"
 import {Button} from "@/ui/components/Button"
 import {StudioService} from "@/service/StudioService"
-import {AudioUnitBox, CaptureMidiBox, NeonDeviceBox, SamplerDeviceBox} from "@opendaw/studio-boxes"
+import {AudioUnitBox, CaptureMidiBox} from "@opendaw/studio-boxes"
 import {Surface} from "@/ui/surface/Surface"
 import {ChordShortcuts, NoteShortcuts, SoftwareMIDIShortcuts} from "@/ui/shortcuts/SoftwareMIDIShortcuts"
 import {ChordPadPlayer} from "@/ui/software-midi/ChordPadPlayer"
@@ -179,29 +179,14 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
         track.addEventListener("pointercancel", release)
         return strip
     }
-    // Pass 78: pitch wheel bends held notes for real - sampler/Neon tune
-    // is overridden live (not saved), restored at centre. Other instruments
-    // get true cent at note-on through the engine (CaptureMidi bend state).
-    const bendTune = (value: number): void => {
-        service.projectProfileService.getValue().ifSome(({project}) => {
-            const armed = project.captureDevices.allCaptures()
-                .find(capture => capture.armed.getValue())
-            if (!isDefined(armed)) {return}
-            const unit = project.boxAdapters.adapterFor(armed.audioUnitBox, AudioUnitBoxAdapter)
-            unit.input.adapter().ifSome(input => {
-                const box = input.box
-                if (box instanceof SamplerDeviceBox) {
-                    project.engine.overrideDeviceField(box.address.uuid, 25, value * 100)
-                } else if (box instanceof NeonDeviceBox) {
-                    project.engine.overrideDeviceField(box.address.uuid, 16, value * 200)
-                }
-            })
-        })
-    }
+    // Pitch/mod go out as real MIDI (bend + CC1) to the armed track;
+    // CaptureMidi turns them into live instrument tune/vibrato/filter
+    // overrides, so held notes bend and centre/mod-off restores the patch.
+    // Mod also drives the SmartControls echo/space macros when mounted.
     const wheels: HTMLElement = <div style={{display: "flex", gap: "0.8em", padding: "0.4em 0.8em"}}/>
     wheels.append(
-        wheel("Pitch", value => {softwareMIDIInput.sendPitchBend(value); bendTune(value); window.dispatchEvent(new CustomEvent("tablet-wheel", {detail: {kind: "pitch", value}})); velocityLabel.textContent = `Pitch ${value > 0 ? "+" : ""}${Math.round(value * 100)}%`}, true),
-        wheel("Mod", value => {softwareMIDIInput.sendControlChange(1, Math.round(clamp(value, 0, 1) * 127)); window.dispatchEvent(new CustomEvent("tablet-wheel", {detail: {kind: "mod", value}})); velocityLabel.textContent = `Mod ${Math.round(value * 100)}%`}, false))
+        wheel("Pitch", value => {autoArm(); softwareMIDIInput.sendPitchBend(value); velocityLabel.textContent = `Pitch ${value > 0 ? "+" : ""}${Math.round(value * 100)}%`}, true),
+        wheel("Mod", value => {autoArm(); softwareMIDIInput.sendControlChange(1, Math.round(clamp(value, 0, 1) * 127)); window.dispatchEvent(new CustomEvent("tablet-wheel", {detail: {kind: "mod", value}})); velocityLabel.textContent = `Mod ${Math.round(value * 100)}%`}, false))
     const pianoSection: HTMLElement = <div className="piano-section"/>
     const chordSection: HTMLElement = <div className="chord-section"/>
     const drumSection: HTMLElement = <div className="drum-section"/>
@@ -715,6 +700,8 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             })
         }),
         Terminable.create(() => {
+            softwareMIDIInput.sendPitchBend(0)
+            softwareMIDIInput.sendControlChange(1, 0)
             softwareMIDIInput.sendControlChange(64, 0)
             softwareMIDIInput.releaseAllNotes()
         })

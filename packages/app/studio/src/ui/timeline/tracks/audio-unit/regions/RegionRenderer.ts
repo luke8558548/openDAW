@@ -17,6 +17,7 @@ import {Context2d} from "@opendaw/lib-dom"
 import {RegionPaintBucket} from "@/ui/timeline/tracks/audio-unit/regions/RegionPaintBucket"
 import {RegionLabel} from "@/ui/timeline/RegionLabel"
 import {TimelineLabels} from "@/ui/timeline/TimelineLabels"
+import {TimelineGrid} from "@/ui/timeline/TimelineGrid"
 import {AudioFadeAnchors} from "@/ui/timeline/tracks/audio-unit/regions/AudioFadeAnchors.ts"
 import {AudioFadeHandles} from "@/ui/timeline/tracks/audio-unit/regions/AudioFadeHandles.ts"
 
@@ -51,13 +52,14 @@ export namespace RegionRenderer {
         const grid = true
         if (grid) {
             const {timelineBoxAdapter: {signatureTrack}} = tracks.service.project
-            context.fillStyle = "rgba(0, 0, 0, 0.3)"
             TimeGrid.fragment(
                 signatureTrack,
                 range,
-                ({pulse}) => {
+                ({pulse, isBar, isBeat}) => {
+                    const line = TimelineGrid.line(isBar, isBeat)
+                    context.fillStyle = line.color
                     const x0 = Math.floor(range.unitToX(pulse)) * dpr
-                    context.fillRect(x0, 0, dpr, height)
+                    context.fillRect(x0, 0, line.width * dpr, height)
                 },
                 {minLength: 32}
             )

@@ -20,7 +20,7 @@ component
       width: max-content
       padding: 0.5em
       display: grid
-      grid-template-rows: var(--group-rail-height, 0px) auto auto auto auto auto auto auto auto 40px 1fr auto
+      grid-template-rows: var(--group-rail-height, 0px) auto auto auto auto auto auto auto auto auto minmax(6rem, 1fr) auto
       grid-auto-flow: column dense
       justify-content: start
       --mixer-row-gap: 4px
@@ -104,12 +104,18 @@ component
   component
     > div.channel-strips-wrapper
       overflow-x: auto
-      overflow-y: hidden
+      overflow-y: auto
       scrollbar-width: none
       touch-action: pan-x pan-y
       &::-webkit-scrollbar
         display: none
       > div.channel-strips
-        grid-template-rows: var(--group-rail-height, 0px) auto auto auto auto auto auto auto auto 3.4rem 1fr auto
-        > div.headers h5
-          font-size: 0.72em
+        min-height: 100%
+        height: max-content
+        padding: 0.35em
+        --mixer-row-gap: 2px
+        grid-template-rows: var(--group-rail-height, 0px) auto auto auto auto auto auto auto auto auto minmax(7.5rem, 1fr) auto
+        > div.headers
+          padding: 0 0.5em 0.25em 0.75em
+          h5
+            font-size: 0.72em

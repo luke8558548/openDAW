@@ -22,6 +22,7 @@ import {createHoverEditSwitch, isDeviceDrag} from "./HoverEditSwitch"
 import {SpotlightCreate} from "@/ui/spotlight/SpotlightCreate"
 import {TrackColours} from "@/ui/timeline/TrackColours"
 import {TabletBehaviour} from "@/ui/TabletBehaviour"
+import {TimelineLabels} from "@/ui/timeline/TimelineLabels"
 
 type Construct = {
     lifecycle: Lifecycle
@@ -43,10 +44,14 @@ export const AudioUnitTrackHeader = ({lifecycle, service, trackManager, trackBox
             none: () => {
                 nameLabel.textContent = ""
                 controlLabel.textContent = ""
+                nameLabel.title = ""
             },
             some: ([device, target]) => {
-                nameLabel.textContent = device
-                controlLabel.textContent = target
+                const headerLabels = TimelineLabels.forTrackHeader(device, target)
+                nameLabel.textContent = headerLabels.name
+                controlLabel.textContent = headerLabels.detail
+                nameLabel.title = headerLabels.detail.length > 0
+                    ? `${headerLabels.name} \u00b7 ${headerLabels.detail}` : headerLabels.name
                 const name = `${device} ${target}`.toLowerCase()
                 // Logic-style: one distinct palette colour per track, by track order,
                 // matching the regions when Colour tracks is tapped in the Tools palette
@@ -92,7 +97,7 @@ export const AudioUnitTrackHeader = ({lifecycle, service, trackManager, trackBox
                                                           adapter={audioUnitBoxAdapter}/>
                             ))
                         } else {
-                            replaceChildren(element, <div/>)
+                            replaceChildren(element, <div className="channel-controls-placeholder"/>)
                         }
                     })
             }}/>

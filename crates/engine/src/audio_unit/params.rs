@@ -419,8 +419,25 @@ impl Engine {
         let (mut handles, mut field_subs, mut collections, mut armed) = self.observe_params(device_uuid, &paths, invalidate);
         // The device's plain-field, sample and soundfont observations all unsubscribe the same way, so one list.
         let (mut observe_subs, pointer_field_subs) = self.observe_fields(device_uuid, reg, state_ptr, &field_paths);
-        self.field_overrides.insert(device_uuid,
-            (reg.field_changed_index, state_ptr, field_paths.iter().map(|obs| obs.path.clone()).collect()));
+        // Wheel overrides survive a re-bind of the same device instance.
+        let param_values = self.field_overrides.get(&device_uuid)
+            .filter(|entry| entry.state_ptr == state_ptr)
+            .map(|entry| entry.param_values.clone())
+            .unwrap_or_default();
+        for (path, value) in &param_values {
+            if let Some(index) = paths.iter().position(|candidate| candidate == path) {
+                handles[index].override_value.set(*value);
+            }
+        }
+        self.field_overrides.insert(device_uuid, crate::DeviceFieldOverrides {
+            field_changed_index: reg.field_changed_index,
+            parameter_changed_index: reg.parameter_changed_index,
+            state_ptr,
+            field_paths: field_paths.iter().map(|obs| obs.path.clone()).collect(),
+            param_paths: paths.clone(),
+            param_handles: handles.clone(),
+            param_values
+        });
         observe_subs.extend(groove_subs);
         observe_subs.extend(self.observe_samples(device_uuid, reg, state_ptr, &sample_paths));
         observe_subs.extend(self.observe_soundfonts(device_uuid, reg, state_ptr, &soundfont_paths));
@@ -718,6 +735,7 @@ impl Engine {
         }
         let handle = ParamHandle {id, field, kind, track, modulation, last: Rc::new(core::cell::Cell::new(f32::NAN)),
             last_modulation: Rc::new(core::cell::Cell::new(f32::NAN)),
+            override_value: Rc::new(core::cell::Cell::new(f32::NAN)),
             broadcast};
         (handle, subs, collections, armed)
     }
@@ -783,7 +801,7 @@ impl Engine {
     /// JS-side instance).
     pub(crate) fn teardown_device_params(&mut self, device_params: Vec<DeviceParams>) {
         for params in device_params {
-            if self.field_overrides.get(&params.device_uuid).is_some_and(|(_, state_ptr, _)| *state_ptr == params.state_ptr) {
+            if self.field_overrides.get(&params.device_uuid).is_some_and(|entry| entry.state_ptr == params.state_ptr) {
                 self.field_overrides.remove(&params.device_uuid);
             }
             call_device_terminate(params.reg.terminate_index, params.state_ptr);
@@ -962,8 +980,8 @@ impl Engine {
         // handles line up by index). Fresh handles start at `last = NaN`, which would re-push EVERY parameter;
         // carrying `last` over means `refresh_params` only pushes the ones whose value actually changed — so a
         // parameter (or whole plugin) unaffected by this automation edit is never re-pushed (and never glides).
-        let previous_last: Vec<(u32, f32, f32)> = params.handles.iter()
-            .map(|handle| (handle.id, handle.last.get(), handle.last_modulation.get())).collect();
+        let previous_last: Vec<(u32, f32, f32, f32)> = params.handles.iter()
+            .map(|handle| (handle.id, handle.last.get(), handle.last_modulation.get(), handle.override_value.get())).collect();
         for sub in core::mem::take(&mut params.field_subs) {
             self.graph.unsubscribe(sub);
         }
@@ -989,8 +1007,16 @@ impl Engine {
             params.sample_subs = self.observe_script_samples(params.device_uuid, params.reg, params.state_ptr, params.reg.sample_collection_field);
         }
         // carried over only for an unchanged id: a re-numbered script param must be pushed again under its new id
-        for (handle, (id, last, last_modulation)) in handles.iter().zip(previous_last) {
-            if handle.id == id {handle.mark(last, last_modulation);}
+        for (handle, (id, last, last_modulation, override_value)) in handles.iter().zip(previous_last) {
+            if handle.id == id {
+                handle.mark(last, last_modulation);
+                handle.override_value.set(override_value);
+            }
+        }
+        if let Some(entry) = self.field_overrides.get_mut(&params.device_uuid) {
+            if entry.state_ptr == params.state_ptr {
+                entry.param_handles = handles.iter().take(entry.param_paths.len()).cloned().collect();
+            }
         }
         params.sink.set_params(handles.clone(), armed);
         refresh_params(&handles, params.reg, params.state_ptr, position);

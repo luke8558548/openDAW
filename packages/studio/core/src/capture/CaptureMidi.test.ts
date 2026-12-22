@@ -13,7 +13,7 @@ import {
 } from "@opendaw/lib-std"
 import {ppqn, PPQN} from "@opendaw/lib-dsp"
 import {MidiData} from "@opendaw/lib-midi"
-import {CaptureMidiBox} from "@opendaw/studio-boxes"
+import {AudioUnitBox, CaptureMidiBox, NeonDeviceBox, SamplerDeviceBox} from "@opendaw/studio-boxes"
 import {ProjectSkeleton, TransportAnchor} from "@opendaw/studio-adapters"
 import type {ProjectEnv} from "../project/ProjectEnv"
 import type {EngineWorklet} from "../EngineWorklet"
@@ -43,7 +43,12 @@ const createFakeWorklet = () => ({
     recordingStart: new MutableObservableOption<RecordingStart>(),
     anchors: new Notifier<ReadonlyArray<TransportAnchor>>(),
     subscribeTransportAnchors(observer: Observer<ReadonlyArray<TransportAnchor>>) {return this.anchors.subscribe(observer)},
-    noteSignal: () => {},
+    noteSignals: [] as Array<{type: string, pitch?: number, cent?: number}>,
+    noteSignal(signal: {type: string, pitch?: number, cent?: number}) {this.noteSignals.push(signal)},
+    overrides: [] as Array<{uuid: string, key: number, value: boolean | number}>,
+    overrideDeviceField(uuid: UUID.Bytes, key: number, value: boolean | number) {
+        this.overrides.push({uuid: UUID.toString(uuid), key, value})
+    },
     preferences: {update: () => {}, subscribeAll: () => Terminable.Empty}
 })
 
@@ -56,7 +61,7 @@ const createFakeInput = () => {
     return {input, messages}
 }
 
-const setup = async (storeArmed: boolean = true) => {
+const setup = async (storeArmed: boolean = true, instrument?: "sampler" | "neon") => {
     const {Project} = await import("../project/Project")
     const {CaptureMidi} = await import("./CaptureMidi")
     const audioContext = {currentTime: 0, sampleRate: 48_000, outputLatency: 0}
@@ -68,14 +73,26 @@ const setup = async (storeArmed: boolean = true) => {
     const project = Project.fromSkeleton(env, skeleton)
     const worklet = createFakeWorklet()
     project.engine.setWorklet(worklet as unknown as EngineWorklet)
-    const {primaryAudioUnitBox} = skeleton.mandatoryBoxes
-    const captureBox = project.editing.modify(() => {
+    const {primaryAudioUnitBox, rootBox, primaryAudioBusBox} = skeleton.mandatoryBoxes
+    const placed = project.editing.modify(() => {
+        const unit = isDefined(instrument)
+            ? AudioUnitBox.create(project.boxGraph, UUID.generate(), box => {
+                box.collection.refer(rootBox.audioUnits)
+                box.output.refer(primaryAudioBusBox.input)
+            })
+            : primaryAudioUnitBox
+        const device = instrument === "sampler"
+            ? SamplerDeviceBox.create(project.boxGraph, UUID.generate(), box => box.host.refer(unit.input))
+            : instrument === "neon"
+                ? NeonDeviceBox.create(project.boxGraph, UUID.generate(), box => box.host.refer(unit.input))
+                : undefined
         const box = CaptureMidiBox.create(project.boxGraph, UUID.generate())
-        primaryAudioUnitBox.capture.refer(box)
-        return box
+        unit.capture.refer(box)
+        return {unit, device, box}
     }).unwrap("CaptureMidiBox")
+    const captureBox = placed.box
     const {input, messages} = createFakeInput()
-    const capture = new CaptureMidi(project.captureDevices, primaryAudioUnitBox, captureBox, input, contextClock)
+    const capture = new CaptureMidi(project.captureDevices, placed.unit, captureBox, input, contextClock)
     capture.armed.setValue(true)
     await Promise.resolve()
     const at = (seconds: number) => {clock.now = seconds * 1000.0}
@@ -98,7 +115,7 @@ const setup = async (storeArmed: boolean = true) => {
         loopArea.enabled.setValue(true)
     })
     const resolve = () => capture.resolveCapture().unwrap("nothing captured")
-    return {project, worklet, audioContext, capture, captureBox, messages, at, key, play, jump, loop, resolve}
+    return {project, worklet, audioContext, capture, captureBox, device: placed.device, messages, at, key, play, jump, loop, resolve}
 }
 
 const seconds = (pulses: ppqn) => PPQN.pulsesToSeconds(pulses, 120)
@@ -185,6 +202,73 @@ describe("CaptureMidi", () => {
         capture.armed.setValue(true)
         project.editing.undo()
         expect(captureBox.isAttached(), "the only undo step is creating the capture").toBe(false)
+    })
+    it("bends a held sampler note via transpose+tune overrides and clears at centre", async () => {
+        const {worklet, capture, device, messages, at} = await setup(true, "sampler")
+        const send = (data: Uint8Array) => messages.notify({data, timeStamp: 0})
+        at(1.0)
+        send(MidiData.noteOn(0, 60, 100))
+        // full pitch bend up while the note is held: +200 cents total
+        send(new Uint8Array([0xE0, 0x7F, 0x7F]))
+        expect(capture.pitchBendCent.getValue()).toBeCloseTo(200, 0)
+        const deviceUuid = UUID.toString(device!.address.uuid)
+        const bendOverrides = worklet.overrides.filter(entry => entry.uuid === deviceUuid)
+        const transpose = bendOverrides.find(entry => entry.key === 24)
+        const tune = bendOverrides.find(entry => entry.key === 25)
+        expect(Number(transpose?.value) * 100 + Number(tune?.value)).toBeCloseTo(200, 0)
+        // a note started while bent carries no extra cent (no double bend)
+        send(MidiData.noteOn(0, 64, 100))
+        const noteOns = worklet.noteSignals.filter(signal => signal.type === "note-on")
+        expect(noteOns.at(-1)?.cent).toBe(0)
+        // spring back to centre clears exactly the bent keys with NaN
+        worklet.overrides.length = 0
+        send(new Uint8Array([0xE0, 0x00, 0x40]))
+        expect(capture.pitchBendCent.getValue()).toBe(0)
+        expect(worklet.overrides.map(entry => entry.key).sort()).toEqual([24, 25])
+        expect(worklet.overrides.every(entry => Number.isNaN(entry.value))).toBe(true)
+    })
+    it("maps CC1 to a sampler filter sweep and clears it at zero", async () => {
+        const {worklet, capture, messages} = await setup(true, "sampler")
+        messages.notify({data: MidiData.control(0, 1, 127), timeStamp: 0})
+        expect(capture.modulation.getValue()).toBe(1)
+        const byKey = new Map(worklet.overrides.map(entry => [entry.key, entry.value]))
+        expect(byKey.get(30)).toBe(2)
+        expect(Number(byKey.get(31))).toBeCloseTo(19_000, -2)
+        expect(Number(byKey.get(32))).toBeCloseTo(0.7)
+        worklet.overrides.length = 0
+        messages.notify({data: MidiData.control(0, 1, 0), timeStamp: 0})
+        expect(capture.modulation.getValue()).toBe(0)
+        expect(worklet.overrides.map(entry => entry.key).sort()).toEqual([30, 31, 32])
+        expect(worklet.overrides.every(entry => Number.isNaN(entry.value))).toBe(true)
+    })
+    it("maps bend and CC1 to Neon tune and vibrato depth", async () => {
+        const {worklet, messages} = await setup(true, "neon")
+        messages.notify({data: new Uint8Array([0xE0, 0x00, 0x00]), timeStamp: 0})
+        messages.notify({data: MidiData.control(0, 1, 127), timeStamp: 0})
+        const byKey = new Map(worklet.overrides.map(entry => [entry.key, entry.value]))
+        expect(byKey.get(16)).toBe(-200)
+        // vibrato depth/rate are nested paths, packed into one override key
+        expect(byKey.get(21 | (5 << 8))).toBe(35)
+        expect(byKey.get(21 | (4 << 8))).toBe(28)
+    })
+    it("keeps note-on cent for instruments without a live tune", async () => {
+        const {worklet, messages} = await setup()
+        messages.notify({data: new Uint8Array([0xE0, 0x7F, 0x7F]), timeStamp: 0})
+        messages.notify({data: MidiData.noteOn(0, 60, 100), timeStamp: 0})
+        const noteOn = worklet.noteSignals.find(signal => signal.type === "note-on")
+        expect(noteOn?.cent).toBeCloseTo(200, 0)
+        expect(worklet.overrides).toEqual([])
+    })
+    it("clears wheel overrides when disarmed", async () => {
+        const {worklet, capture, messages} = await setup(true, "sampler")
+        messages.notify({data: new Uint8Array([0xE0, 0x7F, 0x7F]), timeStamp: 0})
+        messages.notify({data: MidiData.control(0, 1, 127), timeStamp: 0})
+        worklet.overrides.length = 0
+        capture.armed.setValue(false)
+        expect(capture.pitchBendCent.getValue()).toBe(0)
+        expect(capture.modulation.getValue()).toBe(0)
+        expect(worklet.overrides.length).toBeGreaterThan(0)
+        expect(worklet.overrides.every(entry => Number.isNaN(entry.value))).toBe(true)
     })
     it("leaves its box untouched when the project env does not opt into storing arming", async () => {
         const {project, capture, captureBox} = await setup(false)

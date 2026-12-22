@@ -14,6 +14,7 @@ import {GlobalShortcuts} from "@/ui/shortcuts/GlobalShortcuts"
 import {ShortcutTooltip} from "@/ui/shortcuts/ShortcutTooltip"
 import {CreateTrack} from "@/ui/browse/CreateTrackButtons"
 import {RadioGroup} from "@/ui/components/RadioGroup"
+import {TrackHeightView} from "@/ui/timeline/TrackHeightView"
 
 const className = Html.adoptStyleSheet(css, "TimelineHeader")
 
@@ -24,6 +25,14 @@ type Construct = {
 
 export const TimelineHeader = ({lifecycle, service}: Construct) => {
     const {snapping, followCursor, tool, primaryVisibility: {markers, tempo, signature, key, chords}, clips} = service.timeline
+    const trackHeight = {preset: TrackHeightView.load()}
+    TrackHeightView.apply(trackHeight.preset)
+    const trackHeightLabel: HTMLElement = <span>{`\u2195 ${TrackHeightView.labelOf(trackHeight.preset)}`}</span>
+    const setTrackHeight = (preset: TrackHeightView.Preset): void => {
+        trackHeight.preset = preset
+        TrackHeightView.apply(preset)
+        trackHeightLabel.textContent = `\u2195 ${TrackHeightView.labelOf(preset)}`
+    }
     return (
         <div className={className}>
             <SnapSelector lifecycle={lifecycle} snapping={snapping}/>
@@ -41,6 +50,27 @@ export const TimelineHeader = ({lifecycle, service}: Construct) => {
                     }).setTriggerProcedure(() => CreateTrack.audioTrack(service))
                 ))}>
                 <Icon symbol={IconSymbol.Add} style={{fontSize: "1.25em"}}/>
+            </MenuButton>
+            <MenuButton
+                className="track-height-button"
+                appearance={{color: Colors.cream, activeColor: Colors.green, tooltip: "Track height"}}
+                root={MenuItem.root().setRuntimeChildrenProcedure(parent => parent.addMenuItem(
+                    MenuItem.header({label: "Track height", icon: IconSymbol.ExpandWidth, color: Colors.green}),
+                    ...TrackHeightView.Presets.map(preset => MenuItem.default({
+                        label: preset.label,
+                        checked: trackHeight.preset === preset.value
+                    }).setTriggerProcedure(() => setTrackHeight(preset.value))),
+                    MenuItem.default({
+                        label: "Taller (+)",
+                        selectable: trackHeight.preset !== "extra-tall",
+                        separatorBefore: true
+                    }).setTriggerProcedure(() => setTrackHeight(TrackHeightView.step(trackHeight.preset, 1))),
+                    MenuItem.default({
+                        label: "Shorter (-)",
+                        selectable: trackHeight.preset !== "compact"
+                    }).setTriggerProcedure(() => setTrackHeight(TrackHeightView.step(trackHeight.preset, -1)))
+                ))}>
+                {trackHeightLabel}
             </MenuButton>
             <FlexSpacer/>
             <RadioGroup lifecycle={lifecycle}

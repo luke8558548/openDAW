@@ -37,6 +37,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         service.hasProfile && service.layout.screen.getValue() === "default"
         && service.panelLayout.getByType(type).isVisible
     const captureState = {available: false}
+    const playBarState = {open: false}
     const refresh = () => {
         const active = TabletBehaviour.viewBarActive({
             screen: service.layout.screen.getValue() ?? "",
@@ -56,6 +57,13 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             button.classList.toggle("active", isActive)
             button.setAttribute("aria-pressed", String(isActive))
         })
+        const playButton = buttons.get("play")
+        if (playButton !== undefined && playBarState.open) {
+            playButton.classList.add("active")
+            playButton.setAttribute("aria-pressed", "true")
+        }
+        TabletBehaviour.PlayModes.forEach(key =>
+            buttons.get(key)?.classList.toggle("last-used", key === lastKeyboardKey))
         const tunerButton = buttons.get("tuner")
         if (tunerButton !== undefined) {
             tunerButton.textContent = TabletBehaviour.tunerLabel(active.tuner)
@@ -1520,7 +1528,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 if (!wasOpen && !service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
                 else if (wasOpen) {toggleKeyboard()}
             })}
-            {make("fretboard", "♯ Fretboard", () => {
+            {make("fretboard", "♯ Fret", () => {
                 const wasOpen = service.isSoftwareKeyboardVisible() && lastKeyboardKey === "fretboard"
                 lastKeyboardKey = "fretboard"
                 sessionStorage.setItem("tablet-play-mode", "fretboard")
@@ -1576,23 +1584,50 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 if (!isDefined(tunerBox)) {return}
                 const strip = document.createElement("div")
                 strip.dataset.tabletTuner = ""
-                strip.style.cssText = "position:fixed;box-sizing:border-box;" +
-                    "left:1rem;right:1rem;bottom:5.5rem;z-index:9998;width:auto;max-height:70vh;overflow:auto;" +
-                    "background:hsl(140,18%,14%);border:1px solid hsl(145,40%,35%);border-radius:1em;padding:0.6em"
+                strip.className = "tablet-tuner-card"
+                strip.setAttribute("role", "dialog")
+                strip.setAttribute("aria-label", "Tuner")
+                const head = document.createElement("div")
+                head.className = "tablet-tuner-head"
+                const title = document.createElement("strong")
+                title.textContent = "Tuner"
+                const subtitle = document.createElement("span")
+                subtitle.textContent = "Play one note"
                 const close = document.createElement("button")
-                close.textContent = "▼ Tuner — tap to slide down"
-                close.style.cssText = "width:100%;min-height:3rem;font-size:1em;border-radius:0.6em"
+                close.textContent = "✕ Close"
+                close.className = "tablet-tuner-close"
                 close.onclick = () => {
                     strip.remove()
                     refresh()
                 }
+                head.append(title, subtitle, close)
+                let tunerDrag: {x: number, y: number, left: number, top: number} | undefined
+                head.onpointerdown = event => {
+                    if (event.target instanceof Element && event.target.closest("button") !== null) {return}
+                    const bounds = strip.getBoundingClientRect()
+                    strip.style.transform = "none"
+                    strip.style.left = `${bounds.left}px`
+                    strip.style.top = `${bounds.top}px`
+                    strip.style.bottom = "auto"
+                    tunerDrag = {x: event.clientX, y: event.clientY, left: bounds.left, top: bounds.top}
+                    head.setPointerCapture(event.pointerId)
+                }
+                head.onpointermove = event => {
+                    if (tunerDrag === undefined) {return}
+                    strip.style.left = `${Math.min(Math.max(8, tunerDrag.left + event.clientX - tunerDrag.x),
+                        Math.max(8, window.innerWidth - strip.offsetWidth - 8))}px`
+                    strip.style.top = `${Math.min(Math.max(8, tunerDrag.top + event.clientY - tunerDrag.y),
+                        Math.max(8, window.innerHeight - strip.offsetHeight - 8))}px`
+                }
+                head.onpointerup = () => {tunerDrag = undefined}
+                head.onpointercancel = () => {tunerDrag = undefined}
                 const tunerEditor = TunerDeviceEditor({
                     lifecycle, service,
                     adapter: project.boxAdapters.adapterFor(tunerBox, TunerDeviceBoxAdapter),
                     deviceHost: project.boxAdapters.adapterFor(unit, Devices.isHost)
                 })
-                tunerEditor.style.cssText = "width:100%;min-height:55vh"
-                strip.append(close, tunerEditor)
+                tunerEditor.classList.add("tablet-tuner-editor")
+                strip.append(head, tunerEditor)
                 document.body.append(strip)
             })}
             {make("capture", TabletBehaviour.captureLabel(false), keepThat)}
@@ -1601,6 +1636,8 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     )
     const playBar = document.createElement("div")
     playBar.className = "tablet-subbar play-subbar hidden"
+    playBar.setAttribute("role", "group")
+    playBar.setAttribute("aria-label", "Play options: Keyboard, Pads, Fret, Chords, Sketch, Steps")
     TabletBehaviour.PlayModes.forEach(key => {const button = buttons.get(key); if (button !== undefined) {playBar.append(button)}})
     const soundBar = document.createElement("div")
     soundBar.className = "tablet-subbar sound-subbar hidden"
@@ -1608,20 +1645,24 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     const tracksButton = buttons.get("tracks")
     if (tracksButton !== undefined) {tracksButton.textContent = "▦ Tracks"}
     const hideSubBars = (): void => {
+        playBarState.open = false
         playBar.classList.add("hidden"); soundBar.classList.add("hidden")
         playPrimary.setAttribute("aria-expanded", "false")
         soundPrimary.setAttribute("aria-expanded", "false")
     }
     const playPrimary = make("play", "▶ Play", () => {
-        const opening = !service.isSoftwareKeyboardVisible() || playBar.classList.contains("hidden")
-        const wasVisible = service.isSoftwareKeyboardVisible()
+        const opening = playBar.classList.contains("hidden")
         hideSubBars()
         if (opening) {
+            playBarState.open = true
             playBar.classList.remove("hidden")
             playPrimary.setAttribute("aria-expanded", "true")
-            if (!wasVisible) {buttons.get(lastKeyboardKey)?.click()}
-        } else if (service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
+        }
+        refresh()
     })
+    playPrimary.setAttribute("aria-haspopup", "true")
+    playPrimary.setAttribute("aria-expanded", "false")
+    playPrimary.title = "Show Keyboard, Pads, Fret, Chords, Sketch and Steps" 
     const soundPrimary = make("sound", "♪ Sound", () => {
         const opening = !panelVisible(PanelType.DevicePanel) || soundBar.classList.contains("hidden")
         const wasVisible = panelVisible(PanelType.DevicePanel)

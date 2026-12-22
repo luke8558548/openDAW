@@ -623,16 +623,14 @@ input[type="range"]
       border-radius: 999px
     .record-toggle
       opacity: 0.85
-  // Track headers: icon + colour + name + M/S/arm, nothing else on touch.
-  // Volume/pan live in Mix; the peak meter and menu recede.
+  // Track headers: instrument name first, then Gain/Pan knobs with word
+  // labels and M/S/arm below it. Only the peak meter recedes on touch.
   [data-track-controls]
     > header
-      > div.channel-mix
-        display: none
       > div.channel-isolation, > div.channel-capture
         button, [role="button"], label
-          min-height: 3rem
-          min-width: 3rem
+          min-height: 2.6rem
+          min-width: 2.6rem
           font-size: 1.05em
           font-weight: 700
     > :not(header)
@@ -640,15 +638,22 @@ input[type="range"]
   .is-primary
     > div.labels
       > h5.device-name
-        display: none
-      > h5.control-label
-        padding-left: 0
-        margin-top: 0
+        display: block
         font-size: 1.05rem
         font-weight: 700
         color: hsl(42, 35%, 92%) !important
+      > h5.control-label
+        padding-left: 0
+        margin-top: 0
+        font-size: 0.82rem
+        font-weight: 600
+        color: hsl(145, 32%, 74%) !important
     > div.icon-container > svg
       font-size: 1.7em
+  .repeat-device .is-primary > div.labels > h5.control-label
+    font-size: 1rem
+    font-weight: 700
+    color: hsl(42, 35%, 92%) !important
 
 @media (pointer: coarse)
   // Pass 83 designer look: Forest Studio + Warm Analog, toned down, tape.

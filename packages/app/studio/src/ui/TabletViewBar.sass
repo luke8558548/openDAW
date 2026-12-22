@@ -303,3 +303,66 @@ component
       background: linear-gradient(hsl(36, 72%, 48%), hsl(28, 68%, 36%))
   > div.tablet-subbar > button
     background: linear-gradient(hsl(275, 32%, 27%), hsl(275, 36%, 18%))
+
+component
+  > div.play-subbar
+    margin: 0.55em 0.9em 0 0.9em
+    padding: 0.55em
+    border-radius: 1.05rem
+    border: 1px solid hsla(275, 65%, 72%, 0.45)
+    background: linear-gradient(hsl(275, 42%, 24%), hsl(275, 45%, 15%))
+    box-shadow: 0 0.7rem 1.8rem rgba(0, 0, 0, 0.42), 0 1px 0 rgba(255, 255, 255, 0.14) inset
+    > button
+      min-height: 3.9rem
+      border: 1px solid hsla(275, 60%, 78%, 0.28)
+      background: linear-gradient(hsl(275, 38%, 31%), hsl(275, 42%, 21%))
+      color: hsl(275, 45%, 94%)
+      &.active
+        background: linear-gradient(hsl(275, 62%, 50%), hsl(275, 58%, 36%))
+        box-shadow: 0 0 0 2px hsl(42, 70%, 72%) inset
+      &.last-used:not(.active)
+        box-shadow: 0 0 0 2px hsla(42, 70%, 72%, 0.55) inset
+
+.tablet-tuner-card
+  position: fixed
+  left: 50%
+  bottom: 9.25rem
+  transform: translateX(-50%)
+  z-index: 9998
+  box-sizing: border-box
+  width: min(92vw, 36rem)
+  max-height: min(64dvh, 34rem)
+  overflow-y: auto
+  padding: 0.85rem
+  border-radius: 1.2rem
+  border: 1px solid hsla(42, 45%, 62%, 0.55)
+  background: linear-gradient(165deg, hsl(150, 14%, 17%), hsl(35, 14%, 10%))
+  box-shadow: 0 1.4rem 3.2rem rgba(0, 0, 0, 0.62), 0 1px 0 rgba(255, 255, 255, 0.12) inset
+  color: hsl(42, 36%, 92%)
+  .tablet-tuner-head
+    display: flex
+    align-items: center
+    column-gap: 0.7rem
+    padding: 0.1rem 0.15rem 0.7rem 0.15rem
+    cursor: grab
+    touch-action: none
+    user-select: none
+    -webkit-user-select: none
+    > strong
+      font-size: 1.35rem
+      letter-spacing: 0.02em
+    > span
+      flex: 1 1 auto
+      opacity: 0.78
+      font-size: 1rem
+    > button.tablet-tuner-close
+      min-height: 2.9rem
+      padding: 0 1rem
+      border-radius: 0.8rem
+      border: 1px solid rgba(255, 255, 255, 0.2)
+      background: rgba(255, 255, 255, 0.08)
+      color: white
+      font-size: 1rem
+      font-weight: 650
+  .tablet-tuner-editor
+    width: 100%
