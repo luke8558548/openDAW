@@ -808,3 +808,7 @@ errors elsewhere from unbuilt dist types). Touch feel is Luke's verdict.
 Pass 72: clearer start cards, Capture once only (bottom bar), Steps/Morph in bottom bar, Piano wood control, stronger visible tape reels/analog look.
 
 Pass 73: editor/inspector simpler, mixer icons + calmer outputs, bigger keyboard/pads, ? to File>Help, Takes removed bottom, tuner full, chord All/Major/Minor filter, Sketch explained, instrument picture + Mic Close/Room/Overhead, clearer look.
+
+Pass 74: clean-room VST windows - piano keys visual, drum kit visual, bass synth knobs visual, plain hints.
+
+Pass 75: VST research patterns, A/B compare in plugin window.

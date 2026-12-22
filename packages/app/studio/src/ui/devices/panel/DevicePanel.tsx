@@ -238,8 +238,32 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             instrumentContainer.style.display = ""
             body.append(instrumentContainer)
             const picture = document.createElement("div")
-            picture.textContent = `${TabletBehaviour.instrumentIcon(label)} ${label}`
-            picture.style.cssText = "margin:0 18px 12px;padding:22px;border-radius:16px;text-align:center;font-size:34px;font-weight:800;background:linear-gradient(150deg,hsl(140,28%,24%),hsl(35,35%,20%));border:2px solid hsl(42,45%,62%)"
+            const lower = label.toLowerCase()
+            const isDrums = /drum|kit|808/.test(lower)
+            const isBass = /bass|mno|moog/.test(lower)
+            picture.style.cssText = "margin:0 18px 12px;padding:18px;border-radius:16px;text-align:center;background:linear-gradient(150deg,hsl(140,28%,24%),hsl(35,35%,20%));border:2px solid hsl(42,45%,62%)"
+            const picTitle = document.createElement("div")
+            picTitle.textContent = `${TabletBehaviour.instrumentIcon(label)} ${label}`
+            picTitle.style.cssText = "font-size:30px;font-weight:800;margin-bottom:12px"
+            picture.append(picTitle)
+            const visual = document.createElement("div")
+            if (isDrums) {
+                visual.textContent = "🥁  Kick · Snare · Hats · Toms · Crash · Ride"
+                visual.style.cssText = "font-size:22px;padding:26px;border-radius:50%/42%;background:radial-gradient(circle at 50% 42%,hsl(42,45%,72%) 0 18%,hsl(35,30%,26%) 19% 55%,hsl(140,24%,18%) 56%);border:3px solid hsl(42,45%,62%)"
+            } else if (isBass) {
+                visual.textContent = "◉ Cutoff    ◉ Resonance    ◉ Glide    ◉ Drive"
+                visual.style.cssText = "font-size:21px;font-weight:700;padding:26px;border-radius:14px;background:linear-gradient(180deg,hsl(35,28%,24%),hsl(140,20%,14%));border:2px solid hsl(42,45%,62%);letter-spacing:0.04em"
+            } else {
+                visual.style.cssText = "height:92px;border-radius:10px;border:2px solid hsl(35,30%,30%);background:repeating-linear-gradient(90deg,#f4ead2 0 34px,#2b2118 34px 38px),linear-gradient(#f4ead2,#d9c9a3)"
+                visual.title = "Piano"
+            }
+            picture.append(visual)
+            const picHint = document.createElement("div")
+            picHint.textContent = isDrums ? "Kit window: presets below change the whole kit sound. Pads play it."
+                : isBass ? "Bass synth: presets below, Tone = cutoff brightness, Punch = resonance bite, Warmth = drive."
+                : "Piano window: presets below, Mic Close/Room/Overhead, Piano wood in Inspector."
+            picHint.style.cssText = "margin-top:10px;font-size:17px;opacity:.92"
+            picture.append(picHint)
             const micRow = document.createElement("div")
             micRow.style.cssText = "display:flex;gap:10px;align-items:center;padding:0 18px 12px;font-size:18px"
             const micLabel = document.createElement("strong"); micLabel.textContent = "Mic:"
@@ -254,7 +278,11 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             const woodHint = document.createElement("div")
             woodHint.textContent = "Woody piano? Inspector > Piano wood: Cleaner / Natural / More wood."
             woodHint.style.cssText = "padding:0 18px 12px;font-size:17px;opacity:.9"
-            win.append(head, picture, micRow, woodHint, presetSearch, presets, controls, body)
+            const compare = document.createElement("button")
+            compare.textContent = "A/B Compare - hear plain (Undo brings your sound back)"
+            compare.style.cssText = "margin:0 18px 12px;font-size:18px;padding:12px;border-radius:12px"
+            compare.onclick = () => window.dispatchEvent(new CustomEvent("tablet-preset", {detail: {label, preset: "Init"}}))
+            win.append(head, picture, micRow, woodHint, compare, presetSearch, presets, controls, body)
             document.body.append(win)
             pluginWindow = win
             openButton.textContent = "Close instrument plugin"
