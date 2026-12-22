@@ -315,7 +315,12 @@ export namespace TabletBehaviour {
         readonly lastKeyboardKey: string, readonly tunerOpen: boolean,
         readonly takesOn: boolean, readonly captureAvailable: boolean
     }
+    export const PrimaryDestinations = ["tracks", "play", "editor", "mixer", "sound", "library", "capture"] as const
+    export const PlayModes = ["keyboard", "pads", "fretboard", "chords", "sketch", "steps"] as const
+    export const SoundTools = ["inspector", "morph", "tuner"] as const
     export const viewBarActive = (state: ViewBarState): Readonly<Record<string, boolean>> => ({
+        play: state.keyboardVisible,
+        sound: state.inspectorVisible,
         tracks: state.screen === "default" && !state.editorVisible && !state.inspectorVisible,
         editor: state.editorVisible,
         inspector: state.inspectorVisible,

@@ -812,3 +812,13 @@ Pass 73: editor/inspector simpler, mixer icons + calmer outputs, bigger keyboard
 Pass 74: clean-room VST windows - piano keys visual, drum kit visual, bass synth knobs visual, plain hints.
 
 Pass 75: VST research patterns, A/B compare in plugin window.
+
+## Pass 76 — major surface redesign (2026-12-22 late)
+Luke: adding stuff is not redesign; too hard to use/get to. Bottom bar collapsed
+from 14 competing buttons + big strip to 7 primary destinations: Song, Play,
+Edit, Mix, Sound, Library, Keep that. Play modes (Keyboard/Pads/Fretboard/
+Chords/Sketch/Steps) live in one contextual row under Play; Inspector/Morph/
+Tuner under Sound. Big-button strip is opt-in only (hidden until pinned).
+Primary buttons bigger (4.3rem). Integration test: exactly 7 primaries, every
+secondary in exactly one row, Play/Sound highlights derive from real state.
+Tests 50/50, tsc clean in touched files. Touch feel = Luke verdict.

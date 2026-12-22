@@ -1043,7 +1043,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             button.onclick = () => runBigButton(id)
             return button
         }))
-        bigStrip.classList.toggle("hidden", bigState.pinned.length === 0)
+        bigStrip.classList.toggle("hidden", bigState.pinned.length === 0 || localStorage.getItem("tablet-big-buttons") === null)
     }
     const showBigButtons = (): void => {
         const {card} = overlayCard("Big buttons - pin up to 6, they stay on screen")
@@ -1599,6 +1599,37 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             {make("library", "Library", () => {if (service.hasProfile) {CreateTrack.instrument(service)}})}
         </nav>
     )
+    const playBar = document.createElement("div")
+    playBar.className = "tablet-subbar hidden"
+    TabletBehaviour.PlayModes.forEach(key => {const button = buttons.get(key); if (button !== undefined) {playBar.append(button)}})
+    const soundBar = document.createElement("div")
+    soundBar.className = "tablet-subbar hidden"
+    TabletBehaviour.SoundTools.forEach(key => {const button = buttons.get(key); if (button !== undefined) {soundBar.append(button)}})
+    const tracksButton = buttons.get("tracks")
+    if (tracksButton !== undefined) {tracksButton.textContent = "Song"}
+    const hideSubBars = (): void => {playBar.classList.add("hidden"); soundBar.classList.add("hidden")}
+    const playPrimary = make("play", "Play", () => {
+        const opening = playBar.classList.contains("hidden")
+        hideSubBars()
+        if (opening) {
+            playBar.classList.remove("hidden")
+            if (!service.isSoftwareKeyboardVisible()) {buttons.get(lastKeyboardKey)?.click()}
+        } else if (service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
+    })
+    const soundPrimary = make("sound", "Sound", () => {
+        const opening = soundBar.classList.contains("hidden")
+        hideSubBars()
+        if (opening) {
+            soundBar.classList.remove("hidden")
+            if (!panelVisible(PanelType.DevicePanel)) {buttons.get("inspector")?.click()}
+        } else {closePanels()}
+    })
+    const editorButton = buttons.get("editor")
+    if (editorButton !== undefined) {bar.insertBefore(playPrimary, editorButton)}
+    const libraryButton = buttons.get("library")
+    if (libraryButton !== undefined) {bar.insertBefore(soundPrimary, libraryButton)}
+    ;["tracks", "editor", "mixer", "library"].forEach(key =>
+        buttons.get(key)?.addEventListener("click", hideSubBars))
     refresh()
     const captureTimer = window.setInterval(() => {
         captureState.available = captureAvailable()
@@ -1647,6 +1678,8 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             {toolsButton}
             {toolsRow}
             {bigStrip}
+            {playBar}
+            {soundBar}
             {bar}
         </div>
     )

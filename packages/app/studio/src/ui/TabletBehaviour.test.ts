@@ -184,6 +184,15 @@ describe("pass 61 deep-test fixes + sampler-lite", () => {
         expect(TabletBehaviour.viewBarActive({...base, inspectorVisible: true}).tracks).toBe(false)
         expect(TabletBehaviour.viewBarActive({...base, captureAvailable: true}).capture).toBe(true)
     })
+    it("surface has seven primary destinations, every secondary in exactly one row", () => {
+        expect(TabletBehaviour.PrimaryDestinations).toHaveLength(7)
+        const secondary = [...TabletBehaviour.PlayModes, ...TabletBehaviour.SoundTools]
+        expect(new Set(secondary).size).toBe(secondary.length)
+        secondary.forEach(key => expect(TabletBehaviour.PrimaryDestinations).not.toContain(key))
+        const playing = TabletBehaviour.viewBarActive({...base, keyboardVisible: true, lastKeyboardKey: "pads"})
+        expect(playing.play).toBe(true); expect(playing.pads).toBe(true); expect(playing.sound).toBe(false)
+        expect(TabletBehaviour.viewBarActive({...base, inspectorVisible: true}).sound).toBe(true)
+    })
     it("tools list closes on choosing a tool, stays for steppers/navigation/more", () => {
         expect(TabletBehaviour.toolsListAction("✂ Chop to pads ×8")).toBe("close")
         expect(TabletBehaviour.toolsListAction("⧉ Duplicate & vary")).toBe("close")
