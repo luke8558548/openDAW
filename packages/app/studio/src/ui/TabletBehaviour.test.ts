@@ -54,6 +54,13 @@ describe("pass 54-57 vst windows, arrangement, logic, smart tempo", () => {
         expect(TabletBehaviour.logicFileKind("Piano.wav")).toBe("audio")
         expect(TabletBehaviour.logicFileKind("Keys.MIDI")).toBe("midi")
         expect(TabletBehaviour.logicFileKind("notes.txt")).toBe("ignore")
+        const manifest = TabletBehaviour.parseLukedawManifest(JSON.stringify({format: "tabletdaw-import/2",
+            project: "Demo Song", tempo: 72, revision: "rev-1", tracks: [{id: "piano", name: "Piano",
+                kind: "midi", colour: "#7ac74f", volume: 0.708, pan: -0.15, mute: false, solo: false,
+                stem: "stems/piano.wav", midi: "midi/piano.mid"}]}))
+        expect(manifest?.tracks[0].name).toBe("Piano")
+        expect(TabletBehaviour.gainDbFromLinear(0.708)).toBeCloseTo(-3, 0)
+        expect(TabletBehaviour.parseLukedawManifest("{}")).toBeUndefined()
     })
     it("smart tempo: filename wins, median detected, half/double folded", () => {
         expect(TabletBehaviour.smartBpm(["Song 120 BPM Piano.wav"], [90])).toBe(120)

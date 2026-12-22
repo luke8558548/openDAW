@@ -2,7 +2,7 @@ import {Option, RuntimeNotifier, UUID} from "@opendaw/lib-std"
 import {SoundfontFileBox} from "@opendaw/studio-boxes"
 import {OpenSoundfontAPI} from "@/opendaw-api"
 import {AudioUnitBoxAdapter, InstrumentFactories} from "@opendaw/studio-adapters"
-import {AudioContentFactory} from "@opendaw/studio-core"
+import {AudioContentFactory, ExternalLib} from "@opendaw/studio-core"
 import {StudioService} from "@/service/StudioService"
 import {TimelineDragAndDrop} from "@/ui/timeline/tracks/audio-unit/TimelineDragAndDrop"
 import {MidiImport} from "@/ui/timeline/MidiImport"
@@ -20,15 +20,27 @@ export namespace LogicImport {
         const input = document.createElement("input")
         input.type = "file"
         input.multiple = true
-        input.accept = [...AudioExtensions, ...MidiExtensions].join(",")
+        input.accept = [...AudioExtensions, ...MidiExtensions, ".zip", ".lukedaw"].join(",")
         const files = await new Promise<ReadonlyArray<File>>(resolve => {
             input.onchange = () => resolve(input.files === null ? [] : Array.from(input.files))
             input.oncancel = () => resolve([])
             input.click()
         })
         if (files.length === 0) {return}
-        const audioFiles = files.filter(file => TabletBehaviour.logicFileKind(file.name) === "audio")
-        const midiFiles = files.filter(file => TabletBehaviour.logicFileKind(file.name) === "midi")
+        const zipFile = files.find(file => /\.(zip|lukedaw)$/i.test(file.name))
+        let lukedaw: TabletBehaviour.LukedawManifest | undefined
+        let picked = files
+        if (zipFile !== undefined) {
+            const extracted = await extractLukedaw(zipFile)
+            if (extracted === undefined) {
+                RuntimeNotifier.notify({message: "That zip is not a .lukedaw package (no tablet/manifest.json).", icon: "Warning"})
+                return
+            }
+            lukedaw = extracted.manifest
+            picked = extracted.files
+        }
+        const audioFiles = picked.filter(file => TabletBehaviour.logicFileKind(file.name) === "audio")
+        const midiFiles = picked.filter(file => TabletBehaviour.logicFileKind(file.name) === "midi")
         if (audioFiles.length === 0 && midiFiles.length === 0) {
             RuntimeNotifier.notify({message: "No audio stems or MIDI files could be imported from those files.", icon: "Warning"})
             return
@@ -54,7 +66,7 @@ export namespace LogicImport {
             imported += resolved.length
         }
         // Smart tempo/key: filename hints + detected stem BPM, prompt to set or keep
-        if (audioFiles.length > 0) {
+        if (audioFiles.length > 0 && lukedaw === undefined) {
             const detected = detectedBpms
             const bpm = TabletBehaviour.smartBpm(files.map(file => file.name), detected)
             const key = files.map(file => TabletBehaviour.keyFromName(file.name)).find(k => k !== undefined)
@@ -114,11 +126,53 @@ export namespace LogicImport {
             await MidiImport.toTracks(project, adapter, Option.None, midiFile)
             imported++
         }
+        if (lukedaw !== undefined) {
+            const manifest = lukedaw
+            project.editing.modify(() => {
+                if (manifest.tempo > 0) {project.api.setBpm(manifest.tempo)}
+                project.rootBoxAdapter.audioUnits.adapters().forEach(adapter => {
+                    const track = manifest.tracks.find(entry => entry.name === adapter.label)
+                    if (track === undefined) {return}
+                    adapter.box.volume.setValue(TabletBehaviour.gainDbFromLinear(track.volume))
+                    adapter.box.panning.setValue(track.pan)
+                    adapter.box.mute.setValue(track.mute)
+                    adapter.box.solo.setValue(track.solo)
+                })
+            })
+        }
         RuntimeNotifier.notify({
-            message: imported === 0
+            message: lukedaw !== undefined
+                ? `Opened ${lukedaw.project} from Mac: ${lukedaw.tracks.length} tracks separately, tempo ${lukedaw.tempo} BPM. Stems play, MIDI is editable.`
+                : imported === 0
                 ? "Nothing could be imported from those files."
                 : `Imported ${imported} track${imported === 1 ? "" : "s"} from Logic. MIDI tracks play on the piano; swap any track in the Library.`,
             icon: "Info"
         })
     }
+}
+
+const extractLukedaw = async (zipFile: File) => {
+    const {status, value: JSZip} = await ExternalLib.JSZip()
+    if (status === "rejected") {return undefined}
+    const zip = await JSZip.loadAsync(await zipFile.arrayBuffer()).catch(() => undefined)
+    if (zip === undefined) {return undefined}
+    const manifestPath = Object.keys(zip.files).find(path => path.endsWith("tablet/manifest.json"))
+    if (manifestPath === undefined) {return undefined}
+    const root = manifestPath.slice(0, manifestPath.length - "tablet/manifest.json".length)
+    const manifest = TabletBehaviour.parseLukedawManifest(await zip.files[manifestPath].async("string"))
+    if (manifest === undefined) {return undefined}
+    const files: Array<File> = []
+    for (const track of manifest.tracks) {
+        const stem = zip.files[root + track.stem]
+        if (stem !== undefined) {
+            files.push(new File([await stem.async("arraybuffer")], `${track.name}.wav`, {type: "audio/wav"}))
+        }
+        if (track.midi !== null) {
+            const midi = zip.files[root + track.midi]
+            if (midi !== undefined) {
+                files.push(new File([await midi.async("arraybuffer")], `${track.name}.mid`, {type: "audio/midi"}))
+            }
+        }
+    }
+    return files.length === 0 ? undefined : {manifest, files}
 }

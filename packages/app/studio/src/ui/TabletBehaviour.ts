@@ -99,6 +99,33 @@ export namespace TabletBehaviour {
     export const logicFileKind = (name: string): "audio" | "midi" | "ignore" =>
         /\.(wav|aif|aiff|mp3|m4a|flac|ogg)$/i.test(name) ? "audio"
             : /\.(mid|midi)$/i.test(name) ? "midi" : "ignore"
+    export type LukedawTrack = {id: string, name: string, kind: string, colour: string,
+        volume: number, pan: number, mute: boolean, solo: boolean, stem: string, midi: string | null}
+    export type LukedawManifest = {project: string, tempo: number, revision: string,
+        tracks: ReadonlyArray<LukedawTrack>}
+    export const parseLukedawManifest = (text: string): LukedawManifest | undefined => {
+        let value: unknown
+        try {value = JSON.parse(text)} catch {return undefined}
+        if (typeof value !== "object" || value === null) {return undefined}
+        const manifest = value as Record<string, unknown>
+        if (manifest.format !== "tabletdaw-import/2" || !Array.isArray(manifest.tracks)) {return undefined}
+        const tracks: Array<LukedawTrack> = []
+        for (const entry of manifest.tracks) {
+            if (typeof entry !== "object" || entry === null) {return undefined}
+            const track = entry as Record<string, unknown>
+            if (typeof track.id !== "string" || typeof track.name !== "string" ||
+                typeof track.stem !== "string" || track.stem.includes("..")) {return undefined}
+            tracks.push({id: track.id, name: track.name, kind: String(track.kind ?? "audio"),
+                colour: String(track.colour ?? ""), volume: Number(track.volume ?? 1),
+                pan: Math.max(-1, Math.min(1, Number(track.pan ?? 0))),
+                mute: track.mute === true, solo: track.solo === true, stem: track.stem,
+                midi: typeof track.midi === "string" && !track.midi.includes("..") ? track.midi : null})
+        }
+        return {project: String(manifest.project ?? "LukeDAW Song"),
+            tempo: Number(manifest.tempo ?? 0), revision: String(manifest.revision ?? ""), tracks}
+    }
+    export const gainDbFromLinear = (volume: number): number =>
+        volume <= 0 ? -96 : Math.max(-96, Math.min(6, 20 * Math.log10(volume)))
     // Smart tempo/key from Logic stems: filename hints win, else median detected BPM
     export const bpmFromName = (name: string): number => {
         const match = /(\d{2,3}(?:\.\d+)?)\s*bpm/i.exec(name) ?? /bpm\s*(\d{2,3}(?:\.\d+)?)/i.exec(name)
