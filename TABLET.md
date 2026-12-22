@@ -618,3 +618,39 @@ Slices off; select region Beat breaker then Undo; tap ? top/bottom.
 Tests: TabletBehaviour 22/22 (capture, vary deterministic/bounded,
 morph clamp/blend, perf restore, resample priority, cards); tsc clean
 in touched files. Touch feel is Luke's verdict.
+
+## Pass 61 review-make-better (2026-12-22)
+Deep-test fixes, each compared to Logic for iPad:
+- View-bar highlights now derive from real state (Tuner/Takes/Keep that
+  included) and self-heal every second; Tuner label/highlight can no
+  longer go stale.
+- Tools list closes when a tool is chosen (Logic menu behaviour) and on
+  outside tap; More tools and repeatable steppers (gain/vol/prev/next)
+  stay open. More tools previously closed the whole list.
+- Inspector grip was a zero-width strip: now a full-height labelled
+  "↕ Inspector" rail, drag to resize, double-tap tall/default.
+- Morph, macro sliders and EQ drags are ONE undo step each (was one per
+  slider tick per macro); strip presets and Reset are one step too;
+  momentary FX no longer leave undo steps. EQ fine buttons now edit
+  inside a transaction.
+- Chop to pads is now real sampler slices (Logic Quick Sampler style):
+  a new Slices track with one zone per pad. Original region untouched,
+  transport never hijacked, other tracks never sound. Pad routing now
+  uses track labels (it matched the MIDI device name before, so drum
+  preference never worked).
+- NEW Make playable sampler: selected audio region -> Sampler track
+  pitched across the keyboard, middle C = original pitch.
+- Beat breaker: first bar only (rest preserved, stated in the notice),
+  stutter copies no longer inherit region fades, notes crossing the bar
+  end keep their tail.
+Tests: TabletBehaviour 29/29; lib-box editing 88/88; sampler zones/
+import 97/97; tsc clean in touched files (62 pre-existing errors from
+unbuilt wasm/scripting dist types elsewhere). DawProject round-trip
+tests fail in this VM only on missing xmllint; exporter tests pass and
+Logic import/export code is untouched.
+Luke test tonight: Tuner on/off highlight; Tools pick a tool (list
+closes) vs Region gain + repeatedly (stays); drag Inspector rail +
+double-tap it; Morph drag then one Undo; select audio region Chop to
+pads x8, play pads while song plays (transport/other tracks untouched),
+Slices off = drums; Make playable sampler, play keys around middle C;
+Beat breaker on a 2-bar region (bar 2 intact), Undo.

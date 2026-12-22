@@ -446,7 +446,8 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             })
         })
     )
-    const grip: HTMLElement = <div className="inspector-grip" title="Drag to resize" style={{touchAction: "none", minHeight: "28px", cursor: "ns-resize"}}/>
+    const grip: HTMLElement = <div className="inspector-grip" title="Drag up/down to resize the Inspector, double-tap for tall/default"
+        style={{touchAction: "none", cursor: "ns-resize"}}>↕ Inspector</div>
     if (coarsePointer) {
         let startY = 0
         let startHeight = 0
@@ -456,11 +457,7 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             grip.setPointerCapture(event.pointerId)
             event.preventDefault()
         })
-        grip.addEventListener("pointermove", event => {
-            if (startHeight === 0 || event.buttons === 0) {return}
-            event.preventDefault()
-            const height = Math.max(220, Math.min(window.innerHeight * 0.85,
-                startHeight + (startY - event.clientY)))
+        const applyHeight = (height: number): void => {
             const panel = grip.closest<HTMLElement>("[data-panel-type]") ?? grip.parentElement
             if (panel !== null) {
                 panel.style.height = `${height}px`
@@ -470,21 +467,25 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
                 panel.style.flexBasis = `${height}px`
             }
             localStorage.setItem("tablet-inspector-height", String(height))
+        }
+        grip.addEventListener("pointermove", event => {
+            if (startHeight === 0 || event.buttons === 0) {return}
+            event.preventDefault()
+            applyHeight(TabletBehaviour.inspectorHeight(
+                startHeight + (startY - event.clientY), window.innerHeight))
+        })
+        grip.addEventListener("dblclick", event => {
+            event.preventDefault()
+            const panel = grip.closest<HTMLElement>("[data-panel-type]") ?? grip.parentElement
+            const current = panel?.getBoundingClientRect().height ?? 340
+            applyHeight(TabletBehaviour.inspectorToggleHeight(current, window.innerHeight))
         })
         grip.addEventListener("pointerup", () => {startHeight = 0})
         grip.addEventListener("pointercancel", () => {startHeight = 0})
         const saved = parseFloat(localStorage.getItem("tablet-inspector-height") ?? "")
         if (Number.isFinite(saved) && saved >= 220) {
-            requestAnimationFrame(() => {
-                const panel = grip.closest<HTMLElement>("[data-panel-type]") ?? grip.parentElement
-                if (panel !== null) {
-                    panel.style.height = `${saved}px`
-                    panel.style.maxHeight = `${saved}px`
-                    panel.style.minHeight = `${saved}px`
-                    panel.style.flex = "0 0 auto"
-                panel.style.flexBasis = `${saved}px`
-                }
-            })
+            requestAnimationFrame(() =>
+                applyHeight(TabletBehaviour.inspectorHeight(saved, window.innerHeight)))
         }
     }
     const element: HTMLElement = (

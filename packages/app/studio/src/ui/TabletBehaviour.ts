@@ -181,8 +181,9 @@ export namespace TabletBehaviour {
     export const helpTopics: ReadonlyArray<readonly [string, string]> = [
         ["Play", "Keyboard, Pads and Fretboard all play the selected track. Tap low on a key or pad for loud, high for soft."],
         ["Sounds", "Library is the sound browser. Try feel words like warm, bright or worship, or tap a feel chip. Tap selects, Sample hears it, Add loads it."],
-        ["Chop to pads", "Tap an audio region, then Tools > Chop to pads. It slices the region and the pads play each slice. Tap Slices off in Pads to go back to drums."],
-        ["Beat breaker", "Tap a region, then Tools > Beat breaker stutter. The first slice repeats across the bar like a stutter. Undo brings the original back."],
+        ["Chop to pads", "Tap an audio region, then Tools > Chop to pads. A new Slices track plays each slice from the pads - the original region and the transport are untouched. Tap Slices off in Pads to go back to drums."],
+        ["Make playable sampler", "Tap an audio region, then Tools > Make playable sampler. A new Sampler track plays that sound pitched across the keyboard, middle C is the original pitch."],
+        ["Beat breaker", "Tap a region, then Tools > Beat breaker stutter. The first slice repeats across the first bar only, the rest of the region stays. Undo brings the original bar back."],
         ["Fretboard", "Tap any fret to play that string. Dots show notes in the song key, ringed notes are the root. Strum plays open strings low to high."],
         ["Safe to try", "Almost everything is one Undo step. Nothing here deletes your takes unless you tap a Delete tool."]
     ]
@@ -237,4 +238,97 @@ export namespace TabletBehaviour {
         {name: "Capture Jam", prompt: "Just play - Keep that saves it", feel: "Warm · free"},
         {name: "Worship Pad", prompt: "Slow pad swells in D", feel: "Airy · cinematic"}
     ] as const
+
+    // Pass 61: view-bar highlights are derived from real state, never remembered
+    export type ViewBarState = {
+        readonly screen: string, readonly editorVisible: boolean,
+        readonly inspectorVisible: boolean, readonly keyboardVisible: boolean,
+        readonly lastKeyboardKey: string, readonly tunerOpen: boolean,
+        readonly takesOn: boolean, readonly captureAvailable: boolean
+    }
+    export const viewBarActive = (state: ViewBarState): Readonly<Record<string, boolean>> => ({
+        tracks: state.screen === "default" && !state.editorVisible && !state.inspectorVisible,
+        editor: state.editorVisible,
+        inspector: state.inspectorVisible,
+        mixer: state.screen === "mixer",
+        keyboard: state.keyboardVisible && state.lastKeyboardKey === "keyboard",
+        pads: state.keyboardVisible && state.lastKeyboardKey === "pads",
+        fretboard: state.keyboardVisible && state.lastKeyboardKey === "fretboard",
+        tuner: state.tunerOpen,
+        takes: state.takesOn,
+        capture: state.captureAvailable
+    })
+    export const tunerLabel = (open: boolean): string => open ? "▼ Tuner" : "▲ Tuner"
+    // Choosing a tool closes the list (Logic menu behaviour); repeatable
+    // steppers and navigation stay open so Luke can tap them again.
+    export const toolsListAction = (label: string): "close" | "stay" =>
+        /more tools|fewer tools|region gain|group vol|prev|next|fade in/i.test(label) ? "stay" : "close"
+    // Inspector grip: a full-height rail, clamped, double-tap toggles tall/default
+    export const inspectorHeight = (height: number, viewport: number): number =>
+        Math.round(Math.min(Math.max(220, viewport * 0.85), Math.max(220, height)))
+    export const inspectorToggleHeight = (current: number, viewport: number): number =>
+        inspectorHeight(current < viewport * 0.55 ? viewport * 0.72 : 340, viewport)
+    // Beat breaker touches at most the first bar; the rest of the region is preserved
+    export const stutterRange = (duration: number): {affected: number, preserved: number} => {
+        const affected = Math.min(16, Math.floor(Math.min(duration, 3840) / StutterStep)) * StutterStep
+        return {affected, preserved: Math.max(0, duration - affected)}
+    }
+    // Sampler-lite: where in the audio file a region actually plays from.
+    // Seconds regions store waveformOffset+loopOffset in seconds; musical
+    // regions convert the loop offset at the project tempo; warped regions
+    // interpolate their warp markers (position ppqn -> file seconds).
+    export type WarpPoint = {readonly position: number, readonly seconds: number}
+    export const warpSecondsAt = (markers: ReadonlyArray<WarpPoint>, position: number): number => {
+        if (markers.length === 0) {return 0}
+        const sorted = markers.toSorted((left, right) => left.position - right.position)
+        if (position <= sorted[0].position) {return sorted[0].seconds}
+        const last = sorted[sorted.length - 1]
+        if (position >= last.position) {return last.seconds}
+        const index = sorted.findIndex(marker => marker.position >= position)
+        const before = sorted[index - 1], after = sorted[index]
+        const span = after.position - before.position
+        return span <= 0 ? after.seconds
+            : before.seconds + (after.seconds - before.seconds) * (position - before.position) / span
+    }
+    export const regionFileRange = (input: {
+        readonly timeBase: string, readonly waveformOffset: number,
+        readonly loopOffset: number, readonly loopOffsetSeconds: number,
+        readonly durationSeconds: number, readonly fileSeconds: number,
+        readonly warpMarkers: ReadonlyArray<WarpPoint>
+    }): {start: number, end: number} => {
+        const rawStart = input.warpMarkers.length >= 2
+            ? warpSecondsAt(input.warpMarkers, input.loopOffset) + input.waveformOffset
+            : input.timeBase === "seconds"
+                ? input.waveformOffset + input.loopOffset
+                : input.loopOffsetSeconds
+        const start = Math.max(0, rawStart)
+        const wantedEnd = start + Math.max(0.01, input.durationSeconds)
+        const end = input.fileSeconds > start ? Math.min(wantedEnd, input.fileSeconds) : wantedEnd
+        return {start, end: Math.max(end, start + 0.01)}
+    }
+    // One pitched zone (root C4, keys either side) or one zone per pad slice.
+    export type SamplerZonePlan = {
+        readonly label: string, readonly keyLow: number, readonly keyHigh: number,
+        readonly rootKey: number, readonly startFrame: number, readonly endFrame: number,
+        readonly oneShot: boolean
+    }
+    export const samplerZonePlan = (startSeconds: number, endSeconds: number,
+                                    sampleRate: number, slices: number): ReadonlyArray<SamplerZonePlan> => {
+        const rate = sampleRate > 0 ? sampleRate : 48000
+        const start = Math.max(0, Math.round(startSeconds * rate))
+        const end = Math.max(start + 1, Math.round(endSeconds * rate))
+        if (slices <= 1) {
+            return [{label: "Sampler", keyLow: 36, keyHigh: 84, rootKey: 60,
+                startFrame: start, endFrame: end, oneShot: false}]
+        }
+        const count = Math.min(DrumPads.length, Math.max(2, Math.floor(slices)))
+        return Array.from({length: count}, (_, index) => {
+            const sliceStart = start + Math.round((end - start) * index / count)
+            const sliceEnd = index === count - 1 ? end
+                : start + Math.round((end - start) * (index + 1) / count)
+            const pitch = DrumPads[index][1]
+            return {label: `Slice ${index + 1}`, keyLow: pitch, keyHigh: pitch, rootKey: pitch,
+                startFrame: sliceStart, endFrame: Math.max(sliceStart + 1, sliceEnd), oneShot: true}
+        })
+    }
 }

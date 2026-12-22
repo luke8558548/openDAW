@@ -228,7 +228,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         if (eq.label.getValue() === "") {eq.label.setValue("EQ")}
         eq[eqBands[index].key].frequency.setValue(clamp(freq, 40, 16000))
         eq[eqBands[index].key].gain.setValue(clamp(gain, -12, 12))
-        })
+        }, false)
         drawEq()
     }
     let eqDrag: Optional<number> = undefined
@@ -249,11 +249,17 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         const y = (event.clientY - rect.top) / rect.height * 190
         setBand(eqDrag, xToFreq(x), yToGain(y))
     })
-    const endEqDrag = (): void => {eqDrag = undefined}
+    const endEqDrag = (): void => {
+        if (isDefined(eqDrag)) {context()?.project.editing.mark()}
+        eqDrag = undefined
+    }
     eqSvg.addEventListener("pointerup", endEqDrag)
     eqSvg.addEventListener("pointercancel", endEqDrag)
     eqSection.querySelectorAll<HTMLButtonElement>("[data-eq]").forEach(button =>
         button.addEventListener("click", () => {
+            const current = context()
+            if (!isDefined(current)) {return}
+            current.project.editing.modify(() => {
             const eq = eqBox(true)
             if (!isDefined(eq)) {return}
             const band = eq[eqBands[eqState.selected].key]
@@ -269,6 +275,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                 bell.q.setValue(clamp(bell.q.getValue() * (action === "wide" ? 0.8 : 1.25), 0.3, 8))
             }
             eq.enabled.setValue(true)
+            })
             drawEq()
         }))
     drawEq()
@@ -380,18 +387,44 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                 break
         }
     }
-    const applyMacro = (key: MacroKey, amount: number, create: boolean = true): void => {
+    // Pass 61: a drag is ONE undo step - modify(..., false) while moving,
+    // mark() when the finger lifts (same pattern as the volume slider).
+    const applyMacro = (key: MacroKey, amount: number, create: boolean = true, mark: boolean = true): void => {
         const current = context()
         if (!isDefined(current)) {
             RuntimeNotifier.notify({icon: "Info", message: "Select a track first, then tap a channel strip preset."})
             return
         }
         try {
-            current.project.editing.modify(() => applyMacroInner(key, amount, create))
+            current.project.editing.modify(() => applyMacroInner(key, amount, create), mark)
         } catch (error) {
             console.warn("Studio Channel Strip", error)
             RuntimeNotifier.notify({icon: "Info", message: "Channel strip could not apply to this track - select an instrument or audio track and try again."})
         }
+    }
+
+    const applyMacros = (values: Readonly<Record<string, number>>, mark: boolean): void => {
+        const current = context()
+        if (!isDefined(current)) {
+            RuntimeNotifier.notify({icon: "Info", message: "Select a track first, then use Morph."})
+            return
+        }
+        try {
+            current.project.editing.modify(() => Object.entries(values)
+                .forEach(([key, amount]) => applyMacroInner(key as MacroKey, amount)), mark)
+        } catch (error) {
+            console.warn("Studio Channel Strip", error)
+            RuntimeNotifier.notify({icon: "Info", message: "Morph could not apply to this track - select an instrument or audio track and try again."})
+        }
+    }
+    const markUndoStep = (): void => {context()?.project.editing.mark()}
+    const inOneUndoStep = (action: () => void): void => {
+        const current = context()
+        if (!isDefined(current)) {
+            RuntimeNotifier.notify({icon: "Info", message: "Select a track first, then tap a channel strip preset."})
+            return
+        }
+        current.project.editing.modify(action)
     }
 
     // Pass 60: Morph slider (Intimate <-> Big) + momentary performance FX
@@ -407,10 +440,10 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         morph.style.cssText = "width:100%;min-height:3rem"
         morph.setAttribute("aria-label", "Morph Intimate to Big")
         morph.addEventListener("input", () => {
-            const values = TabletBehaviour.morphMacros(morph.valueAsNumber)
-            Object.entries(values).forEach(([key, amount]) => applyMacro(key as MacroKey, amount))
+            applyMacros(TabletBehaviour.morphMacros(morph.valueAsNumber), false)
             refresh()
         })
+        morph.addEventListener("change", markUndoStep)
         const fxRow = document.createElement("div"); fxRow.className = "region-buttons"
         TabletBehaviour.PerformanceFx.forEach(fx => {
             const button = document.createElement("button")
@@ -421,12 +454,12 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                 event.preventDefault()
                 if (isDefined(before)) {return}
                 before = readMacro(fx.macro as MacroKey)
-                applyMacro(fx.macro as MacroKey, fx.amount)
+                applyMacro(fx.macro as MacroKey, fx.amount, true, false)
                 button.classList.add("active"); refresh()
             }
             const end = (): void => {
                 if (!isDefined(before)) {return}
-                applyMacro(fx.macro as MacroKey, TabletBehaviour.perfFxRestore(before), false)
+                applyMacro(fx.macro as MacroKey, TabletBehaviour.perfFxRestore(before), false, false)
                 before = undefined; button.classList.remove("active"); refresh()
             }
             button.addEventListener("pointerdown", start)
@@ -569,17 +602,18 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             Events.subscribe(macro.input, "pointerdown", () => {active.key = macro.key}),
             Events.subscribe(macro.input, "input", () => {
                 active.key = macro.key
-                applyMacro(macro.key, macro.input.valueAsNumber)
+                applyMacro(macro.key, macro.input.valueAsNumber, true, false)
                 macro.value.textContent = formatValue(macro, macro.input.valueAsNumber)
                 refresh()
             }),
             Events.subscribe(macro.input, "change", () => {
                 active.key = null
+                markUndoStep()
                 refresh()
             })
         )
     })
-    lifecycle.own(Events.subscribe(resetButton, "click", () => {
+    lifecycle.own(Events.subscribe(resetButton, "click", () => inOneUndoStep(() => {
         applyMacro("tone", 0, false)
         applyMacro("space", 0, false)
         applyMacro("echo", 0, false)
@@ -589,8 +623,8 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         applyMacro("air", 0, false)
         applyMacro("pan", 0)
         refresh()
-    }))
-    stripButtons.forEach(button => lifecycle.own(Events.subscribe(button, "click", () => {
+    })))
+    stripButtons.forEach(button => lifecycle.own(Events.subscribe(button, "click", () => inOneUndoStep(() => {
         switch (button.dataset.strip) {
             case "strip": applyMacro("punch", 0.45); applyMacro("warmth", 0.4); applyMacro("air", 0.35); break
             case "punch": applyMacro("punch", 0.65); break
@@ -626,7 +660,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             ? `Studio Channel Strip applied to ${current.host.audioUnitBoxAdapter().label || "track"} - Punch/Warmth/Air/EQ are in its chain below.`
             : "Select a track first, then tap a channel strip preset."})
         refresh()
-    })))
+    }))))
     const selectedNotes = () => {
         const profile = service.projectProfileService.getValue()
         if (profile.isEmpty()) {return {project: undefined, notes: [] as Array<any>}}

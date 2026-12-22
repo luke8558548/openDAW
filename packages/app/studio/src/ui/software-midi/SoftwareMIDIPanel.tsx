@@ -16,7 +16,8 @@ import {
     ParseResult,
     Predicates,
     StringResult,
-    Terminable
+    Terminable,
+    UUID
 } from "@opendaw/lib-std"
 import {createElement, DomElement} from "@opendaw/lib-jsx"
 import {PianoRollLayout} from "@/ui/PianoRollLayout"
@@ -92,18 +93,27 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             }
             const focusedUuid = project.trackFocus.track
                 .mapOr(track => track.optAudioUnit.mapOr(unit => unit.address.uuid, null), null)
-            const drumCapture = midiCaptures.find(capture => /drum|kit|808|percussion/i.test(capture.label))
+            // Pass 61: route by the TRACK label (capture.label is the MIDI
+            // device name, so drum preference never matched before).
+            const labelOf = (capture: typeof midiCaptures[number]): string =>
+                project.boxAdapters.adapterFor(capture.audioUnitBox, AudioUnitBoxAdapter).label
+            const slicesOn = sessionStorage.getItem("tablet-chop-pads") === "1"
+            const sliceUnit = sessionStorage.getItem("tablet-slice-unit")
+            const sliceCapture = slicesOn && sliceUnit !== null
+                ? midiCaptures.find(capture => UUID.toString(capture.uuid) === sliceUnit)
+                : undefined
+            const drumCapture = midiCaptures.find(capture => TabletBehaviour.isDrumLabel(labelOf(capture)))
             const armed = midiCaptures.find(capture => capture.armed.getValue())
-            const target = (preferDrums ? drumCapture : undefined)
+            const target = (preferDrums ? sliceCapture ?? drumCapture : undefined)
                 // Pads -> Keyboard: keep the drum kit armed so keys play the kit,
                 // unless Luke explicitly focused another track.
-                ?? (!explicitFocus && armed !== undefined && /drum|kit|808|percussion/i.test(armed.label) ? armed : undefined)
+                ?? (!explicitFocus && armed !== undefined && TabletBehaviour.isDrumLabel(labelOf(armed)) ? armed : undefined)
                 ?? midiCaptures.find(capture => focusedUuid !== null && capture.uuid.join() === focusedUuid.join())
                 ?? armed
                 ?? midiCaptures[0]
             midiCaptures.forEach(capture => capture.armed.setValue(capture === target))
-            connectedLabel.textContent = `Playing: ${target.label}`
-            queueMicrotask(() => adaptToPatch(target.label))
+            connectedLabel.textContent = `Playing: ${labelOf(target)}`
+            queueMicrotask(() => adaptToPatch(labelOf(target)))
         })
     }
     autoArm()
@@ -354,7 +364,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                 button.classList.toggle("active", !on)
                 button.textContent = !on ? "Slices On" : "Slices"
                 velocityLabel.textContent = !on
-                    ? "Pads play chopped slices (Tools > Chop to pads first)"
+                    ? "Pads play chopped slices on the Slices track (Tools > Chop to pads first)"
                     : "Pads play drums again"
             }}>Slices</button>}
             <FlexSpacer/>
@@ -406,14 +416,12 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                                     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
                                     const depth = clamp((event.clientY - rect.top) / rect.height, 0, 1)
                                     const padVelocity = fullVelocity ? 100 / 127 : Math.min(1, 0.03 + Math.pow(depth, 3.0) * 0.97)
-                                    if (sessionStorage.getItem("tablet-chop-pads") === "1"
-                                        && localStorage.getItem("tablet-chop-slices") !== null) {
-                                        window.dispatchEvent(new CustomEvent("tablet-chop-pad", {detail: padIndex}))
-                                        velocityLabel.textContent = `Slice ${padIndex + 1}`
-                                    } else {
-                                        autoArm(true); softwareMIDIInput.sendNoteOn(pitch, padVelocity)
-                                        velocityLabel.textContent = `Velocity ${Math.round(padVelocity * 127)}`
-                                    }
+                                    autoArm(true); softwareMIDIInput.sendNoteOn(pitch, padVelocity)
+                                    velocityLabel.textContent =
+                                        sessionStorage.getItem("tablet-chop-pads") === "1"
+                                            && padIndex < Number(sessionStorage.getItem("tablet-slice-count") ?? 0)
+                                            ? `Slice ${padIndex + 1}`
+                                            : `Velocity ${Math.round(padVelocity * 127)}`
                                     ;(event.currentTarget as HTMLElement).classList.add("active")
                                 }}
                                 onpointerup={(event: PointerEvent) => {

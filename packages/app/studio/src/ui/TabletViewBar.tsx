@@ -1,14 +1,17 @@
 import css from "./TabletViewBar.sass?inline"
 import {createElement} from "@opendaw/lib-jsx"
-import {Exec, isDefined, Lifecycle, Optional, RuntimeNotifier, UUID} from "@opendaw/lib-std"
+import {asInstanceOf, Exec, isDefined, Lifecycle, Optional, RuntimeNotifier, UUID} from "@opendaw/lib-std"
 import {EffectFactories} from "@opendaw/studio-core"
 import {Html} from "@opendaw/lib-dom"
 import {StudioService} from "@/service/StudioService"
 import {PanelType} from "@/ui/workspace/PanelType.ts"
 import {CreateTrack} from "@/ui/browse/CreateTrackButtons"
-import {AudioUnitGroups, Devices, RegionEditing, TunerDeviceBoxAdapter} from "@opendaw/studio-adapters"
+import {
+    AudioUnitGroups, Devices, InstrumentFactories, RegionEditing, SamplerZones,
+    TrackBoxAdapter, TunerDeviceBoxAdapter
+} from "@opendaw/studio-adapters"
 import {TunerDeviceEditor} from "@/ui/devices/audio-effects/TunerDeviceEditor"
-import {AudioUnitBox, MarkerBox} from "@opendaw/studio-boxes"
+import {AudioUnitBox, MarkerBox, SamplerDeviceBox, SamplerGroupBox} from "@opendaw/studio-boxes"
 import {TrackColours} from "@/ui/timeline/TrackColours"
 import {TabletBehaviour} from "@/ui/TabletBehaviour"
 import {Bounces} from "@/service/Bounces"
@@ -28,19 +31,28 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     const panelVisible = (type: PanelType): boolean =>
         service.hasProfile && service.layout.screen.getValue() === "default"
         && service.panelLayout.getByType(type).isVisible
+    const captureState = {available: false}
     const refresh = () => {
-        const screen = service.layout.screen.getValue()
-        const keyboardVisible = service.isSoftwareKeyboardVisible()
+        const active = TabletBehaviour.viewBarActive({
+            screen: service.layout.screen.getValue() ?? "",
+            editorVisible: panelVisible(PanelType.ContentEditor),
+            inspectorVisible: panelVisible(PanelType.DevicePanel),
+            keyboardVisible: service.isSoftwareKeyboardVisible(),
+            lastKeyboardKey,
+            tunerOpen: document.querySelector("[data-tablet-tuner]") !== null,
+            takesOn: service.hasProfile
+                && service.engine.preferences.settings.recording.allowTakes,
+            captureAvailable: captureState.available
+        })
         buttons.forEach((button, key) => {
-            const isActive = (key === "tracks" && screen === "default" && !panelVisible(PanelType.ContentEditor)
-                    && !panelVisible(PanelType.DevicePanel))
-                || (key === "editor" && panelVisible(PanelType.ContentEditor))
-                || (key === "inspector" && panelVisible(PanelType.DevicePanel))
-                || (key === "mixer" && screen === "mixer")
-                || (key === lastKeyboardKey && (key === "keyboard" || key === "pads" || key === "fretboard") && keyboardVisible)
+            const isActive = active[key] ?? false
             button.classList.toggle("active", isActive)
             button.setAttribute("aria-pressed", String(isActive))
         })
+        const tunerButton = buttons.get("tuner")
+        if (tunerButton !== undefined) {
+            tunerButton.textContent = TabletBehaviour.tunerLabel(active.tuner)
+        }
     }
     lifecycle.own(service.layout.screen.subscribe(refresh))
     const make = (key: string, label: string, action: Exec): HTMLButtonElement => {
@@ -332,61 +344,76 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             (nextIndex === current ? direction > 0 ? " That is the last one." : " That is the first one." : ""))
     }
 
-    // Pass 59: quick sampler chop - slice the selected audio region into pads
-    const chopToPads = (slices: number): void => {
+    // Pass 61: sampler-lite + chop-to-pads as real sampler zones (Logic Quick
+    // Sampler style). The original region stays put, the transport is never
+    // hijacked, and pads/keys play only the new sampler track.
+    const makeSampler = async (slices: number): Promise<void> => {
         const region = selectedRegions().find(candidate => candidate.isAudioRegion())
         if (!isDefined(region) || !region.isAudioRegion()) {
-            notify("Tap an audio region first, then Chop to pads slices it for the pads.")
+            notify(slices > 1
+                ? "Tap an audio region first, then Chop to pads slices it for the pads."
+                : "Tap an audio region first, then Make playable sampler plays it from the keys.")
             return
         }
-        const plan = TabletBehaviour.chopPlan(region.position, region.duration, slices)
-        if (plan.length === 0) {notify("That region is too short to chop - pick a longer one."); return}
+        const file = region.optFile.unwrapOrUndefined()
+        if (!isDefined(file)) {notify("That region has no audio file yet - wait for it to load, then try again."); return}
+        const info = await file.audioData.catch(() => undefined)
+        if (!isDefined(info) || !service.hasProfile) {
+            notify("That audio could not be loaded for sampling - play the region once so it loads, then try again.")
+            return
+        }
         const {project} = service
-        const created = project.editing.modify(() => {
-            const parts = [region]
-            // cut from the end backwards so earlier boundaries stay valid
-            ;[...plan.slice(1)].reverse().forEach(slice =>
-                RegionEditing.cut(region, slice.position, true)
-                    .ifSome(right => parts.push(right)))
-            const ordered = parts.toSorted((left, right) => left.position - right.position)
-            ordered.forEach((part, index) => part.box.label.setValue(`Slice ${index + 1}`))
-            return ordered
-        }).unwrapOrUndefined() ?? []
-        if (created.length === 0) {notify("Could not chop that region."); return}
-        localStorage.setItem("tablet-chop-slices", JSON.stringify(
-            created.map(part => ({position: part.position, duration: part.duration}))))
-        sessionStorage.setItem("tablet-chop-pads", "1")
-        project.regionSelection.deselectAll()
-        created.forEach(part => project.regionSelection.select(part))
-        lastKeyboardKey = "pads"
-        sessionStorage.setItem("tablet-play-mode", "pads")
-        window.dispatchEvent(new CustomEvent("tablet-play-mode", {detail: "pads"}))
+        const range = TabletBehaviour.regionFileRange({
+            timeBase: region.timeBase,
+            waveformOffset: region.waveformOffset.getValue(),
+            loopOffset: region.box.loopOffset.getValue(),
+            loopOffsetSeconds: project.tempoMap.intervalToSeconds(
+                region.position, region.position + region.box.loopOffset.getValue()),
+            durationSeconds: project.tempoMap.intervalToSeconds(region.position, region.complete),
+            fileSeconds: file.endInSeconds,
+            warpMarkers: region.optWarpMarkers.mapOr(collection => collection.asArray()
+                .map(marker => ({position: marker.position, seconds: marker.seconds})), [])
+        })
+        const zones = TabletBehaviour.samplerZonePlan(range.start, range.end, info.sampleRate, slices)
+        const name = slices > 1 ? `Slices: ${region.label}` : `Sampler: ${region.label}`
+        const product = project.editing.modify(() => {
+            const created = project.api.createInstrumentAt(
+                InstrumentFactories.Sampler, project.api.insertionAfterSelection())
+            created.instrumentBox.label.setValue(name)
+            const samplerBox = asInstanceOf(created.instrumentBox, SamplerDeviceBox)
+            const groupPointer = [...samplerBox.groups.pointerHub.incoming()].at(0)
+            const group = isDefined(groupPointer)
+                ? asInstanceOf(groupPointer.box, SamplerGroupBox)
+                : SamplerZones.createGroup(project.boxGraph, samplerBox, name)
+            zones.forEach(plan => {
+                const zone = SamplerZones.create(project.boxGraph, samplerBox, group, file.box)
+                zone.keyLow.setValue(plan.keyLow)
+                zone.keyHigh.setValue(plan.keyHigh)
+                zone.rootKey.setValue(plan.rootKey)
+                zone.sampleStart.setValue(plan.startFrame)
+                zone.sampleEnd.setValue(plan.endFrame)
+                zone.oneShot.setValue(plan.oneShot)
+                zone.gain.setValue(Math.min(12, Math.max(-24, region.gain.getValue())))
+            })
+            return created
+        }).unwrapOrUndefined()
+        if (!isDefined(product)) {notify("Could not make a sampler from that region."); return}
+        project.trackFocus.focus(project.boxAdapters.adapterFor(product.trackBox, TrackBoxAdapter))
+        const mode = slices > 1 ? "pads" : "keyboard"
+        sessionStorage.setItem("tablet-chop-pads", slices > 1 ? "1" : "0")
+        sessionStorage.setItem("tablet-slice-unit", UUID.toString(product.audioUnitBox.address.uuid))
+        sessionStorage.setItem("tablet-slice-count", String(zones.length))
+        localStorage.removeItem("tablet-chop-slices")
+        lastKeyboardKey = mode
+        sessionStorage.setItem("tablet-play-mode", mode)
+        window.dispatchEvent(new CustomEvent("tablet-play-mode", {detail: mode}))
         if (!service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
-        notify(`Chopped into ${created.length} slices - tap the pads to play each slice. ` +
-            "Slices off in Pads goes back to drums. Undo un-chops.")
+        notify(slices > 1
+            ? `Chopped into ${zones.length} slices on a new Slices track - tap the pads, each plays its slice. Original region untouched. Undo removes the Slices track.`
+            : `Sampler track made from "${region.label}" - play it on the keyboard, middle C is the original pitch. Undo removes it.`)
         refresh()
     }
-    // Pads play chopped slices: seek to the slice, play, stop at its end
-    const chopPlayback = {timer: 0}
-    window.addEventListener("tablet-chop-pad", event => {
-        if (!service.hasProfile) {return}
-        const index = (event as CustomEvent<number>).detail
-        const slices = JSON.parse(localStorage.getItem("tablet-chop-slices") ?? "[]") as
-            ReadonlyArray<{position: number, duration: number}>
-        const slice = slices[index]
-        if (!isDefined(slice)) {return}
-        const {project} = service
-        window.clearInterval(chopPlayback.timer)
-        project.engine.setPosition(slice.position)
-        project.engine.play()
-        chopPlayback.timer = window.setInterval(() => {
-            if (project.engine.position.getValue() >= slice.position + slice.duration - 10) {
-                window.clearInterval(chopPlayback.timer)
-                project.engine.stop()
-                project.engine.setPosition(slice.position)
-            }
-        }, 30)
-    })
+    const chopToPads = (slices: number): void => {void makeSampler(slices)}
     // Pass 59: beat breaker - first 16th stutters across the bar (audio + notes)
     const beatBreaker = (): void => {
         const region = selectedRegions().at(0)
@@ -413,10 +440,13 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                     const copy = first.copyTo({position: at})
                     copy.box.label.setValue(`Stutter ${index + 2}`)
                     copy.gain.setValue(baseGain + plan[index + 1].gainDb)
+                    copy.fading.inField.setValue(0)
+                    copy.fading.outField.setValue(0)
                 })
                 first.box.label.setValue("Stutter 1")
+                first.fading.outField.setValue(0)
             })
-            notify(`Beat breaker: first slice stutters ${plan.length} times across the bar. Undo restores.`)
+            notify(`Beat breaker: first slice stutters ${plan.length} times across the first bar only - the rest of the region is untouched. Undo restores the original bar.`)
         } else if (region.isNoteRegion()) {
             const done = {value: false}
             project.editing.modify(() => region.optCollection.ifSome(collection => {
@@ -429,7 +459,13 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 collection.events.asArray()
                     .filter(note => note.position >= start + TabletBehaviour.StutterStep
                         && note.position < barEnd)
-                    .forEach(note => note.box.delete())
+                    .forEach(note => {
+                        const noteEnd = note.position + note.duration
+                        if (noteEnd > barEnd) {
+                            note.copyTo({position: barEnd, duration: noteEnd - barEnd})
+                        }
+                        note.box.delete()
+                    })
                 plan.slice(1).forEach(step => source.forEach(note => note.copyTo({
                     position: note.position + step.offset,
                     duration: Math.min(note.duration, TabletBehaviour.StutterStep),
@@ -438,7 +474,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 done.value = true
             }))
             notify(done.value
-                ? `Beat breaker: the first slice of notes stutters ${plan.length} times. Undo restores.`
+                ? `Beat breaker: the first slice of notes stutters ${plan.length} times across the first bar only. Undo restores the original bar.`
                 : "No notes in the first slice of that region - move notes to its start, then stutter.")
         } else {
             notify("Beat breaker works on audio and note regions.")
@@ -600,6 +636,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             })}
             {toolButton("✂ Chop to pads ×8", () => chopToPads(8))}
             {toolButton("✂ Chop to pads ×12", () => chopToPads(12))}
+            {toolButton("♪ Make playable sampler", () => {void makeSampler(1)})}
             {toolButton("↯ Beat breaker stutter", beatBreaker)}
             {toolButton("? Help", showHelp)}
             {toolButton("Colour tracks", () => {
@@ -884,9 +921,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 close.style.cssText = "width:100%;min-height:3rem;font-size:1em;border-radius:0.6em"
                 close.onclick = () => {
                     strip.remove()
-                    const tunerButton = buttons.get("tuner")
-                    tunerButton?.classList.remove("active")
-                    if (tunerButton !== undefined) {tunerButton.textContent = "▲ Tuner"}
+                    refresh()
                 }
                 strip.append(close, TunerDeviceEditor({
                     lifecycle, service,
@@ -901,26 +936,41 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     )
     refresh()
     const captureTimer = window.setInterval(() => {
+        captureState.available = captureAvailable()
         const button = buttons.get("capture")
         if (button !== undefined) {
-            const available = captureAvailable()
-            button.textContent = TabletBehaviour.captureLabel(available)
-            button.classList.toggle("active", available)
-            button.title = TabletBehaviour.captureHint(available)
+            button.textContent = TabletBehaviour.captureLabel(captureState.available)
+            button.title = TabletBehaviour.captureHint(captureState.available)
         }
+        refresh()
     }, 900)
     lifecycle.own({terminate: () => window.clearInterval(captureTimer)})
-    const toolsButton: HTMLButtonElement = <button className="tools-top"
-        onclick={() => toolsRow.classList.toggle("hidden")}>✂ Tools</button>
+    const toolsButton: HTMLButtonElement = <button className="tools-top" aria-expanded="false"
+        onclick={() => setToolsOpen(toolsRow.classList.contains("hidden"))}>✂ Tools</button>
+    const setToolsOpen = (open: boolean): void => {
+        toolsRow.classList.toggle("hidden", !open)
+        toolsButton.setAttribute("aria-expanded", String(open))
+        toolsButton.classList.toggle("active", open)
+    }
     const toolsClose: HTMLButtonElement = <button className="tools-close" title="Close tools"
-        onclick={() => toolsRow.classList.add("hidden")}>✕ Close tools</button>
+        onclick={() => setToolsOpen(false)}>✕ Close tools</button>
     toolsRow.prepend(toolsClose)
     toolsRow.addEventListener("click", event => {
         const target = event.target as HTMLElement
-        if (target.tagName === "BUTTON" && target !== toolsClose) {
-            setTimeout(() => toolsRow.classList.add("hidden"), 60)
+        if (target.tagName === "BUTTON"
+            && TabletBehaviour.toolsListAction(target.textContent ?? "") === "close") {
+            setToolsOpen(false)
         }
     })
+    const closeToolsOutside = (event: PointerEvent): void => {
+        const target = event.target as Node
+        if (!toolsRow.classList.contains("hidden")
+            && !toolsRow.contains(target) && !toolsButton.contains(target)) {
+            setToolsOpen(false)
+        }
+    }
+    document.addEventListener("pointerdown", closeToolsOutside)
+    lifecycle.own({terminate: () => document.removeEventListener("pointerdown", closeToolsOutside)})
     return (
         <div className={className}>
             {toolsButton}

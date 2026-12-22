@@ -166,3 +166,80 @@ describe("pass 59 fretboard, feel search, chop, stutter, help, motion", () => {
         expect(TabletBehaviour.StartingCards).toHaveLength(6)
     })
 })
+
+describe("pass 61 deep-test fixes + sampler-lite", () => {
+    const base = {screen: "default", editorVisible: false, inspectorVisible: false,
+        keyboardVisible: false, lastKeyboardKey: "keyboard", tunerOpen: false,
+        takesOn: false, captureAvailable: false}
+    it("view-bar highlights derive from real state (tuner/takes/capture included)", () => {
+        expect(TabletBehaviour.viewBarActive(base).tracks).toBe(true)
+        const tuner = TabletBehaviour.viewBarActive({...base, tunerOpen: true, takesOn: true})
+        expect(tuner.tuner).toBe(true); expect(tuner.takes).toBe(true)
+        expect(TabletBehaviour.viewBarActive({...base, tunerOpen: false}).tuner).toBe(false)
+        expect(TabletBehaviour.tunerLabel(true)).toBe("▼ Tuner")
+        expect(TabletBehaviour.tunerLabel(false)).toBe("▲ Tuner")
+        const pads = TabletBehaviour.viewBarActive({...base, keyboardVisible: true, lastKeyboardKey: "pads"})
+        expect(pads.pads).toBe(true); expect(pads.keyboard).toBe(false)
+        expect(TabletBehaviour.viewBarActive({...base, screen: "mixer"}).mixer).toBe(true)
+        expect(TabletBehaviour.viewBarActive({...base, inspectorVisible: true}).tracks).toBe(false)
+        expect(TabletBehaviour.viewBarActive({...base, captureAvailable: true}).capture).toBe(true)
+    })
+    it("tools list closes on choosing a tool, stays for steppers/navigation/more", () => {
+        expect(TabletBehaviour.toolsListAction("✂ Chop to pads ×8")).toBe("close")
+        expect(TabletBehaviour.toolsListAction("⧉ Duplicate & vary")).toBe("close")
+        expect(TabletBehaviour.toolsListAction("✕ Close tools")).toBe("close")
+        expect(TabletBehaviour.toolsListAction("▾ More tools…")).toBe("stay")
+        expect(TabletBehaviour.toolsListAction("▴ Fewer tools")).toBe("stay")
+        expect(TabletBehaviour.toolsListAction("Region gain +")).toBe("stay")
+        expect(TabletBehaviour.toolsListAction("Next region ▶")).toBe("stay")
+        expect(TabletBehaviour.toolsListAction("Group vol −")).toBe("stay")
+    })
+    it("inspector height clamps and double-tap toggles tall/default", () => {
+        expect(TabletBehaviour.inspectorHeight(100, 1000)).toBe(220)
+        expect(TabletBehaviour.inspectorHeight(5000, 1000)).toBe(850)
+        expect(TabletBehaviour.inspectorHeight(500, 1000)).toBe(500)
+        expect(TabletBehaviour.inspectorToggleHeight(340, 1000)).toBe(720)
+        expect(TabletBehaviour.inspectorToggleHeight(720, 1000)).toBe(340)
+    })
+    it("beat breaker affects at most the first bar, preserves the rest", () => {
+        expect(TabletBehaviour.stutterRange(3840)).toEqual({affected: 3840, preserved: 0})
+        expect(TabletBehaviour.stutterRange(7680)).toEqual({affected: 3840, preserved: 3840})
+        expect(TabletBehaviour.stutterRange(2000)).toEqual({affected: 1920, preserved: 80})
+        expect(TabletBehaviour.stutterRange(200)).toEqual({affected: 0, preserved: 200})
+    })
+    it("region file range: seconds, musical and warped mappings", () => {
+        const common = {waveformOffset: 0.5, loopOffset: 2, loopOffsetSeconds: 1,
+            durationSeconds: 4, fileSeconds: 10, warpMarkers: []}
+        expect(TabletBehaviour.regionFileRange({...common, timeBase: "seconds"}))
+            .toEqual({start: 2.5, end: 6.5})
+        expect(TabletBehaviour.regionFileRange({...common, timeBase: "musical"}))
+            .toEqual({start: 1, end: 5})
+        const warped = TabletBehaviour.regionFileRange({...common, timeBase: "musical",
+            loopOffset: 1920, warpMarkers: [{position: 0, seconds: 0}, {position: 3840, seconds: 2}]})
+        expect(warped.start).toBeCloseTo(1.5)
+        const clamped = TabletBehaviour.regionFileRange({...common, timeBase: "seconds", fileSeconds: 3})
+        expect(clamped.end).toBe(3)
+        expect(TabletBehaviour.warpSecondsAt([], 100)).toBe(0)
+    })
+    it("sampler-lite: one pitched zone, root C4, exact frames", () => {
+        const plan = TabletBehaviour.samplerZonePlan(1, 3, 48000, 1)
+        expect(plan).toHaveLength(1)
+        expect(plan[0]).toMatchObject({keyLow: 36, keyHigh: 84, rootKey: 60,
+            startFrame: 48000, endFrame: 144000, oneShot: false})
+    })
+    it("chop slices map to pad notes in order, contiguous, one-shot, capped at 12", () => {
+        const plan = TabletBehaviour.samplerZonePlan(0, 4, 48000, 8)
+        expect(plan).toHaveLength(8)
+        expect(plan.map(zone => zone.rootKey))
+            .toEqual(TabletBehaviour.DrumPads.slice(0, 8).map(([, pitch]) => pitch))
+        plan.forEach((zone, index) => {
+            expect(zone.oneShot).toBe(true)
+            expect(zone.keyLow).toBe(zone.keyHigh)
+            if (index > 0) {expect(zone.startFrame).toBe(plan[index - 1].endFrame)}
+        })
+        expect(plan[7].endFrame).toBe(192000)
+        expect(TabletBehaviour.samplerZonePlan(0, 4, 48000, 99)).toHaveLength(12)
+        expect(TabletBehaviour.samplerZonePlan(2, 2, 0, 4)[0].endFrame)
+            .toBeGreaterThan(TabletBehaviour.samplerZonePlan(2, 2, 0, 4)[0].startFrame)
+    })
+})
