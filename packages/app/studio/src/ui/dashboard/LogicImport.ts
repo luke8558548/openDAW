@@ -1,5 +1,5 @@
 import {Option, RuntimeNotifier, UUID} from "@opendaw/lib-std"
-import {SoundfontFileBox} from "@opendaw/studio-boxes"
+import {MarkerBox, SoundfontFileBox} from "@opendaw/studio-boxes"
 import {OpenSoundfontAPI} from "@/opendaw-api"
 import {AudioUnitBoxAdapter, InstrumentFactories} from "@opendaw/studio-adapters"
 import {AudioContentFactory, ExternalLib} from "@opendaw/studio-core"
@@ -7,7 +7,8 @@ import {StudioService} from "@/service/StudioService"
 import {TimelineDragAndDrop} from "@/ui/timeline/tracks/audio-unit/TimelineDragAndDrop"
 import {MidiImport} from "@/ui/timeline/MidiImport"
 import {TabletBehaviour} from "@/ui/TabletBehaviour"
-import {Harmony} from "@opendaw/lib-dsp"
+import {Harmony, PPQN} from "@opendaw/lib-dsp"
+import {TrackColours} from "@/ui/timeline/TrackColours"
 
 export namespace LogicImport {
     const AudioExtensions = [".wav", ".aif", ".aiff", ".mp3", ".m4a", ".flac", ".ogg"]
@@ -52,14 +53,16 @@ export namespace LogicImport {
         let detectedBpms: ReadonlyArray<number> = []
         if (audioFiles.length > 0) {
             const resolved = await TimelineDragAndDrop.resolveSamples(service, {type: "file", files: audioFiles, entries: []})
+            const plan = lukedaw === undefined ? [] : TabletBehaviour.lukedawImportPlan(lukedaw.tracks)
             project.editing.modify(() => resolved.forEach(({sample, audioFileBoxFactory}) => {
                 const {trackBox} = project.api.createInstrument(InstrumentFactories.Tape, {name: sample.name})
+                const entry = plan.find(item => item.stemName.replace(/\.[^.]+$/, "") === sample.name)
                 AudioContentFactory.createNotStretchedRegion({
                     boxGraph: project.boxGraph,
                     targetTrack: trackBox,
                     audioFileBox: audioFileBoxFactory(),
                     sample,
-                    position: 0
+                    position: entry === undefined ? 0 : (entry.track.startBar - 1) * PPQN.Bar
                 })
             }))
             detectedBpms = resolved.map(({sample}) => sample.bpm)
@@ -130,6 +133,12 @@ export namespace LogicImport {
             const manifest = lukedaw
             project.editing.modify(() => {
                 if (manifest.tempo > 0) {project.api.setBpm(manifest.tempo)}
+                manifest.markers.forEach(marker => MarkerBox.create(project.boxGraph, UUID.generate(), box => {
+                    box.track.refer(project.timelineBox.markerTrack.markers)
+                    box.position.setValue((marker.bar - 1) * PPQN.Bar)
+                    box.label.setValue(marker.label)
+                    box.hue.setValue(TrackColours.hueForMarker(marker.label))
+                }))
                 const plan = TabletBehaviour.lukedawImportPlan(manifest.tracks)
                 project.rootBoxAdapter.audioUnits.adapters().forEach(adapter => {
                     const entry = plan.find(item =>
@@ -147,7 +156,7 @@ export namespace LogicImport {
         }
         RuntimeNotifier.notify({
             message: lukedaw !== undefined
-                ? `Opened ${lukedaw.project} from Mac: ${lukedaw.tracks.length} tracks separately, tempo ${lukedaw.tempo} BPM. Stems play; MIDI companions are muted for editing (unmute to hear the tablet piano instead).`
+                ? `Opened ${lukedaw.project} from Mac: ${imported} track${imported === 1 ? "" : "s"} separately${lukedaw.tempo > 0 ? `, tempo ${lukedaw.tempo} BPM` : ""}. Stems play; MIDI companions are muted for editing (unmute to hear the tablet piano instead).`
                 : imported === 0
                 ? "Nothing could be imported from those files."
                 : `Imported ${imported} track${imported === 1 ? "" : "s"} from Logic. MIDI tracks play on the piano; swap any track in the Library.`,
@@ -161,19 +170,28 @@ const extractLukedaw = async (zipFile: File) => {
     if (status === "rejected") {return undefined}
     const zip = await JSZip.loadAsync(await zipFile.arrayBuffer()).catch(() => undefined)
     if (zip === undefined) {return undefined}
-    const manifestPath = Object.keys(zip.files).find(path => path.endsWith("tablet/manifest.json"))
+    const norm = (path: string): string => path.replace(/\\/g, "/").replace(/^\.?\//, "").toLowerCase()
+    const byNorm = new Map(Object.keys(zip.files).map(path => [norm(path), path]))
+    const manifestPath = Object.keys(zip.files)
+        .filter(path => !path.includes("__MACOSX")
+            && (norm(path) === "tablet/manifest.json" || norm(path).endsWith("/tablet/manifest.json")))
+        .sort((a, b) => a.length - b.length)[0]
     if (manifestPath === undefined) {return undefined}
     const root = manifestPath.slice(0, manifestPath.length - "tablet/manifest.json".length)
+    const lookup = (relative: string) => {
+        const direct = zip.files[root + relative]
+        return direct ?? zip.files[byNorm.get(norm(root + relative)) ?? ""]
+    }
     const manifest = TabletBehaviour.parseLukedawManifest(await zip.files[manifestPath].async("string"))
     if (manifest === undefined) {return undefined}
     const files: Array<File> = []
     for (const entry of TabletBehaviour.lukedawImportPlan(manifest.tracks)) {
-        const stem = zip.files[root + entry.track.stem]
+        const stem = lookup(entry.track.stem)
         if (stem !== undefined) {
             files.push(new File([await stem.async("arraybuffer")], entry.stemName, {type: "audio/wav"}))
         }
         if (entry.track.midi !== null && entry.midiName !== null) {
-            const midi = zip.files[root + entry.track.midi]
+            const midi = lookup(entry.track.midi)
             if (midi !== undefined) {
                 files.push(new File([await midi.async("arraybuffer")], entry.midiName, {type: "audio/midi"}))
             }

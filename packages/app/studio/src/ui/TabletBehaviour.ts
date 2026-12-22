@@ -100,9 +100,17 @@ export namespace TabletBehaviour {
         /\.(wav|aif|aiff|mp3|m4a|flac|ogg)$/i.test(name) ? "audio"
             : /\.(mid|midi)$/i.test(name) ? "midi" : "ignore"
     export type LukedawTrack = {id: string, name: string, kind: string, colour: string,
-        volume: number, pan: number, mute: boolean, solo: boolean, stem: string, midi: string | null}
+        volume: number, pan: number, mute: boolean, solo: boolean, stem: string, midi: string | null,
+        startBar: number}
+    export type LukedawMarker = {label: string, bar: number}
     export type LukedawManifest = {project: string, tempo: number, revision: string,
-        tracks: ReadonlyArray<LukedawTrack>}
+        tracks: ReadonlyArray<LukedawTrack>, markers: ReadonlyArray<LukedawMarker>}
+    const safePath = (value: unknown): string | null =>
+        typeof value === "string" && value.length > 0
+        && !value.replace(/\\/g, "/").split("/").includes("..") ? value : null
+    const finiteOr = (value: unknown, fallback: number): number =>
+        value === null || value === "" || value === undefined || !Number.isFinite(Number(value))
+            ? fallback : Number(value)
     export const parseLukedawManifest = (text: string): LukedawManifest | undefined => {
         let value: unknown
         try {value = JSON.parse(text)} catch {return undefined}
@@ -114,18 +122,25 @@ export namespace TabletBehaviour {
             if (typeof entry !== "object" || entry === null) {return undefined}
             const track = entry as Record<string, unknown>
             if (typeof track.id !== "string" || typeof track.name !== "string" ||
-                typeof track.stem !== "string" || track.stem.includes("..")) {return undefined}
+                safePath(track.stem) === null) {return undefined}
             tracks.push({id: track.id, name: track.name, kind: String(track.kind ?? "audio"),
                 colour: String(track.colour ?? ""),
-                volume: Number.isFinite(Number(track.volume)) ? Math.max(0, Math.min(2, Number(track.volume))) : 1,
-                pan: Number.isFinite(Number(track.pan)) ? Math.max(-1, Math.min(1, Number(track.pan))) : 0,
-                mute: track.mute === true, solo: track.solo === true, stem: track.stem,
-                midi: typeof track.midi === "string" && !track.midi.includes("..") ? track.midi : null})
+                volume: Math.max(0, Math.min(2, finiteOr(track.volume, 1))),
+                pan: Math.max(-1, Math.min(1, finiteOr(track.pan, 0))),
+                mute: track.mute === true, solo: track.solo === true, stem: String(track.stem),
+                midi: safePath(track.midi),
+                startBar: Math.max(1, Math.floor(finiteOr(track.startBar, 1)))})
         }
         const tempo = Number(manifest.tempo)
         return {project: String(manifest.project ?? "LukeDAW Song"),
             tempo: Number.isFinite(tempo) && tempo >= 20 && tempo <= 300 ? tempo : 0,
-            revision: String(manifest.revision ?? ""), tracks}
+            revision: String(manifest.revision ?? ""), tracks,
+            markers: Array.isArray(manifest.markers) ? manifest.markers.flatMap(entry => {
+                if (typeof entry !== "object" || entry === null) {return []}
+                const marker = entry as Record<string, unknown>
+                return typeof marker.label === "string"
+                    ? [{label: marker.label, bar: Math.max(1, Math.floor(finiteOr(marker.bar, 1)))}] : []
+            }) : []}
     }
     // A track with both stem and MIDI must not double: stem audible, MIDI companion muted for editing
     export type LukedawImportEntry = {track: LukedawTrack, stemName: string, midiName: string | null,

@@ -931,3 +931,8 @@ sanitised against NaN/out-of-range. Bottom-bar dead taps with no song open
 Tests: TabletBehaviour 58/58 + PlayTunerLibraryVst 12/12; tsc clean in
 touched files. Luke test: import Sample_Session_v2 zip, Piano stem audible,
 "Piano (MIDI)" muted/editable, no doubling.
+Pass 86: lukedaw markers + track startBar honoured (vocal at bar 5, Intro/Chorus),
+zip lookup normalised (case/backslash/__MACOSX), volume null defaults unity,
+tempo-0 message fixed, imported count is actual. Note: pass 84 live verified,
+lukedaw import was NOT in live bundle - connector pushes may not trigger
+Actions; workflow must be run and bundle marker "lukedaw" verified.

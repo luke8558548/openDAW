@@ -66,12 +66,18 @@ describe("pass 54-57 vst windows, arrangement, logic, smart tempo", () => {
         expect(bad?.tempo).toBe(0); expect(bad?.tracks[0].volume).toBe(1); expect(bad?.tracks[0].pan).toBe(0)
         const plan = TabletBehaviour.lukedawImportPlan([
             {id: "a", name: "Piano", kind: "midi", colour: "", volume: 1, pan: 0, mute: false, solo: false,
-                stem: "stems/piano.flac", midi: "midi/piano.mid"},
+                stem: "stems/piano.flac", midi: "midi/piano.mid", startBar: 1},
             {id: "b", name: "Piano", kind: "audio", colour: "", volume: 1, pan: 0, mute: false, solo: false,
-                stem: "stems/p2.wav", midi: null}])
+                stem: "stems/p2.wav", midi: null, startBar: 5}])
         expect(plan[0].stemName).toBe("Piano.flac")
         expect(plan[0].midiName).toBe("Piano (MIDI).mid"); expect(plan[0].midiMuted).toBe(true)
         expect(plan[1].stemName).toBe("Piano 2.wav"); expect(plan[1].midiName).toBeNull()
+        const rich = TabletBehaviour.parseLukedawManifest(JSON.stringify({format: "tabletdaw-import/2",
+            tempo: 72, markers: [{label: "Intro", bar: 1}, {label: "Chorus", bar: 17}, {bad: true}],
+            tracks: [{id: "v", name: "Vocal", volume: null, pan: "", stem: "stems/take..2.wav",
+                midi: null, startBar: 5}]}))
+        expect(rich?.markers).toEqual([{label: "Intro", bar: 1}, {label: "Chorus", bar: 17}])
+        expect(rich?.tracks[0].volume).toBe(1); expect(rich?.tracks[0].startBar).toBe(5)
     })
     it("smart tempo: filename wins, median detected, half/double folded", () => {
         expect(TabletBehaviour.smartBpm(["Song 120 BPM Piano.wav"], [90])).toBe(120)
