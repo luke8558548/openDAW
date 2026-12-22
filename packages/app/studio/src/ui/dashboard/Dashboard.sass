@@ -37,9 +37,28 @@ component
       font-size: clamp(0.625rem, min(2.25vw, calc(1rem + (100dvh - 850px) * 0.05)), 1rem)
 
       > .hero
+        position: relative
         display: flex
         flex-direction: column
         align-items: center
+        padding: 0 4.5em
+
+        &::before, &::after
+          content: ""
+          position: absolute
+          top: 50%
+          width: 2.6em
+          height: 2.6em
+          margin-top: -1.3em
+          border-radius: 50%
+          border: 2px solid hsla(42, 35%, 75%, 0.28)
+          background: radial-gradient(circle, transparent 0 18%, hsla(42, 35%, 75%, 0.16) 19% 24%, transparent 25% 58%, hsla(42, 35%, 75%, 0.12) 59% 64%, transparent 65%)
+
+        &::before
+          left: 0.4em
+
+        &::after
+          right: 0.4em
 
         > h1
           color: white
@@ -52,7 +71,7 @@ component
           margin-top: 0.15em
           font-size: 1.05em
           font-weight: 550
-          color: hsl(140, 45%, 78%)
+          color: hsl(80, 28%, 78%)
 
     > .main
       flex: 1 0 auto

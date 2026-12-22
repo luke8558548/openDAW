@@ -763,3 +763,11 @@ paths /tmp/pass67-paths.txt, then verify Actions + live marker
   immediately, samples stream in behind; 4-bar cycle on, Capture
   listening, autosave. Notice says play now / Keep that.
 Tests: TabletBehaviour 44/44; tsc clean in touched files.
+
+## Pass 69 Forest Studio + Warm Analog, subtler (2026-12-22 night)
+- Luke direction: mix Forest Studio + Warm Analog, both toned down,
+  tape idea loved - subtle tape machine touches.
+- Greens desaturated (accent/menu/cards), warm cream + amber added:
+  cream play pills, amber header pinstripe (tape edge), warm amber LCD
+  digits with softer glow, cream meta text.
+- Start screen: two faint tape-reel rings either side of the title.
