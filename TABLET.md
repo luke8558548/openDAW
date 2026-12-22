@@ -883,3 +883,17 @@ with nothing selected stays open, double-Add guarded, Sample waits for load
 and stops on Add/close, opens clean on Start here. Mix/Sound audit fixes +
 MixSoundBehaviour tests. Tests: targeted 90/90, full suite 665 passed
 (3 files fail loading unbuilt studio-scripting, pre-existing).
+
+Pass 82 (2026-12-23, Luke approved ranked usability/look list): one-thumb
+transport pill (Record/Play primary green/Stop recedes, Capture Keep that
+always bottom-right and widest with Play), track headers icon+colour+name+
+M/S/arm only on touch (volume/pan/meter live in Mix; fixed colour-stripe CSS
+that was nested under the wrong selector and never applied), regions
+saturated (44% fill, solid label strip, 13px name on touch), play surface
+purple filling bottom half (50dvh keys, purple pads), desk knobs 3rem with
+shadow, one primary action per destination, glyph icons everywhere (emoji
+instrument icons replaced in headers/mixer/plugin window), empty states teach
+("tap Play, then play the keys. Keep that saves it."). Tests:
+TabletBehaviour 57/57 + MixSound 9/9 + TrackColours 2/2; tsc clean in
+touched files (pre-existing unbuilt-module errors elsewhere); sass blocks
+compile. Touch feel/look closeness = Luke verdict.

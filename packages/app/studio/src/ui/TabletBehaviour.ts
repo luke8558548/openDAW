@@ -269,19 +269,39 @@ export namespace TabletBehaviour {
         return {tone: 0.25 - 0.55 * a, body: 0.1 + 0.5 * a,
             space: 0.25 + 0.35 * a, warmth: 0.15 + 0.65 * a}
     }
+    // Pass 82: clean glyph icons everywhere, never emoji (reference look)
     export const instrumentIcon = (label: string): string => {
         const text = label.toLowerCase()
-        if (/output|master/.test(text)) {return "🔊"}
-        if (/vocal|voice|choir|mic/.test(text)) {return "🎤"}
-        if (/drum|kit|808|perc/.test(text)) {return "🥁"}
-        if (/piano|grand|keys|organ|rhodes|steinway|salamander/.test(text)) {return "🎹"}
-        if (/bass/.test(text)) {return "🎸"}
-        if (/guitar/.test(text)) {return "🎸"}
-        if (/string|violin|cello|viola/.test(text)) {return "🎻"}
-        if (/brass|trumpet|horn/.test(text)) {return "🎺"}
-        if (/pad|synth|surge|ob-x|bus|aux|reverb|delay|echo/.test(text)) {return "🎛️"}
+        if (/output|master/.test(text)) {return "◉"}
+        if (/vocal|voice|choir|mic/.test(text)) {return "◎"}
+        if (/drum|kit|808|perc/.test(text)) {return "⊞"}
+        if (/piano|grand|keys|organ|rhodes|steinway|salamander/.test(text)) {return "♬"}
+        if (/bass/.test(text)) {return "𝄢"}
+        if (/guitar/.test(text)) {return "♯"}
+        if (/string|violin|cello|viola/.test(text)) {return "∿"}
+        if (/brass|trumpet|horn/.test(text)) {return "▷"}
+        if (/pad|synth|surge|ob-x|bus|aux|reverb|delay|echo/.test(text)) {return "◐"}
         return "♪"
     }
+    // Pass 82 usability/look ranked list, as testable decisions
+    export const TransportOrder = ["record", "play", "stop"] as const
+    export const CaptureHome = "bottom-right" as const
+    export const regionLabelFontSize = (coarse: boolean): number => coarse ? 13 : 9
+    export const regionFillAlpha = (coarse: boolean, selected: boolean): number =>
+        coarse ? (selected ? 0.58 : 0.44) : (selected ? 0.32 : 0.24)
+    export const playSurfaceHeightVh = 50
+    export const primaryActionFor = (destination: string): string => ({
+        tracks: "Play", play: "Play the keys", editor: "Tap to add a note",
+        mixer: "Drag a fader", sound: "Open instrument", library: "Add",
+        capture: "Keep that"
+    } as Record<string, string>)[destination] ?? "Play"
+    export const emptyStateHint = (context: string): string => ({
+        tracks: "No regions yet — tap Play, then play the keys. Keep that saves it.",
+        editor: "No notes yet — tap the grid to add one, drag to move it.",
+        library: "Tap an instrument to select it, then Add to load it.",
+        mixer: "No tracks yet — add an instrument from Library first.",
+        sound: "Select a track, then open its instrument here."
+    } as Record<string, string>)[context] ?? "Tap Play to start."
     // Desk-knob centre detent for bipolar controls (Tone/Body/Pan)
     export const snapCentre = (value: number): number => Math.abs(value) < 0.04 ? 0 : value
     export type ChordFilter = "all" | "major" | "minor"

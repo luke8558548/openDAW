@@ -21,6 +21,7 @@ import {AnyDragData} from "@/ui/AnyDragData"
 import {createHoverEditSwitch, isDeviceDrag} from "./HoverEditSwitch"
 import {SpotlightCreate} from "@/ui/spotlight/SpotlightCreate"
 import {TrackColours} from "@/ui/timeline/TrackColours"
+import {TabletBehaviour} from "@/ui/TabletBehaviour"
 
 type Construct = {
     lifecycle: Lifecycle
@@ -54,8 +55,7 @@ export const AudioUnitTrackHeader = ({lifecycle, service, trackManager, trackBox
                 const index = Math.max(0, units.indexOf(audioUnitBoxAdapter))
                 colourStripe.style.background = TrackColours.cssForIndex(index)
                 colourStripe.parentElement?.style.setProperty("background", TrackColours.tintForIndex(index))
-                colourStripe.textContent = /piano|keys|grand/.test(name) ? "♪" : /drum|kit|beat/.test(name) ? "●"
-                    : /bass/.test(name) ? "𝄢" : /guitar/.test(name) ? "♫" : /vocal|voice|mic/.test(name) ? "◉" : "♩"
+                colourStripe.textContent = TabletBehaviour.instrumentIcon(name)
             }
         }))
     )

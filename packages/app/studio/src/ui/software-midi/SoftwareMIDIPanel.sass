@@ -291,3 +291,20 @@ component
       transition: none
       &.active
         transform: none
+
+@media (pointer: coarse)
+  // Pass 82: play surface fills the bottom half, purple like the reference
+  component
+    left: 0.5rem
+    right: 0.5rem
+    bottom: 5.6rem
+    max-height: 58dvh
+    background-image: linear-gradient(hsl(275, 38%, 24%), hsl(275, 42%, 13%))
+    border: 1px solid hsla(275, 55%, 62%, 0.45)
+    > div.piano-row > div.piano-section div.piano svg
+      height: min(50dvh, 460px)
+    > div.drum-section div.drum-pads .drum-pad
+      background: linear-gradient(hsl(275, 42%, 34%), hsl(275, 45%, 20%))
+      border-color: hsla(275, 60%, 70%, 0.4)
+      &.active
+        background: linear-gradient(hsl(36, 90%, 52%), hsl(28, 85%, 40%))

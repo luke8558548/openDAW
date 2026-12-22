@@ -454,8 +454,8 @@ describe("pass 72 findability", () => {
 
 describe("pass 73", () => {
     it("instrument icons, chord filter, mic macros", () => {
-        expect(TabletBehaviour.instrumentIcon("Big Rusty Drums")).toBe("🥁")
-        expect(TabletBehaviour.instrumentIcon("Salamander Grand Piano")).toBe("🎹")
+        expect(TabletBehaviour.instrumentIcon("Big Rusty Drums")).toBe("⊞")
+        expect(TabletBehaviour.instrumentIcon("Salamander Grand Piano")).toBe("♬")
         expect(TabletBehaviour.chordVisible("all", "Am")).toBe(true)
         expect(TabletBehaviour.chordVisible("major", "Am")).toBe(false)
         expect(TabletBehaviour.chordVisible("minor", "Am")).toBe(true)
@@ -475,12 +475,12 @@ describe("pitch bend (pass 78)", () => {
 
 describe("mix/sound desk audit", () => {
     it("strip icons name the part, not a generic synth", () => {
-        expect(TabletBehaviour.instrumentIcon("Lead Vocal")).toBe("🎤")
-        expect(TabletBehaviour.instrumentIcon("Choir Pad")).toBe("🎤")
-        expect(TabletBehaviour.instrumentIcon("String Section")).toBe("🎻")
-        expect(TabletBehaviour.instrumentIcon("Hammond Organ")).toBe("🎹")
-        expect(TabletBehaviour.instrumentIcon("Output")).toBe("🔊")
-        expect(TabletBehaviour.instrumentIcon("Reverb Bus")).toBe("🎛️")
+        expect(TabletBehaviour.instrumentIcon("Lead Vocal")).toBe("◎")
+        expect(TabletBehaviour.instrumentIcon("Choir Pad")).toBe("◎")
+        expect(TabletBehaviour.instrumentIcon("String Section")).toBe("∿")
+        expect(TabletBehaviour.instrumentIcon("Hammond Organ")).toBe("♬")
+        expect(TabletBehaviour.instrumentIcon("Output")).toBe("◉")
+        expect(TabletBehaviour.instrumentIcon("Reverb Bus")).toBe("◐")
         expect(TabletBehaviour.instrumentIcon("Verse")).toBe("♪")
     })
     it("bipolar macros detent at centre like a desk knob", () => {
@@ -513,5 +513,19 @@ describe("mix/sound desk audit", () => {
         expect(TabletBehaviour.libraryApproveAction(true, false)).toBe("approve")
         expect(TabletBehaviour.libraryApproveAction(true, true)).toBe("wait")
         expect(TabletBehaviour.libraryApproveAction(false, true)).toBe("wait")
+    })
+    it("pass 82 usability: glyphs, saturated regions, one primary, teaching empties", () => {
+        expect(TabletBehaviour.TransportOrder).toEqual(["record", "play", "stop"])
+        expect(TabletBehaviour.CaptureHome).toBe("bottom-right")
+        expect(TabletBehaviour.regionLabelFontSize(true)).toBeGreaterThan(TabletBehaviour.regionLabelFontSize(false))
+        expect(TabletBehaviour.regionFillAlpha(true, false)).toBeGreaterThan(TabletBehaviour.regionFillAlpha(false, false))
+        expect(TabletBehaviour.playSurfaceHeightVh).toBe(50)
+        expect(TabletBehaviour.primaryActionFor("capture")).toBe("Keep that")
+        expect(TabletBehaviour.primaryActionFor("library")).toBe("Add")
+        expect(TabletBehaviour.emptyStateHint("tracks")).toContain("Keep that")
+        expect(TabletBehaviour.emptyStateHint("editor")).toContain("tap the grid")
+        const glyphs = ["Drums", "Piano", "Bass", "Vocal", "Output", "Pad"].map(TabletBehaviour.instrumentIcon)
+        expect(new Set(glyphs).size).toBe(glyphs.length)
+        glyphs.forEach(glyph => expect(glyph.codePointAt(0)).toBeLessThan(0x1F000))
     })
 })

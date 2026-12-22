@@ -275,7 +275,7 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             picture.append(picTitle)
             const visual = document.createElement("div")
             if (isDrums) {
-                visual.textContent = "🥁  Kick · Snare · Hats · Toms · Crash · Ride"
+                visual.textContent = "⊞  Kick · Snare · Hats · Toms · Crash · Ride"
                 visual.style.cssText = "font-size:22px;padding:26px;border-radius:50%/42%;background:radial-gradient(circle at 50% 42%,hsl(42,45%,72%) 0 18%,hsl(35,30%,26%) 19% 55%,hsl(140,24%,18%) 56%);border:3px solid hsl(42,45%,62%)"
             } else if (isBass) {
                 visual.textContent = "◉ Cutoff    ◉ Resonance    ◉ Glide    ◉ Drive"

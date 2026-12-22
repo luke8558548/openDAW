@@ -275,3 +275,15 @@ component
     background: linear-gradient(hsl(240, 7%, 22%), hsl(240, 8%, 15%))
     &.active
       background: linear-gradient(hsl(145, 48%, 36%), hsl(145, 52%, 26%))
+
+component
+  // Pass 82: one primary per bar - Play widest, Keep that always far right
+  > nav.bar > button
+    &[data-key="play"]
+      flex: 1.35 0 0
+    &[data-key="capture"]
+      flex: 1.25 0 0
+      font-weight: 750
+      box-shadow: 0 0 0 1px hsla(36, 85%, 62%, 0.5) inset
+    &[data-key="library"], &[data-key="editor"]
+      opacity: 0.92

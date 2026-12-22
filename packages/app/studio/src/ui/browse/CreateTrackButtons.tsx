@@ -9,6 +9,7 @@ import {Button} from "@/ui/components/Button"
 import {Icon} from "@/ui/components/Icon"
 import {SpotlightCreate} from "@/ui/spotlight/SpotlightCreate"
 import {DeviceDialog} from "@/ui/browse/DeviceDialog"
+import {TabletBehaviour} from "@/ui/TabletBehaviour"
 
 const className = Html.adoptStyleSheet(css, "CreateTrackButtons")
 
@@ -26,6 +27,7 @@ export namespace CreateTrack {
 
 export const CreateTrackButtons = ({lifecycle, service}: { lifecycle: Lifecycle, service: StudioService }): HTMLElement => (
     <div className={className}>
+        <span className="empty-teach">{TabletBehaviour.emptyStateHint("tracks")}</span>
         <Button lifecycle={lifecycle}
                 onClick={() => CreateTrack.instrument(service)}
                 appearance={{color: Colors.green, cursor: "pointer"}}>

@@ -589,3 +589,63 @@ input[type="range"]
   .piano-section, .drum-section, .chord-section, .fret-section, .sketch-section
     background-image: linear-gradient(hsl(265, 28%, 20%), hsl(265, 30%, 12%))
     border-top: 1px solid hsl(265, 45%, 42%)
+
+@media (pointer: coarse)
+  // Pass 82 ranked usability/look: one-thumb transport, one primary action.
+  // Record/Play/Stop always in this order in one pill; Capture Keep that
+  // always bottom-right of the view bar. Play is the primary, Stop recedes.
+  \:root
+    --timeline-header-width: 18rem
+  [data-transport]
+    background: linear-gradient(hsl(240, 8%, 20%), hsl(240, 9%, 12%))
+    border: 1px solid rgba(white, 0.14)
+    border-radius: 999px
+    padding: 0.25rem 0.4rem
+    box-shadow: 0 0.35rem 1rem rgba(black, 0.45), 0 1px 0 rgba(white, 0.12) inset
+    .record-button, .play-button
+      min-height: 3.4rem
+      min-width: 3.4rem
+      border-radius: 999px
+      font-size: 1.05em
+      font-weight: 700
+    .play-button
+      min-width: 5.2rem
+      background: linear-gradient(hsl(95, 62%, 42%), hsl(110, 58%, 30%))
+      color: white
+      &.active
+        background: linear-gradient(hsl(36, 85%, 48%), hsl(28, 80%, 36%))
+    .record-button
+      box-shadow: 0 0 0 2px hsla(0, 80%, 60%, 0.55)
+    .stop-button
+      min-height: 2.6rem
+      min-width: 2.6rem
+      opacity: 0.72
+      border-radius: 999px
+    .record-toggle
+      opacity: 0.85
+  // Track headers: icon + colour + name + M/S/arm, nothing else on touch.
+  // Volume/pan live in Mix; the peak meter and menu recede.
+  [data-track-controls]
+    > header
+      > div.channel-mix
+        display: none
+      > div.channel-isolation, > div.channel-capture
+        button, [role="button"], label
+          min-height: 3rem
+          min-width: 3rem
+          font-size: 1.05em
+          font-weight: 700
+    > :not(header)
+      display: none
+  .is-primary
+    > div.labels
+      > h5.device-name
+        display: none
+      > h5.control-label
+        padding-left: 0
+        margin-top: 0
+        font-size: 1.05rem
+        font-weight: 700
+        color: hsl(42, 35%, 92%) !important
+    > div.icon-container > svg
+      font-size: 1.7em

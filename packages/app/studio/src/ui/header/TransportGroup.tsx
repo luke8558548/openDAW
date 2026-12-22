@@ -110,7 +110,7 @@ export const TransportGroup = ({lifecycle, service}: Construct) => {
                     })
                 }}><Icon symbol={IconSymbol.Record}/>{coarsePointer && <span className="record-label">Record</span>}</Button>)
     const playButton: HTMLElement = (
-        <Button lifecycle={lifecycle}
+        <Button lifecycle={lifecycle} className="play-button"
                 appearance={{
                     color: Colors.shadow,
                     activeColor: Colors.green,
@@ -133,7 +133,7 @@ export const TransportGroup = ({lifecycle, service}: Construct) => {
         refreshRecordState()
     }
     const stopButton: HTMLElement = (
-        <Button lifecycle={lifecycle}
+        <Button lifecycle={lifecycle} className="stop-button"
                 onClick={() => {engine.stop(true)}}
                 appearance={{
                     color: Colors.shadow,
