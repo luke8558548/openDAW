@@ -904,7 +904,12 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         if (followState.on) {
             followState.on = false
             window.clearInterval(followState.timer)
-            notify("Follow off - loop stays where it is, you are driving again.")
+            if (service.hasProfile) {
+                service.project.editing.modify(() =>
+                    service.project.timelineBoxAdapter.markerTrack.events.asArray()
+                        .forEach(marker => marker.box.plays.setValue(1)))
+            }
+            notify("Follow off - sections play once each again, you are driving.")
             return
         }
         const sections = followSections()
@@ -915,10 +920,23 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         followState.on = true
         const at = service.project.engine.position.getValue()
         const index = Math.max(0, sections.findLastIndex(section => section.from <= at))
-        setFollowLoop(index)
+        // Native engine repeats: marker plays is sample-accurate, no watcher
+        // needed for next/repeat. Stop still needs the position watcher.
+        const markers = service.project.timelineBoxAdapter.markerTrack.events.asArray()
+            .toSorted((left, right) => left.position - right.position)
+        service.project.editing.modify(() => markers.forEach((marker, markerIndex) =>
+            marker.box.plays.setValue(followState.action === "repeat" && markerIndex === index
+                ? 0 : followState.repeats)))
+        followState.section = index
+        followState.loops = 0
+        notify(followState.action === "repeat"
+            ? `Follow: "${sections[index].label}" repeats until you tap Follow sections again.`
+            : `Follow: each section plays x${followState.repeats}, then ${followState.action === "stop" ? "stops at the end" : "moves to the next section"} - hands-free.`)
         window.clearInterval(followState.timer)
-        followState.timer = window.setInterval(followTick, 250)
-        lifecycle.own({terminate: () => window.clearInterval(followState.timer)})
+        if (followState.action === "stop") {
+            followState.timer = window.setInterval(followTick, 250)
+            lifecycle.own({terminate: () => window.clearInterval(followState.timer)})
+        }
     }
     const cycleFollowSetting = (): void => {
         if (followState.repeats < 4) {followState.repeats++}
@@ -933,7 +951,15 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     }
     const saveTrackPreset = (): void => {
         const unit = selectedUnits().at(0)
-        if (!isDefined(unit)) {notify("Select a track first, then Save track preset keeps its sound settings."); return}
+        if (!isDefined(unit)) {notify("Select a track first, then Save track preset keeps its whole sound."); return}
+        const inputBox = unit.input.pointerHub.incoming().at(0)?.box
+        if (isDefined(inputBox)) {
+            // Whole sound: instrument + effects + level/pan as a rack preset
+            service.presets.saveAsRackPreset(UUID.toString(inputBox.address.uuid), [])
+                .then(() => notify("Track sound saved as a rack preset - recall it from Tools > Track presets or Library, in any song."))
+                .catch(() => notify("Could not save that track sound - try again."))
+            return
+        }
         const adapter = service.project.rootBoxAdapter.audioUnits.adapters()
             .find(candidate => candidate.box === unit)
         const label = adapter?.label ?? "My sound"
@@ -944,8 +970,18 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         notify(`Track preset "${preset.name}" saved - recall it any time from Tools > Track presets.`)
     }
     const showTrackPresets = (): void => {
-        const {card} = overlayCard("Track presets - tap to apply to the selected track")
-        if (presetState.presets.length === 0) {
+        const {card} = overlayCard("Track presets - tap a saved sound to load it as a new track")
+        const racks = service.hasProfile
+            ? service.presets.presets().filter(entry => entry.category === "audio-unit" && entry.source === "user")
+            : []
+        racks.forEach(entry => {
+            card.append(cardButton(`★ ${entry.name} · whole track sound`, () => {
+                service.presets.activatePreset(entry)
+                    .then(() => notify(`"${entry.name}" loaded as a new track - instrument, effects and level included.`))
+                    .catch(() => notify("Could not load that track sound."))
+            }))
+        })
+        if (presetState.presets.length === 0 && racks.length === 0) {
             const hint = document.createElement("p")
             hint.textContent = "None saved yet. Dial in a track you love (Sunday Piano), select it, Tools > Save track preset."
             card.append(hint)

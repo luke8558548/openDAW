@@ -685,3 +685,13 @@ Write steps, play; star a Library sound, reopen Library (on top);
 Big buttons layout swap; Follow with Verse/Chorus markers x2;
 Save/recall a track preset; One-sample pad from a piano chord, play keys;
 Undo history jump back two steps.
+
+## Pass 63 review-make-better (2026-12-22)
+- Track presets are now real whole-sound rack presets (instrument +
+  effects + level/pan via PresetService.saveAsRackPreset), recalled as a
+  new track from Tools > Track presets or Library, any song. Local
+  level/pan presets remain as fallback for tracks without an instrument.
+- Follow uses the engine's native marker repeats (sample-accurate)
+  instead of a UI loop watcher; stop-at-end still watches position.
+  Follow off resets sections to play once.
+- Library favourites/recent keyed by stable entry key, not name.

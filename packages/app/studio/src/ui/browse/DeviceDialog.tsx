@@ -438,7 +438,7 @@ export namespace DeviceDialog {
                     {coarsePointer && category === "instrument" && (
                         <button className="favourite-button" aria-label="Favourite" onclick={(event: MouseEvent) => {
                             event.stopPropagation()
-                            favourites.value = [...TabletBehaviour.toggleFavourite(favourites.value, entry.name)]
+                            favourites.value = [...TabletBehaviour.toggleFavourite(favourites.value, entry.key)]
                             localStorage.setItem("tablet-favourites", JSON.stringify(favourites.value))
                             refreshStars()
                             render()
@@ -461,7 +461,7 @@ export namespace DeviceDialog {
             })
             elements.set(entry.key, element)
             const star = element.querySelector<HTMLButtonElement>(".favourite-button")
-            if (star !== null) {stars.set(entry.name, star); refreshStars()}
+            if (star !== null) {stars.set(entry.key, star); refreshStars()}
             renderBrief(entry)
             return element
         }
@@ -503,8 +503,8 @@ export namespace DeviceDialog {
                         ? heroOf(entry).length > 0
                         : DeviceTags.accepts(tagName.getValue(), entry.tags)))
                 .toSorted((left, right) => {
-                        const rank = (entry: DeviceEntry): number => favourites.value.includes(entry.name) ? 0
-                            : recent.value.includes(entry.name) ? 1 : 2
+                        const rank = (entry: DeviceEntry): number => favourites.value.includes(entry.key) ? 0
+                            : recent.value.includes(entry.key) ? 1 : 2
                         return rank(left) - rank(right)
                             || (query.length > 0 ? byRelevance(query)(left, right)
                                 : coarsePointer ? byTouchRank(left, right) : 0)
@@ -574,7 +574,7 @@ export namespace DeviceDialog {
                 await pick(entry)
             }
             if (entry !== null) {
-                recent.value = [...TabletBehaviour.pushRecent(recent.value, entry.name)]
+                recent.value = [...TabletBehaviour.pushRecent(recent.value, entry.key)]
                 localStorage.setItem("tablet-recent-sounds", JSON.stringify(recent.value))
             }
             await audition.approve()
