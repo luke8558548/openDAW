@@ -46,7 +46,8 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
     const summary: HTMLElement = <span className="summary"/>
     const resetButton: HTMLButtonElement = <button className="reset">Reset</button>
     const makeMacro = (key: MacroKey, label: string, hint: string, min: number, max: number): Macro => {
-        const input: HTMLInputElement = <input type="range" min={String(min)} max={String(max)} step="any"/>
+        const input: HTMLInputElement = <input type="range" min={String(min)} max={String(max)} step="any"
+                                               aria-label={`${label} - ${hint}`}/>
         const value: HTMLElement = <span className="value"/>
         return {key, label, hint, min, max, input, value}
     }
@@ -114,12 +115,12 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             </div>
             <div className="region">
                 <span className="name">Sound — start here</span>
-                <span className="region-summary">One tap sets EQ, compression, saturation, echo and reverb for the part. Sliders above still adjust it after.</span>
+                <span className="region-summary">One tap sets EQ, compression, saturation, echo and reverb for the part. The sliders below still adjust it after.</span>
                 <select className="strip-menu" aria-label="Choose studio channel strip" onchange={(event: Event) => {const s = event.currentTarget as HTMLSelectElement; const b = stripButtons.find(x => x.dataset.strip === s.value); b?.click(); s.selectedIndex = 0}}><option value="">Choose a strip…</option>{stripButtons.map(b => <option value={b.dataset.strip}>{b.textContent}</option>)}</select><div style={{display: "none"}}>{stripButtons}</div>
             </div>
             <div className="region" data-morph-perf/>
             {eqSection}
-            <div className="region"><span className="name">Fine tune</span><span className="region-summary">Only if you want it - the sliders above are enough for most songs.</span></div>
+            <div className="region"><span className="name">Fine tune</span><span className="region-summary">Only if you want it - a strip above is enough for most songs.</span></div>
             <div className="grid">
                 {macros.map(macro => (
                     <label className="macro">
@@ -260,8 +261,21 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
     eqSvg.addEventListener("pointerdown", event => {
         const target = event.target as Element
         const band = target.getAttribute("data-band")
-        if (band === null) {return}
-        eqDrag = parseInt(band)
+        if (band !== null) {
+            eqDrag = parseInt(band)
+        } else {
+            const rect = eqSvg.getBoundingClientRect()
+            const x = (event.clientX - rect.left) / rect.width * 320
+            const eq = eqBox(false)
+            let nearest = 0
+            let nearestDistance = Number.POSITIVE_INFINITY
+            eqBands.forEach((entry, index) => {
+                const freq = isDefined(eq) ? eq[entry.key].frequency.getValue() : entry.freq
+                const distance = Math.abs(freqToX(freq) - x)
+                if (distance < nearestDistance) {nearestDistance = distance; nearest = index}
+            })
+            eqDrag = nearest
+        }
         eqState.selected = eqDrag
         context()?.project.editing.mark()
         eqSvg.setPointerCapture(event.pointerId)
@@ -442,7 +456,11 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         current.project.editing.modify(action)
     }
 
-    // Pass 60: Morph slider (Intimate <-> Big) + momentary performance FX
+    // Morph/wood positions belong to a track: restore them on switch so
+    // the first drag does not jump the new track to the old track's shape.
+    const morphWood: {key: string, morph: number, wood: number,
+        morphInput?: HTMLInputElement, woodInput?: HTMLInputElement} =
+        {key: "", morph: 0, wood: 0.5}
     const morphSection = element.querySelector<HTMLElement>("[data-morph-perf]")
     if (isDefined(morphSection)) {
         const heading = document.createElement("span")
@@ -455,7 +473,9 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         morph.style.cssText = "width:100%;min-height:3rem"
         morph.setAttribute("aria-label", "Morph Intimate to Big")
         morph.addEventListener("pointerdown", () => {context()?.project.editing.mark()})
+        morphWood.morphInput = morph
         morph.addEventListener("input", () => {
+            morphWood.morph = morph.valueAsNumber
             applyMacros(TabletBehaviour.morphMacros(morph.valueAsNumber), false)
             refresh()
         })
@@ -544,14 +564,16 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         wood.style.cssText = "width:100%;min-height:3rem"
         wood.setAttribute("aria-label", "Piano wood cleaner to woody")
         wood.addEventListener("pointerdown", () => {context()?.project.editing.mark()})
+        morphWood.woodInput = wood
         wood.addEventListener("input", () => {
+            morphWood.wood = wood.valueAsNumber
             applyMacros(TabletBehaviour.pianoWoodMacros(wood.valueAsNumber), false); refresh()})
         wood.addEventListener("change", markUndoStep)
         const woodRow = document.createElement("div"); woodRow.className = "region-buttons"
         ;[["Cleaner", 0], ["Natural wood", 0.5], ["More wood", 1]].forEach(([label, value]) => {
             const button = document.createElement("button")
             button.className = "region-button"; button.textContent = String(label)
-            button.onclick = () => {wood.value = String(value)
+            button.onclick = () => {wood.value = String(value); morphWood.wood = Number(value)
                 applyMacros(TabletBehaviour.pianoWoodMacros(Number(value)), true); refresh()
                 RuntimeNotifier.notify({icon: "Info", message: `Piano wood: ${label}. One Undo restores.`})}
             woodRow.append(button)
@@ -571,6 +593,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
     }
     const onMic = (event: Event): void => {
         const detail = (event as CustomEvent<{label: string, mic: string}>).detail
+        if (!isDefined(detail)) {return}
         applyMacros(TabletBehaviour.micMacros(detail.mic), true); refresh()
         RuntimeNotifier.notify({icon: "Info", message: `Mic: ${detail.mic} - room and body set. One Undo restores.`})
     }
@@ -654,6 +677,14 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         element.classList.toggle("hidden", !isDefined(current))
         if (!isDefined(current)) {return}
         const adapter = current.host.audioUnitBoxAdapter()
+        const trackKey = adapter.box.address.toString()
+        if (morphWood.key !== trackKey) {
+            morphWood.key = trackKey
+            morphWood.morph = 0
+            morphWood.wood = 0.5
+            if (isDefined(morphWood.morphInput)) {morphWood.morphInput.valueAsNumber = 0}
+            if (isDefined(morphWood.woodInput)) {morphWood.woodInput.valueAsNumber = 0.5}
+        }
         const name = adapter.label.length > 0 ? adapter.label : "Track"
         const volume = readMacro("volume")
         const pan = readMacro("pan")
@@ -703,7 +734,10 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         watch(adapter.box.volume)
         watch(adapter.box.panning)
         boxes.forEach(box => {
-            if (box instanceof RevampDeviceBox) {watch(box.highShelf.gain); watch(box.enabled)}
+            if (box instanceof RevampDeviceBox) {
+                watch(box.highShelf.gain); watch(box.lowShelf.gain); watch(box.enabled)
+            }
+            if (box instanceof WaveshaperDeviceBox) {watch(box.inputGain); watch(box.enabled)}
             if (box instanceof ReverbDeviceBox) {watch(box.wet); watch(box.enabled)}
             if (box instanceof DelayDeviceBox) {watch(box.wet); watch(box.enabled)}
             if (box instanceof CompressorDeviceBox) {watch(box.ratio); watch(box.enabled)}
@@ -722,6 +756,9 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
             }),
             Events.subscribe(macro.input, "input", () => {
                 active.key = macro.key
+                if (macro.min < 0 && macro.key !== "volume") {
+                    macro.input.valueAsNumber = TabletBehaviour.snapCentre(macro.input.valueAsNumber)
+                }
                 applyMacro(macro.key, macro.input.valueAsNumber, true, false)
                 macro.value.textContent = formatValue(macro, macro.input.valueAsNumber)
                 refresh()

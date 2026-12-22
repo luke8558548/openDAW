@@ -96,6 +96,7 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
             <Checkbox lifecycle={lifecycle}
                       model={muteModel}
                       className="mute"
+                      onInit={element => {element.title = "Mute"; element.setAttribute("aria-label", "Mute")}}
                       appearance={{color: Colors.shadow, activeColor: Colors.orange, framed: true}}>
                 <Icon symbol={IconSymbol.Mute}/>
             </Checkbox>
@@ -106,8 +107,12 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
                            tracks={tracks} parameter={solo}>
             <Checkbox lifecycle={lifecycle}
                       model={exclusiveSolo.model}
-                      onInit={exclusiveSolo.onInit}
                       className="solo"
+                      onInit={element => {
+                          exclusiveSolo.onInit(element)
+                          element.title = "Solo"
+                          element.setAttribute("aria-label", "Solo")
+                      }}
                       appearance={{color: Colors.shadow, activeColor: Colors.yellow, framed: true}}>
                 <Icon symbol={IconSymbol.Solo}/>
             </Checkbox>
@@ -172,17 +177,22 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
     )
     // Pass 49: Logic-style EQ visual at the top of every mixer strip.
     // Tap it to open the full graphic EQ in the Inspector.
-    const eqVisual: HTMLElement = <div className="mixer-eq" title="EQ - tap to open"/>
+    const eqVisual: HTMLElement = <div className="mixer-eq" title="EQ - tap to open" role="button"
+                                       tabIndex={0} aria-label="Open EQ"/>
     const drawEqVisual = (): void => {
         const chain = adapter.audioEffects
         const eq = chain.mapOr(effects => effects.adapters(), [])
-            .map(entry => entry.box).find(box => box instanceof RevampDeviceBox) as RevampDeviceBox | undefined
+            .map(entry => entry.box)
+            .find(box => box instanceof RevampDeviceBox && box.label.getValue() !== "Air EQ") as RevampDeviceBox | undefined
         const gains = eq !== undefined && eq.enabled.getValue()
             ? [eq.lowShelf.gain.getValue(), eq.lowBell.gain.getValue(), eq.midBell.gain.getValue(),
                eq.highBell.gain.getValue(), eq.highShelf.gain.getValue()]
             : [0, 0, 0, 0, 0]
         const points = gains.map((gain, index) =>
             `${8 + index * 21},${38 - Math.max(-12, Math.min(12, gain)) / 12 * 30}`).join(" ")
+        const signature = points + String(eq !== undefined)
+        if (eqVisual.dataset.signature === signature) {return}
+        eqVisual.dataset.signature = signature
         eqVisual.innerHTML = `<svg viewBox="0 0 100 84" style="width:100%;height:84px;display:block">` +
             `<rect width="100" height="84" rx="6" fill="hsl(140,20%,10%)"/>` +
             `<line x1="4" y1="38" x2="96" y2="38" stroke="rgba(255,255,255,0.25)"/>` +
@@ -192,9 +202,10 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
     drawEqVisual()
     const eqTimer = window.setInterval(drawEqVisual, 1200)
     lifecycle.own({terminate: () => window.clearInterval(eqTimer)})
-    eqVisual.addEventListener("click", () => {
+    const openEq = (): void => {
         let entry = adapter.audioEffects.mapOr(effects => effects.adapters(), [])
-            .find(candidate => candidate.box instanceof RevampDeviceBox)
+            .find(candidate => candidate.box instanceof RevampDeviceBox
+                && candidate.box.label.getValue() !== "Air EQ")
         if (entry === undefined) {
             // No EQ yet: create one labelled EQ so the tap always lands somewhere real
             project.editing.modify(() => {
@@ -203,7 +214,8 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
                 if (box instanceof RevampDeviceBox) {box.label.setValue("EQ")}
             })
             entry = adapter.audioEffects.mapOr(effects => effects.adapters(), [])
-                .find(candidate => candidate.box instanceof RevampDeviceBox)
+                .find(candidate => candidate.box instanceof RevampDeviceBox
+                    && candidate.box.label.getValue() !== "Air EQ")
             drawEqVisual()
         }
         project.userEditingManager.audioUnit.editIfDifferent(adapter.box.editing)
@@ -213,6 +225,10 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
             if (entry !== undefined) {DeviceNavigation.reveal(service, adapter, entry)}
             window.dispatchEvent(new Event("tablet-open-eq"))
         }, 90)
+    }
+    eqVisual.addEventListener("click", openEq)
+    eqVisual.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {event.preventDefault(); openEq()}
     })
     const element: HTMLElement = (
         <div className={classList + (isOutput ? " output-strip" : "")} data-drag>

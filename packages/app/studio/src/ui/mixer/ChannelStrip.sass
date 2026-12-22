@@ -11,7 +11,7 @@ component
   max-width: 74px
   display: grid
   grid-template-rows: subgrid
-  grid-row: span 10
+  grid-row: span 11
   justify-content: center
   background-color: colors.$BRIGHTENER
   padding: var(--unit-line-width, 0.125em) 0.5em 0.5em 0.5em
@@ -32,6 +32,9 @@ component
     height: var(--unit-line-width, 0.125em)
     border-radius: audio-unit.$LINE_RADIUS audio-unit.$LINE_RADIUS 0 0
     background-color: var(--unit-line-color)
+
+  > div.strip-symbol
+    display: none
 
   > div.icon-container
     position: relative
@@ -178,13 +181,11 @@ component
       line-height: 150%
     > div.twin-layout.mute-solo
       font-size: 0.85em
-
-  > div.strip-symbol
-    font-size: 1.9em
-    text-align: center
-    line-height: 1.15
-  &.output-strip
-    opacity: 0.72
-    transform: scale(0.94)
-    transform-origin: bottom center
-    filter: saturate(0.55)
+    > div.strip-symbol
+      display: block
+      font-size: 1.9em
+      text-align: center
+      line-height: 1.15
+    &.output-strip
+      opacity: 0.72
+      filter: saturate(0.55)

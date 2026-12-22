@@ -271,15 +271,19 @@ export namespace TabletBehaviour {
     }
     export const instrumentIcon = (label: string): string => {
         const text = label.toLowerCase()
+        if (/output|master/.test(text)) {return "🔊"}
+        if (/vocal|voice|choir|mic/.test(text)) {return "🎤"}
         if (/drum|kit|808|perc/.test(text)) {return "🥁"}
-        if (/piano|grand|keys|steinway|salamander/.test(text)) {return "🎹"}
+        if (/piano|grand|keys|organ|rhodes|steinway|salamander/.test(text)) {return "🎹"}
         if (/bass/.test(text)) {return "🎸"}
         if (/guitar/.test(text)) {return "🎸"}
-        if (/string|pad|synth|surge|ob-x/.test(text)) {return "🎛️"}
-        if (/vocal|voice|mic/.test(text)) {return "🎤"}
-        if (/output|master|bus/.test(text)) {return "🔊"}
+        if (/string|violin|cello|viola/.test(text)) {return "🎻"}
+        if (/brass|trumpet|horn/.test(text)) {return "🎺"}
+        if (/pad|synth|surge|ob-x|bus|aux|reverb|delay|echo/.test(text)) {return "🎛️"}
         return "♪"
     }
+    // Desk-knob centre detent for bipolar controls (Tone/Body/Pan)
+    export const snapCentre = (value: number): number => Math.abs(value) < 0.04 ? 0 : value
     export type ChordFilter = "all" | "major" | "minor"
     export const chordVisible = (filter: ChordFilter, chordName: string): boolean =>
         filter === "all" || (filter === "minor" ? /m(?!aj)/.test(chordName) : !/m(?!aj)/.test(chordName))
@@ -313,16 +317,20 @@ export namespace TabletBehaviour {
         readonly screen: string, readonly editorVisible: boolean,
         readonly inspectorVisible: boolean, readonly keyboardVisible: boolean,
         readonly lastKeyboardKey: string, readonly tunerOpen: boolean,
-        readonly takesOn: boolean, readonly captureAvailable: boolean
+        readonly takesOn: boolean, readonly captureAvailable: boolean,
+        readonly stepsOpen?: boolean, readonly morphOpen?: boolean
     }
+    export const validPlayMode = (value: string): string =>
+        (PlayModes as ReadonlyArray<string>).includes(value) ? value : "keyboard"
     export const bendCent = (value: number): number => Math.max(-1, Math.min(1, value)) * 200
     export const PrimaryDestinations = ["tracks", "play", "editor", "mixer", "sound", "library", "capture"] as const
     export const PlayModes = ["keyboard", "pads", "fretboard", "chords", "sketch", "steps"] as const
     export const SoundTools = ["inspector", "morph", "tuner"] as const
     export const viewBarActive = (state: ViewBarState): Readonly<Record<string, boolean>> => ({
-        play: state.keyboardVisible,
-        sound: state.inspectorVisible,
-        tracks: state.screen === "default" && !state.editorVisible && !state.inspectorVisible,
+        play: state.keyboardVisible || state.stepsOpen === true,
+        sound: state.inspectorVisible || state.tunerOpen || state.morphOpen === true,
+        tracks: state.screen === "default" && !state.editorVisible && !state.inspectorVisible
+            && !state.keyboardVisible && state.stepsOpen !== true,
         editor: state.editorVisible,
         inspector: state.inspectorVisible,
         mixer: state.screen === "mixer",
@@ -331,6 +339,8 @@ export namespace TabletBehaviour {
         fretboard: state.keyboardVisible && state.lastKeyboardKey === "fretboard",
         chords: state.keyboardVisible && state.lastKeyboardKey === "chords",
         sketch: state.keyboardVisible && state.lastKeyboardKey === "sketch",
+        steps: state.stepsOpen === true,
+        morph: state.morphOpen === true,
         tuner: state.tunerOpen,
         takes: state.takesOn,
         capture: state.captureAvailable

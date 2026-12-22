@@ -831,3 +831,19 @@ bend live via sampler/Neon tune override (not saved, centre restores).
 Reference skin closer: near-black neutral panels, saturated green active,
 purple play sub-bar; icons on 7 destinations (Tracks/Play/Edit/Mix/Sound/
 Library/Keep that). Tests TabletBehaviour 51/51, CaptureMidi 8/8.
+
+Pass 79 (2026-12-23 overnight, feature freeze - Tracks + Play audit vs dark-pro
+reference): Tracks and Play no longer highlight together; Steps/Morph/Tuner
+light their Play/Sound primaries; Play/Sound taps recover after the surface was
+closed from its own row (was a dead tap that only hid the row) and report
+aria-expanded; a stale saved play mode falls back to Keyboard instead of a
+dead Play button; primary order is now Tracks/Play/Edit/Mix/Sound/Library/
+Keep that as designed (Keep that was mid-bar); Tracks also slides the Tuner
+away. Clean glyph icons replace emoji (Mix/Keyboard/Pads/Fretboard/Chords/
+Sketch/Inspector/Morph); purple is Play-only (primary + mode row), Sound row
+is neutral dark with green active, Keep that lights amber; header/buttons/
+panels/view-bar chrome neutralised from green to near-black (coloured regions
+and green active states kept). Tests: TabletBehaviour 51/51 + TrackColours
+2/2; tsc clean in touched files (62 pre-existing elsewhere); view-bar sass
+compiles. Luke test: Play (purple, Tracks unlights), close Keyboard from its
+row, tap Play again (reopens); Sound likewise; Keep that at far right.

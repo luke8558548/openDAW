@@ -192,6 +192,14 @@ describe("pass 61 deep-test fixes + sampler-lite", () => {
         const playing = TabletBehaviour.viewBarActive({...base, keyboardVisible: true, lastKeyboardKey: "pads"})
         expect(playing.play).toBe(true); expect(playing.pads).toBe(true); expect(playing.sound).toBe(false)
         expect(TabletBehaviour.viewBarActive({...base, inspectorVisible: true}).sound).toBe(true)
+        const playingOnly = TabletBehaviour.viewBarActive({...base, keyboardVisible: true})
+        expect(playingOnly.play).toBe(true); expect(playingOnly.tracks).toBe(false)
+        const steps = TabletBehaviour.viewBarActive({...base, stepsOpen: true})
+        expect(steps.play).toBe(true); expect(steps.steps).toBe(true); expect(steps.tracks).toBe(false)
+        expect(TabletBehaviour.viewBarActive({...base, tunerOpen: true}).sound).toBe(true)
+        expect(TabletBehaviour.validPlayMode("pads")).toBe("pads")
+        expect(TabletBehaviour.validPlayMode("takes")).toBe("keyboard")
+        expect(TabletBehaviour.validPlayMode("")).toBe("keyboard")
     })
     it("tools list closes on choosing a tool, stays for steppers/navigation/more", () => {
         expect(TabletBehaviour.toolsListAction("✂ Chop to pads ×8")).toBe("close")
@@ -462,5 +470,33 @@ describe("pitch bend (pass 78)", () => {
         expect(TabletBehaviour.bendCent(1)).toBe(200)
         expect(TabletBehaviour.bendCent(-1)).toBe(-200)
         expect(TabletBehaviour.bendCent(2)).toBe(200)
+    })
+})
+
+describe("mix/sound desk audit", () => {
+    it("strip icons name the part, not a generic synth", () => {
+        expect(TabletBehaviour.instrumentIcon("Lead Vocal")).toBe("🎤")
+        expect(TabletBehaviour.instrumentIcon("Choir Pad")).toBe("🎤")
+        expect(TabletBehaviour.instrumentIcon("String Section")).toBe("🎻")
+        expect(TabletBehaviour.instrumentIcon("Hammond Organ")).toBe("🎹")
+        expect(TabletBehaviour.instrumentIcon("Output")).toBe("🔊")
+        expect(TabletBehaviour.instrumentIcon("Reverb Bus")).toBe("🎛️")
+        expect(TabletBehaviour.instrumentIcon("Verse")).toBe("♪")
+    })
+    it("bipolar macros detent at centre like a desk knob", () => {
+        expect(TabletBehaviour.snapCentre(0)).toBe(0)
+        expect(TabletBehaviour.snapCentre(0.039)).toBe(0)
+        expect(TabletBehaviour.snapCentre(-0.039)).toBe(0)
+        expect(TabletBehaviour.snapCentre(0.04)).toBe(0.04)
+        expect(TabletBehaviour.snapCentre(-1)).toBe(-1)
+    })
+    it("sound highlight needs a visible inspector, morph or tuner", () => {
+        const base = {screen: "default", editorVisible: false, inspectorVisible: false,
+            keyboardVisible: false, lastKeyboardKey: "keyboard", tunerOpen: false,
+            takesOn: false, captureAvailable: false}
+        expect(TabletBehaviour.viewBarActive(base).sound).toBe(false)
+        expect(TabletBehaviour.viewBarActive({...base, morphOpen: false}).morph).toBe(false)
+        expect(TabletBehaviour.viewBarActive({...base, screen: "mixer"}).mixer).toBe(true)
+        expect(TabletBehaviour.viewBarActive({...base, screen: "mixer"}).tracks).toBe(false)
     })
 })

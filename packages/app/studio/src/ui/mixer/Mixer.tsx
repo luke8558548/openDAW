@@ -40,7 +40,7 @@ export const Mixer = ({lifecycle, service}: Construct) => {
     const sectionHeader = (kind: "midi" | "audio", label: string): HTMLElement => {
         const collapsed = project.userEditingManager.viewStates.mixerEffectsCollapsed(kind)
         const toggle: HTMLElement = (
-            <div className="toggle">
+            <div className="toggle" role="button" tabIndex={0} aria-label={`Toggle ${label}`}>
                 <Icon symbol={IconSymbol.Dropdown}/>
                 <h5>{label}</h5>
             </div>
@@ -50,6 +50,13 @@ export const Mixer = ({lifecycle, service}: Construct) => {
                 event.stopPropagation()
                 project.editing.modify(() => collapsed.setValue(!collapsed.getValue()), false)
             }),
+            Events.subscribe(toggle, "keydown", (event: KeyboardEvent) => {
+                if (event.key !== "Enter" && event.key !== " ") {return}
+                event.preventDefault()
+                project.editing.modify(() => collapsed.setValue(!collapsed.getValue()), false)
+            }),
+            collapsed.catchupAndSubscribe(owner =>
+                toggle.setAttribute("aria-expanded", String(!owner.getValue()))),
             collapsed.catchupAndSubscribe(owner => toggle.classList.toggle("collapsed", owner.getValue())),
             TextTooltip.default(toggle, () => collapsed.getValue() ? `Expand ${label}` : `Collapse ${label}`)
         )
@@ -57,6 +64,8 @@ export const Mixer = ({lifecycle, service}: Construct) => {
     }
     const headers: HTMLElement = (
         <div className="headers">
+            <h5>Instrument</h5>
+            <h5>EQ</h5>
             <h5/>
             {sectionHeader("midi", "MIDI FX")}
             <h5>Input</h5>
@@ -65,7 +74,7 @@ export const Mixer = ({lifecycle, service}: Construct) => {
             <h5>Output</h5>
             <h5>Pan</h5>
             <h5>Volume</h5>
-            <h5>Exclude</h5>
+            <h5>Mute / Solo</h5>
         </div>
     )
     const channelStripContainer: HTMLElement = (
@@ -80,7 +89,7 @@ export const Mixer = ({lifecycle, service}: Construct) => {
     )
     const scrollModel = new ScrollModel()
     const element: HTMLElement = (
-        <div className={className} data-group-surface="mixer">
+        <div className={className} data-group-surface="mixer" data-mixer>
             {/*<TimelineNavigation lifecycle={lifecycle} service={service} />*/}
             {channelStripWrapper}
             <Scroller lifecycle={lifecycle} model={scrollModel} orientation={Orientation.horizontal} floating/>
@@ -129,7 +138,7 @@ export const Mixer = ({lifecycle, service}: Construct) => {
         masteringPanel.ifSome(panel => {
             const outputIndex = sorted.findIndex(({adapter}) => adapter.isOutput)
             panel.style.gridColumn = String(outputIndex + 3)
-            panel.style.gridRow = "2 / 11"
+            panel.style.gridRow = "2 / 13"
             channelStripContainer.appendChild(panel)
         })
         groupRails.update(layout.boundaries, unit => layout.hasMembers(unit))

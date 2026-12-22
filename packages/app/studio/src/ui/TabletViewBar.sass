@@ -254,3 +254,24 @@ component
     color: white
     &.active
       background: linear-gradient(hsl(275, 55%, 42%), hsl(275, 50%, 30%))
+
+component
+  > nav.bar > button
+    min-width: 0
+    white-space: nowrap
+    overflow: hidden
+    text-overflow: ellipsis
+    &[data-key="play"].active
+      background: linear-gradient(hsl(275, 55%, 44%), hsl(275, 50%, 30%))
+    &[data-key="capture"].active
+      background: linear-gradient(hsl(36, 85%, 48%), hsl(28, 80%, 36%))
+      color: white
+  > div.tablet-subbar > button
+    min-width: 0
+    white-space: nowrap
+    overflow: hidden
+    text-overflow: ellipsis
+  > div.sound-subbar > button
+    background: linear-gradient(hsl(240, 7%, 22%), hsl(240, 8%, 15%))
+    &.active
+      background: linear-gradient(hsl(145, 48%, 36%), hsl(145, 52%, 26%))

@@ -40,9 +40,11 @@ export const AuxSend = ({lifecycle, project, audioUnitAdapter, adapter}: Constru
     const {editing, midiLearning, userEditingManager} = project
     const {tracks} = audioUnitAdapter
     const symbol = lifecycle.own(new DefaultObservableValue(IconSymbol.Rectangle))
+    const targetName: HTMLElement = <span className="target-name">Send</span>
     const target: HTMLElement = (
         <div className="target">
             <IconCartridge lifecycle={lifecycle} symbol={symbol} style={{fontSize: "12px"}}/>
+            {targetName}
         </div>
     )
     lifecycle.own(adapter.catchupAndSubscribeBusChanges(adapter => {
@@ -50,10 +52,14 @@ export const AuxSend = ({lifecycle, project, audioUnitAdapter, adapter}: Constru
             none: () => {
                 target.style.color = Colors.red.toString()
                 symbol.setValue(IconSymbol.NoAudio)
+                targetName.textContent = "No target"
+                target.title = "Send has no target - tap to rewire"
             },
             some: (adapter) => {
                 busColor(adapter).ifSome(color => target.style.color = color.toString())
                 symbol.setValue(adapter.iconSymbol)
+                targetName.textContent = adapter.labelField.getValue()
+                target.title = `Send to ${adapter.labelField.getValue()} - tap for routing`
             }
         })
     }))
@@ -63,15 +69,15 @@ export const AuxSend = ({lifecycle, project, audioUnitAdapter, adapter}: Constru
                                tracks={tracks} parameter={adapter.sendPan}>
                 <RelativeUnitValueDragging lifecycle={lifecycle} editing={editing} parameter={adapter.sendPan}
                                            options={SnapCenter}>
-                    <Knob lifecycle={lifecycle} value={adapter.sendPan} anchor={0.5} color={Colors.green}
-                          design={TinyDesign}/>
+                    <span title="Send pan"><Knob lifecycle={lifecycle} value={adapter.sendPan} anchor={0.5} color={Colors.green}
+                          design={TinyDesign}/></span>
                 </RelativeUnitValueDragging>
             </AutomationControl>
             <AutomationControl lifecycle={lifecycle} editing={editing} midiLearning={midiLearning}
                                tracks={tracks} parameter={adapter.sendGain}>
                 <RelativeUnitValueDragging lifecycle={lifecycle} editing={editing} parameter={adapter.sendGain}>
-                    <Knob lifecycle={lifecycle} value={adapter.sendGain} anchor={0.0} color={Colors.yellow}
-                          design={TinyDesign}/>
+                    <span title="Send level"><Knob lifecycle={lifecycle} value={adapter.sendGain} anchor={0.0} color={Colors.yellow}
+                          design={TinyDesign}/></span>
                 </RelativeUnitValueDragging>
             </AutomationControl>
             <MenuButton root={MenuItem.root().setRuntimeChildrenProcedure(parent => parent

@@ -4,6 +4,7 @@ import css from "./Knob.sass?inline"
 import {Html, Svg} from "@opendaw/lib-dom"
 
 const className = Html.adoptStyleSheet(css, "knob")
+let knobSequence = 0
 
 export const DefaultDesign: Readonly<Design> = Object.freeze({
     radius: 20,
@@ -38,6 +39,7 @@ type Construct = {
 }
 
 export const Knob = ({lifecycle, value, anchor, color, design}: Construct) => {
+    const rimId = `knob-rim-${++knobSequence}`
     const {radius, trackWidth, angleOffset, indicator: [min, max], indicatorWidth} = design ?? DefaultDesign
 
     const trackRadius = Math.floor(radius - trackWidth * 0.5)
@@ -69,7 +71,7 @@ export const Knob = ({lifecycle, value, anchor, color, design}: Construct) => {
     const svg: SVGSVGElement = (
         <svg viewBox={`0 0 ${width} ${height}`} classList={className}>
             <defs>
-                <linearGradient id="knob-rim" x1="0" y1="0" x2="0" y2="1">
+                <linearGradient id={rimId} x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stop-color="white"/>
                     <stop offset="100%" stop-color="black"/>
                 </linearGradient>
@@ -81,7 +83,7 @@ export const Knob = ({lifecycle, value, anchor, color, design}: Construct) => {
                transform={`translate(${radius}, ${radius})`}>
                 <circle r={radius * max * 1.1} stroke="none" fill="black" classList="shadow" cy={radius * 0.1}/>
                 <circle r={radius * max} stroke="none" fill="currentColor"/>
-                <circle r={radius * max} stroke="url(#knob-rim)" stroke-opacity="0.5" fill="none"/>
+                <circle r={radius * max} stroke={`url(#${rimId})`} stroke-opacity="0.5" fill="none"/>
                 <path stroke="currentColor" stroke-opacity={1 / 3}
                       d={Svg.pathBuilder()
                           .circleSegment(0, 0, trackRadius, angleMin, angleMax)

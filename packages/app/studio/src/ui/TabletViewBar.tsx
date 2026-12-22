@@ -29,9 +29,9 @@ type Construct = {
 export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     if (!coarsePointer) {return <div className="hidden"/>}
     const buttons = new Map<string, HTMLButtonElement>()
-    let lastKeyboardKey = sessionStorage.getItem("tablet-play-mode") ?? "keyboard"
+    let lastKeyboardKey = TabletBehaviour.validPlayMode(sessionStorage.getItem("tablet-play-mode") ?? "")
     window.addEventListener("tablet-play-mode", event => {
-        lastKeyboardKey = (event as CustomEvent<string>).detail
+        lastKeyboardKey = TabletBehaviour.validPlayMode((event as CustomEvent<string>).detail)
     })
     const panelVisible = (type: PanelType): boolean =>
         service.hasProfile && service.layout.screen.getValue() === "default"
@@ -47,7 +47,9 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             tunerOpen: document.querySelector("[data-tablet-tuner]") !== null,
             takesOn: service.hasProfile
                 && service.engine.preferences.settings.recording.allowTakes,
-            captureAvailable: captureState.available
+            captureAvailable: captureState.available,
+            stepsOpen: document.querySelector("[data-tablet-kind=\"steps\"]") !== null,
+            morphOpen: panelVisible(PanelType.DevicePanel)
         })
         buttons.forEach((button, key) => {
             const isActive = active[key] ?? false
@@ -66,6 +68,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             setTimeout(refresh, 60)
             setTimeout(refresh, 220)
         }}>{label}</button>
+        button.dataset.key = key
         buttons.set(key, button)
         return button
     }
@@ -628,13 +631,14 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             return parsed === null ? fallback : parsed as T
         } catch {return fallback}
     }
-    const overlayCard = (title: string, onClose?: () => void): {overlay: HTMLElement, card: HTMLElement} => {
+    const overlayCard = (title: string, onClose?: () => void, kind?: string): {overlay: HTMLElement, card: HTMLElement} => {
         const previous = document.querySelector("[data-tablet-tier2]") as
             (HTMLElement & {tabletOnClose?: () => void}) | null
         previous?.tabletOnClose?.()
         previous?.remove()
         const overlay = document.createElement("div")
         overlay.dataset.tabletTier2 = ""
+        if (kind !== undefined) {overlay.dataset.tabletKind = kind}
         ;(overlay as HTMLElement & {tabletOnClose?: () => void}).tabletOnClose = onClose
         overlay.className = "tablet-help-overlay"
         const card = document.createElement("div")
@@ -931,7 +935,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             : "Could not write the pattern there - move the playhead to a free bar and try again.")
     }
     const showSteps = (): void => {
-        const {card} = overlayCard("Step sequencer - tap steps, p-locks underneath")
+        const {card} = overlayCard("Step sequencer - tap steps, p-locks underneath", undefined, "steps")
         const modes = document.createElement("div")
         modes.className = "tablet-tier2-row"
         ;(["tap", "velocity", "probability", "ratchet"] as const).forEach(mode => {
@@ -1008,7 +1012,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 window.setTimeout(() => {section.style.outline = ""}, 1600)
             }
         }
-        if (document.querySelector("[data-morph-perf]") === null) {togglePanel(PanelType.DevicePanel)}
+        if (!panelVisible(PanelType.DevicePanel)) {togglePanel(PanelType.DevicePanel)}
         window.setTimeout(reveal, 350)
         notify("Morph: drag Intimate to Big worship. Piano wood is just above it.")
     }
@@ -1490,16 +1494,17 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 if (!service.hasProfile) {return}
                 if (service.layout.screen.getValue() !== "default") {service.switchScreen("default")}
                 if (service.isSoftwareKeyboardVisible()) {service.toggleSoftwareKeyboard()}
+                document.querySelector("[data-tablet-tuner]")?.remove()
                 closePanels()
             })}
             {make("editor", "✎ Edit", () => togglePanel(PanelType.ContentEditor))}
-            {make("mixer", "🎚 Mix", () => {
+            {make("mixer", "▥ Mix", () => {
                 if (!service.hasProfile) {return}
                 if (service.isSoftwareKeyboardVisible()) {service.toggleSoftwareKeyboard()}
                 closePanels()
                 service.switchScreen(service.layout.screen.getValue() === "mixer" ? "default" : "mixer")
             })}
-            {make("keyboard", "🎹 Keyboard", () => {
+            {make("keyboard", "♬ Keyboard", () => {
                 const wasOpen = service.isSoftwareKeyboardVisible() && lastKeyboardKey === "keyboard"
                 lastKeyboardKey = "keyboard"
                 sessionStorage.setItem("tablet-play-mode", "keyboard")
@@ -1507,7 +1512,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 if (!wasOpen && !service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
                 else if (wasOpen) {toggleKeyboard()}
             })}
-            {make("pads", "🥁 Pads", () => {
+            {make("pads", "⊞ Pads", () => {
                 const wasOpen = service.isSoftwareKeyboardVisible() && lastKeyboardKey === "pads"
                 lastKeyboardKey = "pads"
                 sessionStorage.setItem("tablet-play-mode", "pads")
@@ -1515,7 +1520,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 if (!wasOpen && !service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
                 else if (wasOpen) {toggleKeyboard()}
             })}
-            {make("fretboard", "Fretboard", () => {
+            {make("fretboard", "♯ Fretboard", () => {
                 const wasOpen = service.isSoftwareKeyboardVisible() && lastKeyboardKey === "fretboard"
                 lastKeyboardKey = "fretboard"
                 sessionStorage.setItem("tablet-play-mode", "fretboard")
@@ -1523,7 +1528,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 if (!wasOpen && !service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
                 else if (wasOpen) {toggleKeyboard()}
             })}
-            {make("chords", "Chords", () => {
+            {make("chords", "♫ Chords", () => {
                 const wasOpen = service.isSoftwareKeyboardVisible() && lastKeyboardKey === "chords"
                 lastKeyboardKey = "chords"
                 sessionStorage.setItem("tablet-play-mode", "chords")
@@ -1531,7 +1536,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 if (!wasOpen && !service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
                 else if (wasOpen) {toggleKeyboard()}
             })}
-            {make("sketch", "Sketch", () => {
+            {make("sketch", "∿ Sketch", () => {
                 const wasOpen = service.isSoftwareKeyboardVisible() && lastKeyboardKey === "sketch"
                 lastKeyboardKey = "sketch"
                 sessionStorage.setItem("tablet-play-mode", "sketch")
@@ -1539,10 +1544,12 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 if (!wasOpen && !service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
                 else if (wasOpen) {toggleKeyboard()}
             })}
-            {make("inspector", "Inspector", () => togglePanel(PanelType.DevicePanel))}
+            {make("inspector", "◎ Inspector", () => togglePanel(PanelType.DevicePanel))}
             {make("steps", "▦ Steps", showSteps)}
-            {make("morph", "Morph", openMorph)}
+            {make("morph", "◐ Morph", openMorph)}
             {make("tuner", "▲ Tuner", () => {
+                const openStrip = document.querySelector("[data-tablet-tuner]")
+                if (openStrip !== null) {openStrip.remove(); refresh(); return}
                 if (!service.hasProfile) {return}
                 const {project} = service
                 const selected = project.audioUnitSelection.selected().at(0)
@@ -1561,14 +1568,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 project.audioUnitSelection.deselectAll()
                 project.audioUnitSelection.select(unit)
                 // Pass 46: tuner slides up/down over the tracks, not in Inspector
-                const existing = document.querySelector("[data-tablet-tuner]")
                 const tunerButton = buttons.get("tuner")
-                if (existing !== null) {
-                    existing.remove()
-                    tunerButton?.classList.remove("active")
-                    if (tunerButton !== undefined) {tunerButton.textContent = "▲ Tuner"}
-                    return
-                }
                 tunerButton?.classList.add("active")
                 if (tunerButton !== undefined) {tunerButton.textContent = "▼ Tuner"}
                 const tunerBox = [...unit.audioEffects.pointerHub.incoming()]
@@ -1600,34 +1600,44 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         </nav>
     )
     const playBar = document.createElement("div")
-    playBar.className = "tablet-subbar hidden"
+    playBar.className = "tablet-subbar play-subbar hidden"
     TabletBehaviour.PlayModes.forEach(key => {const button = buttons.get(key); if (button !== undefined) {playBar.append(button)}})
     const soundBar = document.createElement("div")
-    soundBar.className = "tablet-subbar hidden"
+    soundBar.className = "tablet-subbar sound-subbar hidden"
     TabletBehaviour.SoundTools.forEach(key => {const button = buttons.get(key); if (button !== undefined) {soundBar.append(button)}})
     const tracksButton = buttons.get("tracks")
     if (tracksButton !== undefined) {tracksButton.textContent = "▦ Tracks"}
-    const hideSubBars = (): void => {playBar.classList.add("hidden"); soundBar.classList.add("hidden")}
+    const hideSubBars = (): void => {
+        playBar.classList.add("hidden"); soundBar.classList.add("hidden")
+        playPrimary.setAttribute("aria-expanded", "false")
+        soundPrimary.setAttribute("aria-expanded", "false")
+    }
     const playPrimary = make("play", "▶ Play", () => {
-        const opening = playBar.classList.contains("hidden")
+        const opening = !service.isSoftwareKeyboardVisible() || playBar.classList.contains("hidden")
+        const wasVisible = service.isSoftwareKeyboardVisible()
         hideSubBars()
         if (opening) {
             playBar.classList.remove("hidden")
-            if (!service.isSoftwareKeyboardVisible()) {buttons.get(lastKeyboardKey)?.click()}
+            playPrimary.setAttribute("aria-expanded", "true")
+            if (!wasVisible) {buttons.get(lastKeyboardKey)?.click()}
         } else if (service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
     })
     const soundPrimary = make("sound", "♪ Sound", () => {
-        const opening = soundBar.classList.contains("hidden")
+        const opening = !panelVisible(PanelType.DevicePanel) || soundBar.classList.contains("hidden")
+        const wasVisible = panelVisible(PanelType.DevicePanel)
         hideSubBars()
         if (opening) {
             soundBar.classList.remove("hidden")
-            if (!panelVisible(PanelType.DevicePanel)) {buttons.get("inspector")?.click()}
+            soundPrimary.setAttribute("aria-expanded", "true")
+            if (!wasVisible) {buttons.get("inspector")?.click()}
         } else {closePanels()}
     })
     const editorButton = buttons.get("editor")
     if (editorButton !== undefined) {bar.insertBefore(playPrimary, editorButton)}
     const libraryButton = buttons.get("library")
     if (libraryButton !== undefined) {bar.insertBefore(soundPrimary, libraryButton)}
+    const captureButton = buttons.get("capture")
+    if (captureButton !== undefined) {bar.append(captureButton)}
     ;["tracks", "editor", "mixer", "library"].forEach(key =>
         buttons.get(key)?.addEventListener("click", hideSubBars))
     refresh()
