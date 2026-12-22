@@ -2,7 +2,7 @@ import {byte, panic, unitValue, UUID} from "@opendaw/lib-std"
 import {MidiData} from "@opendaw/lib-midi"
 import {ppqn} from "@opendaw/lib-dsp"
 
-export type NoteSignalOn = { type: "note-on", uuid: UUID.Bytes, pitch: byte, velocity: unitValue, timeStamp?: number }
+export type NoteSignalOn = { type: "note-on", uuid: UUID.Bytes, pitch: byte, velocity: unitValue, cent?: number, timeStamp?: number }
 
 export type NoteSignalOff = { type: "note-off", uuid: UUID.Bytes, pitch: byte, timeStamp?: number }
 

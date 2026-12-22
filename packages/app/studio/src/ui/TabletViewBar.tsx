@@ -1486,20 +1486,20 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     toolsRow.append(moreTools)
     const bar: HTMLElement = (
         <nav className="bar" data-tablet-view-bar>
-            {make("tracks", "Tracks", () => {
+            {make("tracks", "▦ Tracks", () => {
                 if (!service.hasProfile) {return}
                 if (service.layout.screen.getValue() !== "default") {service.switchScreen("default")}
                 if (service.isSoftwareKeyboardVisible()) {service.toggleSoftwareKeyboard()}
                 closePanels()
             })}
-            {make("editor", "Editor", () => togglePanel(PanelType.ContentEditor))}
-            {make("mixer", "Mixer", () => {
+            {make("editor", "✎ Edit", () => togglePanel(PanelType.ContentEditor))}
+            {make("mixer", "🎚 Mix", () => {
                 if (!service.hasProfile) {return}
                 if (service.isSoftwareKeyboardVisible()) {service.toggleSoftwareKeyboard()}
                 closePanels()
                 service.switchScreen(service.layout.screen.getValue() === "mixer" ? "default" : "mixer")
             })}
-            {make("keyboard", "Keyboard", () => {
+            {make("keyboard", "🎹 Keyboard", () => {
                 const wasOpen = service.isSoftwareKeyboardVisible() && lastKeyboardKey === "keyboard"
                 lastKeyboardKey = "keyboard"
                 sessionStorage.setItem("tablet-play-mode", "keyboard")
@@ -1507,7 +1507,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 if (!wasOpen && !service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
                 else if (wasOpen) {toggleKeyboard()}
             })}
-            {make("pads", "Pads", () => {
+            {make("pads", "🥁 Pads", () => {
                 const wasOpen = service.isSoftwareKeyboardVisible() && lastKeyboardKey === "pads"
                 lastKeyboardKey = "pads"
                 sessionStorage.setItem("tablet-play-mode", "pads")
@@ -1596,7 +1596,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 document.body.append(strip)
             })}
             {make("capture", TabletBehaviour.captureLabel(false), keepThat)}
-            {make("library", "Library", () => {if (service.hasProfile) {CreateTrack.instrument(service)}})}
+            {make("library", "▤ Library", () => {if (service.hasProfile) {CreateTrack.instrument(service)}})}
         </nav>
     )
     const playBar = document.createElement("div")
@@ -1606,9 +1606,9 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     soundBar.className = "tablet-subbar hidden"
     TabletBehaviour.SoundTools.forEach(key => {const button = buttons.get(key); if (button !== undefined) {soundBar.append(button)}})
     const tracksButton = buttons.get("tracks")
-    if (tracksButton !== undefined) {tracksButton.textContent = "Tracks"}
+    if (tracksButton !== undefined) {tracksButton.textContent = "▦ Tracks"}
     const hideSubBars = (): void => {playBar.classList.add("hidden"); soundBar.classList.add("hidden")}
-    const playPrimary = make("play", "Play", () => {
+    const playPrimary = make("play", "▶ Play", () => {
         const opening = playBar.classList.contains("hidden")
         hideSubBars()
         if (opening) {
@@ -1616,7 +1616,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             if (!service.isSoftwareKeyboardVisible()) {buttons.get(lastKeyboardKey)?.click()}
         } else if (service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
     })
-    const soundPrimary = make("sound", "Sound", () => {
+    const soundPrimary = make("sound", "♪ Sound", () => {
         const opening = soundBar.classList.contains("hidden")
         hideSubBars()
         if (opening) {

@@ -359,7 +359,7 @@ fn live_note_signal_reaches_the_leaf_sequencer() {
     let mut unit = engine.build_unit(UNIT);
     engine.reconcile_one(&mut unit);
     // A raw note-on routes to the unit's sequencer and emits at the next block, transport STOPPED.
-    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 60, velocity: 0.9});
+    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 60, velocity: 0.9, cent: 0.0});
     let sequencer = leaf_sequencer(&unit);
     let stopped = engine_env::block_flags::BlockFlags::create(false, false, false, false);
     let mut events: Vec<engine_env::event::Event> = Vec::new();
@@ -431,7 +431,7 @@ fn a_midi_output_unit_wires_emits_timed_midi_and_lights_its_note_bits() {
     }
     engine.midi_out.borrow_mut().drain_queue(|_| {});
     // A live note-on becomes a timed note-on record AND sets the unit's note-indicator bit.
-    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 60, velocity: 0.9});
+    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 60, velocity: 0.9, cent: 0.0});
     let stopped = abi::BlockFlags::create(false, false, false, false);
     let blocks = [abi::Block {index: 0, flags: stopped, p0: 0.0, p1: 5.0, anchor: 0.0, anchor_frame: 0, s0: 0, s1: 128, bpm: 120.0}];
     engine.context.process(&engine_env::process_info::ProcessInfo {blocks: &blocks});
@@ -468,7 +468,7 @@ fn a_channel_edit_flushes_held_notes_and_a_value_edit_emits_a_cc() {
     engine.reconcile_one(&mut unit);
     engine.midi_out.borrow_mut().drain_queue(|_| {}); // drop the initial CC push
     // Hold a note, then edit the channel: the subscription flushes a note-off ON THE OLD channel.
-    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 64, velocity: 1.0});
+    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 64, velocity: 1.0, cent: 0.0});
     let stopped = abi::BlockFlags::create(false, false, false, false);
     let blocks = [abi::Block {index: 0, flags: stopped, p0: 0.0, p1: 5.0, anchor: 0.0, anchor_frame: 0, s0: 0, s1: 128, bpm: 120.0}];
     engine.context.process(&engine_env::process_info::ProcessInfo {blocks: &blocks});
@@ -2032,7 +2032,7 @@ fn live_note_signal_reaches_a_cell_composites_sequencer() {
     let mut unit = engine.build_unit(UNIT);
     engine.reconcile_one(&mut unit);
     // A raw note-on routes to the cell's sequencer and emits at the next block, transport STOPPED.
-    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 60, velocity: 0.9});
+    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 60, velocity: 0.9, cent: 0.0});
     let mut sources: Vec<engine_env::note_event_instrument::SharedNoteEventSource> = Vec::new();
     match unit.wired.as_ref().expect("wired after reconcile") {
         Wired::Composite(composite) => composite.binding.collect_note_sources(&mut sources),
@@ -6176,16 +6176,16 @@ fn set_pad_field(engine: &mut Engine, cell: Uuid, key: u16, old: FieldValue, new
 #[test]
 fn a_pad_receives_only_its_key_and_plays_it_as_the_pad_key() {
     let (mut engine, unit) = pad_engine(&[(PAD_A, PAD_MIDI_A, 0, 36, 60, false), (PAD_B, PAD_MIDI_B, 1, 38, 62, false)]);
-    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 36, velocity: 1.0});
+    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 36, velocity: 1.0, cent: 0.0});
     assert_eq!(pad_block(&mut engine, 0.0), [(0x90, 60)], "pad A plays its key, pad B stays silent");
     assert!(note_bit(&unit, 36) && !note_bit(&unit, 60), "the unit shows the played key, not the pad key");
     super::note_signal_to_unit(&unit, super::NoteSignal::Off {pitch: 36});
     assert_eq!(pad_block(&mut engine, 5.0), [(0x80, 60)]);
     assert!(!note_bit(&unit, 36));
-    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 40, velocity: 1.0});
+    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 40, velocity: 1.0, cent: 0.0});
     assert!(pad_block(&mut engine, 10.0).is_empty(), "a key without a pad plays nothing");
     assert!(note_bit(&unit, 40), "one pad marks every note the unit receives");
-    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 38, velocity: 1.0});
+    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 38, velocity: 1.0, cent: 0.0});
     assert_eq!(pad_block(&mut engine, 15.0), [(0x91, 62)]);
     assert!(note_bit(&unit, 38));
 }
@@ -6193,55 +6193,55 @@ fn a_pad_receives_only_its_key_and_plays_it_as_the_pad_key() {
 #[test]
 fn a_pad_key_edit_during_a_sounding_note_releases_the_played_pitch() {
     let (mut engine, mut unit) = pad_engine(&[(PAD_A, PAD_MIDI_A, 0, 36, 60, false)]);
-    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 36, velocity: 1.0});
+    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 36, velocity: 1.0, cent: 0.0});
     assert_eq!(pad_block(&mut engine, 0.0), [(0x90, 60)]);
     set_pad_field(&mut engine, PAD_A, PAD_KEY_KEY, FieldValue::Int32(60), FieldValue::Int32(67));
     set_pad_field(&mut engine, PAD_A, PAD_INDEX_KEY, FieldValue::Int32(36), FieldValue::Int32(37));
     engine.reconcile_one(&mut unit);
     super::note_signal_to_unit(&unit, super::NoteSignal::Off {pitch: 36});
     assert_eq!(pad_block(&mut engine, 5.0), [(0x80, 60)], "the note-off follows its note-on");
-    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 37, velocity: 1.0});
+    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 37, velocity: 1.0, cent: 0.0});
     assert_eq!(pad_block(&mut engine, 10.0), [(0x90, 67)], "the moved pad plays its new key");
 }
 
 #[test]
 fn exclude_pads_choke_each_other_by_their_pad_keys() {
     let (mut engine, mut unit) = pad_engine(&[(PAD_A, PAD_MIDI_A, 0, 36, 60, true), (PAD_B, PAD_MIDI_B, 1, 38, 60, true)]);
-    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 36, velocity: 1.0});
+    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 36, velocity: 1.0, cent: 0.0});
     assert_eq!(pad_block(&mut engine, 0.0), [(0x90, 60)]);
-    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 38, velocity: 1.0});
+    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 38, velocity: 1.0, cent: 0.0});
     // A MIDI Output ignores a choke; the router still turned pad A's copy of the 38 into one (not a note).
     assert_eq!(pad_block(&mut engine, 5.0), [(0x91, 60)], "only pad B plays the 38");
     engine.dirty_units.borrow_mut().clear();
     set_pad_field(&mut engine, PAD_B, PAD_EXCLUDE_KEY, FieldValue::Boolean(true), FieldValue::Boolean(false));
     assert!(!engine.dirty_units.borrow().is_empty(), "an exclude toggle re-chokes the siblings");
     engine.reconcile_one(&mut unit);
-    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 36, velocity: 1.0});
+    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 36, velocity: 1.0, cent: 0.0});
     assert_eq!(pad_block(&mut engine, 10.0), [(0x90, 60)]);
 }
 
 #[test]
 fn a_muted_pad_drops_note_starts_but_releases_its_sounding_note() {
     let (mut engine, mut unit) = pad_engine(&[(PAD_A, PAD_MIDI_A, 0, 36, 60, false), (PAD_B, PAD_MIDI_B, 1, 38, 62, false)]);
-    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 36, velocity: 1.0});
+    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 36, velocity: 1.0, cent: 0.0});
     assert_eq!(pad_block(&mut engine, 0.0), [(0x90, 60)]);
     set_pad_field(&mut engine, PAD_A, PAD_MUTE_KEY, FieldValue::Boolean(false), FieldValue::Boolean(true));
     engine.reconcile_one(&mut unit);
     super::note_signal_to_unit(&unit, super::NoteSignal::Off {pitch: 36});
     assert_eq!(pad_block(&mut engine, 5.0), [(0x80, 60)], "the sounding note still ends");
-    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 36, velocity: 1.0});
+    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 36, velocity: 1.0, cent: 0.0});
     assert!(pad_block(&mut engine, 10.0).is_empty(), "a muted pad starts nothing");
     set_pad_field(&mut engine, PAD_A, PAD_MUTE_KEY, FieldValue::Boolean(true), FieldValue::Boolean(false));
     set_pad_field(&mut engine, PAD_B, PAD_SOLO_KEY, FieldValue::Boolean(false), FieldValue::Boolean(true));
     engine.reconcile_one(&mut unit);
-    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 36, velocity: 1.0});
-    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 38, velocity: 1.0});
+    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 36, velocity: 1.0, cent: 0.0});
+    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 38, velocity: 1.0, cent: 0.0});
     assert_eq!(pad_block(&mut engine, 15.0), [(0x91, 62)], "a soloed sibling silences the other pads");
 }
 
 #[test]
 fn two_pads_on_one_key_let_the_first_one_play() {
     let (mut engine, unit) = pad_engine(&[(PAD_A, PAD_MIDI_A, 0, 36, 60, false), (PAD_B, PAD_MIDI_B, 1, 36, 62, false)]);
-    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 36, velocity: 1.0});
+    super::note_signal_to_unit(&unit, super::NoteSignal::On {pitch: 36, velocity: 1.0, cent: 0.0});
     assert_eq!(pad_block(&mut engine, 0.0), [(0x90, 60)], "one pad per key, as the slots");
 }

@@ -590,7 +590,7 @@ class WasmEngineProcessor extends AudioWorkletProcessor {
     #noteSignal(signal: NoteSignal): void {
         this.#writeUuid(signal.uuid)
         if (NoteSignal.isOn(signal)) {
-            this.#engine.note_signal_on(signal.pitch, signal.velocity)
+            this.#engine.note_signal_on(signal.pitch, signal.velocity, signal.cent ?? 0)
         } else if (NoteSignal.isOff(signal)) {
             this.#engine.note_signal_off(signal.pitch)
         } else if (NoteSignal.isAudition(signal)) {

@@ -237,7 +237,7 @@ export namespace TabletBehaviour {
 
     // Pass 60: standout upgrades
     export const captureLabel = (available: boolean): string =>
-        available ? "● Keep that!" : "Keep that"
+        available ? "● Keep that!" : "♥ Keep that"
     export const captureHint = (available: boolean): string => available
         ? "Tap Keep that - what you just played becomes a region."
         : "Play anything, no Record needed - Keep that lights up when there is something to keep."
@@ -315,6 +315,7 @@ export namespace TabletBehaviour {
         readonly lastKeyboardKey: string, readonly tunerOpen: boolean,
         readonly takesOn: boolean, readonly captureAvailable: boolean
     }
+    export const bendCent = (value: number): number => Math.max(-1, Math.min(1, value)) * 200
     export const PrimaryDestinations = ["tracks", "play", "editor", "mixer", "sound", "library", "capture"] as const
     export const PlayModes = ["keyboard", "pads", "fretboard", "chords", "sketch", "steps"] as const
     export const SoundTools = ["inspector", "morph", "tuner"] as const

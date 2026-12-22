@@ -3709,10 +3709,10 @@ pub extern "C" fn midi_out_device_id(num: u32, out_ptr: u32, max: u32) -> u32 {
 }
 
 #[no_mangle]
-pub extern "C" fn note_signal_on(pitch: u32, velocity: f32) {
+pub extern "C" fn note_signal_on(pitch: u32, velocity: f32, cent: f32) {
     unsafe {
         if let Some(engine) = ENGINE.get().as_ref() {
-            engine.note_signal(input_uuid(), audio_unit::NoteSignal::On {pitch: pitch as u8, velocity})
+            engine.note_signal(input_uuid(), audio_unit::NoteSignal::On {pitch: pitch as u8, velocity, cent})
         }
     }
 }

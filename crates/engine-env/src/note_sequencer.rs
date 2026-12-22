@@ -52,6 +52,7 @@ impl EventSpan for RetainedNote {
 struct RawNote {
     pitch: u8,
     velocity: f32,
+    cent: f32,
     gate: bool,
     running: Option<u64>
 }
@@ -156,8 +157,8 @@ impl NoteEventSource for NoteSequencer {
             if self.raw_notes[index].running.is_none() {
                 let id = self.next_id;
                 self.next_id += 1;
-                let (pitch, velocity) = (self.raw_notes[index].pitch, self.raw_notes[index].velocity);
-                sink(Event::NoteStart {id, position: from, duration: f64::INFINITY, pitch, cent: 0.0, velocity});
+                let (pitch, velocity, cent) = (self.raw_notes[index].pitch, self.raw_notes[index].velocity, self.raw_notes[index].cent);
+                sink(Event::NoteStart {id, position: from, duration: f64::INFINITY, pitch, cent, velocity});
                 self.raw_notes[index].running = Some(id);
             }
             if self.raw_notes[index].gate {
@@ -253,8 +254,8 @@ impl NoteEventSource for NoteSequencer {
         });
     }
 
-    fn push_raw_note_on(&mut self, pitch: u8, velocity: f32) {
-        self.raw_notes.push(RawNote {pitch, velocity, gate: true, running: None});
+    fn push_raw_note_on(&mut self, pitch: u8, velocity: f32, cent: f32) {
+        self.raw_notes.push(RawNote {pitch, velocity, cent, gate: true, running: None});
     }
 
     // Gate off the FIRST held note of that pitch; a never-started one (pressed and released between
@@ -527,7 +528,7 @@ mod tests {
     #[test]
     fn raw_note_sounds_while_stopped_and_releases_on_off() {
         let mut sequencer = sequencer();
-        sequencer.push_raw_note_on(60, 0.8);
+        sequencer.push_raw_note_on(60, 0.8, 0.0);
         let started = collect(&mut sequencer, 0.0, 5.0, stopped());
         assert_eq!(started.len(), 1);
         let id = match started[0] {
@@ -554,9 +555,9 @@ mod tests {
         // One event batch between two blocks: a fast melody key goes down and up while a 6-note
         // chord strum is also pending. Only the staccato note may be cancelled.
         let mut sequencer = sequencer();
-        sequencer.push_raw_note_on(76, 0.8);
+        sequencer.push_raw_note_on(76, 0.8, 0.0);
         for pitch in [40u8, 47, 52, 56, 59, 64] {
-            sequencer.push_raw_note_on(pitch, 0.8);
+            sequencer.push_raw_note_on(pitch, 0.8, 0.0);
         }
         sequencer.push_raw_note_off(76);
         let events = collect(&mut sequencer, 0.0, 5.0, stopped());
@@ -567,7 +568,7 @@ mod tests {
     #[test]
     fn raw_note_off_before_first_block_never_sounds() {
         let mut sequencer = sequencer();
-        sequencer.push_raw_note_on(60, 0.8);
+        sequencer.push_raw_note_on(60, 0.8, 0.0);
         sequencer.push_raw_note_off(60);
         assert!(collect(&mut sequencer, 0.0, 5.0, stopped()).is_empty());
     }
@@ -575,7 +576,7 @@ mod tests {
     #[test]
     fn raw_note_works_while_playing_too() {
         let mut sequencer = sequencer();
-        sequencer.push_raw_note_on(72, 1.0);
+        sequencer.push_raw_note_on(72, 1.0, 0.0);
         let events = collect(&mut sequencer, 100.0, 105.0, playing());
         assert_eq!(events.len(), 1);
         assert!(matches!(events[0], Event::NoteStart {position, pitch: 72, ..} if position == 100.0));

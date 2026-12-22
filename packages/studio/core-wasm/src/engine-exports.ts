@@ -112,7 +112,7 @@ export type EngineExports = {
     // LIVE note signals (the studio's on-screen keys / pads / MIDI input): write the target AudioUnitBox
     // uuid into the input buffer (16 bytes) first. A raw note-on sustains until its note-off; an audition
     // stops itself after `duration` pulses. They sound while the transport is stopped too.
-    note_signal_on: (pitch: number, velocity: number) => void
+    note_signal_on: (pitch: number, velocity: number, cent: number) => void
     note_signal_off: (pitch: number) => void
     note_signal_audition: (pitch: number, duration: number, velocity: number) => void
     // CLIP LAUNCHING: write the 16-byte uuid into the input buffer first — a CLIP uuid for play (the

@@ -266,6 +266,7 @@ export class CaptureMidi extends Capture<CaptureMidiBox> {
         const activeNotes = new Int8Array(128)
         const sustainedNotes = new Int8Array(128)
         const pedal = {down: false}
+        const bend = {cent: 0}
         const noteOff = (pitch: byte, timeStamp: number): void => {
             activeNotes[pitch]--
             this.#notifier.notify({type: "note-off", uuid: this.uuid, pitch, timeStamp})
@@ -275,7 +276,9 @@ export class CaptureMidi extends Capture<CaptureMidiBox> {
             this.#input.subscribe(this.deviceId.getValue(), ({data, timeStamp}) => {
                 if (!this.#filterChannel.mapOr(channel => MidiData.readChannel(data) === channel, true)) {return}
                 const pitch = MidiData.readPitch(data)
-                if (MidiData.isController(data) && MidiData.readParam1(data) === 64) {
+                if (MidiData.isPitchWheel(data)) {
+                    bend.cent = MidiData.asPitchBend(data) * 200
+                } else if (MidiData.isController(data) && MidiData.readParam1(data) === 64) {
                     pedal.down = MidiData.readParam2(data) >= 64
                     if (!pedal.down) {
                         sustainedNotes.forEach((count, sustainedPitch) => {
@@ -289,7 +292,7 @@ export class CaptureMidi extends Capture<CaptureMidiBox> {
                         noteOff(pitch, timeStamp)
                     }
                     activeNotes[pitch]++
-                    this.#notifier.notify({type: "note-on", uuid: this.uuid, pitch, velocity: MidiData.readVelocity(data), timeStamp})
+                    this.#notifier.notify({type: "note-on", uuid: this.uuid, pitch, velocity: MidiData.readVelocity(data), cent: bend.cent, timeStamp})
                 } else if (MidiData.isNoteOff(data) && activeNotes[pitch] > sustainedNotes[pitch]) {
                     if (pedal.down) {sustainedNotes[pitch]++} else {noteOff(pitch, timeStamp)}
                 }

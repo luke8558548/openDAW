@@ -241,3 +241,16 @@ component
     min-height: 4.3rem
     font-size: 1.12em
     font-weight: 650
+
+component
+  background: linear-gradient(hsl(240, 8%, 13%), hsl(240, 9%, 8%))
+  > nav.bar > button
+    background: linear-gradient(hsl(240, 7%, 22%), hsl(240, 8%, 15%))
+    color: hsl(0, 0%, 92%)
+    &.active
+      background: linear-gradient(hsl(95, 65%, 42%), hsl(110, 60%, 30%))
+  > div.tablet-subbar > button
+    background: linear-gradient(hsl(275, 35%, 26%), hsl(275, 40%, 18%))
+    color: white
+    &.active
+      background: linear-gradient(hsl(275, 55%, 42%), hsl(275, 50%, 30%))

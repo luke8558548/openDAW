@@ -140,7 +140,7 @@ describe("pass 59 fretboard, feel search, chop, stutter, help, motion", () => {
 
     it("pass60 capture label lights up only when something to keep", () => {
         expect(TabletBehaviour.captureLabel(true)).toContain("Keep that")
-        expect(TabletBehaviour.captureLabel(false)).toBe("Keep that")
+        expect(TabletBehaviour.captureLabel(false)).toBe("♥ Keep that")
         expect(TabletBehaviour.captureHint(true)).toContain("region")
     })
     it("duplicate-and-vary is deterministic, bounded, lifts last note", () => {
@@ -453,5 +453,14 @@ describe("pass 73", () => {
         expect(TabletBehaviour.chordVisible("minor", "Am")).toBe(true)
         expect(TabletBehaviour.chordVisible("major", "C")).toBe(true)
         expect(TabletBehaviour.micMacros("Room").space).toBeGreaterThan(TabletBehaviour.micMacros("Close").space)
+    })
+})
+
+describe("pitch bend (pass 78)", () => {
+    it("wheel maps to true cents, centre is in tune", () => {
+        expect(TabletBehaviour.bendCent(0)).toBe(0)
+        expect(TabletBehaviour.bendCent(1)).toBe(200)
+        expect(TabletBehaviour.bendCent(-1)).toBe(-200)
+        expect(TabletBehaviour.bendCent(2)).toBe(200)
     })
 })

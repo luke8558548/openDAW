@@ -234,7 +234,7 @@ fn edit_bound_region(curve: &ParamCurve, region: Uuid, update: &Update) -> bool 
 /// A LIVE note signal the studio injects (TS `NoteSignal`): the on-screen keys / pads / MIDI input.
 #[derive(Clone, Copy)]
 pub(crate) enum NoteSignal {
-    On {pitch: u8, velocity: f32},
+    On {pitch: u8, velocity: f32, cent: f32},
     Off {pitch: u8},
     Audition {pitch: u8, duration: f64, velocity: f32}
 }
@@ -253,7 +253,7 @@ pub(crate) fn note_signal_to_unit(unit: &AudioUnitBinding, signal: NoteSignal) {
     for source in sources {
         let mut source = source.borrow_mut();
         match signal {
-            NoteSignal::On {pitch, velocity} => source.push_raw_note_on(pitch, velocity),
+            NoteSignal::On {pitch, velocity, cent} => source.push_raw_note_on(pitch, velocity, cent),
             NoteSignal::Off {pitch} => source.push_raw_note_off(pitch),
             NoteSignal::Audition {pitch, duration, velocity} => source.audition_note(pitch, duration, velocity)
         }

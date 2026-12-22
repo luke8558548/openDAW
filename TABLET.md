@@ -824,3 +824,10 @@ secondary in exactly one row, Play/Sound highlights derive from real state.
 Tests 50/50, tsc clean in touched files. Touch feel = Luke verdict.
 
 Pass 77: Song renamed Tracks; pitch/mod wheels audible via channel macros (pitch=tone/air sweep, mod=echo/space; true engine pitch-bend still missing), +/- snap fully up/down; sound-desk skin (knob-style slider thumbs, engraved buttons, panel gradients).
+
+Pass 78: true pitch bend - CaptureMidi tracks wheel, note-on carries cent
+(+/-200) through processor to Rust sequencer Event::NoteStart; held notes
+bend live via sampler/Neon tune override (not saved, centre restores).
+Reference skin closer: near-black neutral panels, saturated green active,
+purple play sub-bar; icons on 7 destinations (Tracks/Play/Edit/Mix/Sound/
+Library/Keep that). Tests TabletBehaviour 51/51, CaptureMidi 8/8.
