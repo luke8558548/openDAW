@@ -298,14 +298,14 @@ export const NoteEditor =
                 NoteEventFeatures.writeChance(note.box, unmute ? 100 : 0)))
         }
         const pitchBody: HTMLElement = (
-            <div className="pitch-body">
+            <div className="pitch-body"><div className="editor-hint" style={{padding:"8px 12px",fontSize:"16px",opacity:"0.92"}}>Tap grid to add a note · drag to move · long-press deletes · Edit notes for Quantize, Humanise and more</div>
                 {true && (
                     <div className="touch-note-tools collapsed">
                         <button className="tools-toggle" onclick={(event: MouseEvent) => {
                             const button = event.currentTarget as HTMLButtonElement
                             const collapsed = button.parentElement?.classList.toggle("collapsed") ?? true
-                            button.textContent = collapsed ? "Tools" : "✕"
-                        }}>Tools</button>
+                            button.textContent = collapsed ? "Edit notes" : "✕ Close"
+                        }}>Edit notes</button>
                         <button onclick={() => transformNotes(({box, position}) =>
                             box.position.setValue(snapping.round(position)))}>Quantize</button>
                         <button onclick={humaniseNotes}>Humanise</button>

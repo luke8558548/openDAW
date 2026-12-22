@@ -35,6 +35,7 @@ export const ChordPads = ({lifecycle, service, player}: Construct) => {
     const keyLabel: HTMLElement = <span className="key-label"/>
     const sectionLabel: HTMLElement = <span className="section-label"/>
     const majorButton: HTMLButtonElement = <button className="key-button">Major</button>
+    const filterButton: HTMLButtonElement = <button className="key-button">Chords: All</button>
     const strumButton: HTMLButtonElement = <button className="key-button">Strum</button>
     const minorButton: HTMLButtonElement = <button className="key-button">Minor</button>
     const currentKey = (): Harmony.Key => service.projectProfileService.getValue().mapOr(
@@ -111,6 +112,7 @@ export const ChordPads = ({lifecycle, service, player}: Construct) => {
             <button className="key-button" onclick={() => setKey(1, currentKey().bits)}>Key +</button>
             {majorButton}
             {minorButton}
+            {filterButton}
             {strumButton}
         </div>
     )
@@ -118,6 +120,15 @@ export const ChordPads = ({lifecycle, service, player}: Construct) => {
         player.strum = !player.strum
         strumButton.classList.toggle("active", player.strum)
         strumButton.textContent = player.strum ? "Strum On" : "Strum"
+    }
+    let chordFilter: TabletBehaviour.ChordFilter = "all"
+    filterButton.onclick = () => {
+        chordFilter = chordFilter === "all" ? "major" : chordFilter === "major" ? "minor" : "all"
+        filterButton.textContent = `Chords: ${chordFilter === "all" ? "All" : chordFilter === "major" ? "Major only" : "Minor only"}`
+        filterButton.classList.toggle("active", chordFilter !== "all")
+        pads.forEach((pad, index) => {
+            pad.style.opacity = TabletBehaviour.chordVisible(chordFilter, names[index].textContent ?? "") ? "1" : "0.25"
+        })
     }
     majorButton.onclick = () => setKey(0, Harmony.MajorBits)
     minorButton.onclick = () => setKey(0, Harmony.NaturalMinorBits)

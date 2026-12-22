@@ -806,3 +806,5 @@ Tests: TabletBehaviour 46/46; tsc clean in touched files (62 pre-existing
 errors elsewhere from unbuilt dist types). Touch feel is Luke's verdict.
 
 Pass 72: clearer start cards, Capture once only (bottom bar), Steps/Morph in bottom bar, Piano wood control, stronger visible tape reels/analog look.
+
+Pass 73: editor/inspector simpler, mixer icons + calmer outputs, bigger keyboard/pads, ? to File>Help, Takes removed bottom, tuner full, chord All/Major/Minor filter, Sketch explained, instrument picture + Mic Close/Room/Overhead, clearer look.

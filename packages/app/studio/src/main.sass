@@ -181,7 +181,7 @@ input[type="range"]
   \:root
     --track-min-height: 5rem
     --timeline-header-width: 21rem
-    --color-background: hsl(140, 12%, 13%)
+    --color-background: hsl(138, 14%, 12%)
     --color-menu-active: hsl(145, 32%, 30%)
     --color-accent: hsl(145, 30%, 40%)
     --color-cream: hsl(42, 38%, 86%)
@@ -527,3 +527,11 @@ input[type="range"]
     min-height: 3rem
     font-size: 1.05rem
     border-radius: 0.6rem
+
+@media (pointer: coarse)
+  // Pass 73: clearer/cleaner - warm cream text, rounder cards, calmer chrome
+  button, select
+    border-radius: 0.8em
+  [data-tablet-view-bar] button
+    font-weight: 650
+    letter-spacing: 0.01em

@@ -35,6 +35,8 @@ export const populateStudioMenu = (service: StudioService) => {
                         label: "Dashboard",
                         shortcut: Global["workspace-screen-dashboard"].shortcut.format()
                     }).setTriggerProcedure(() => service.closeProject()),
+                    MenuItem.default({label: "Help - quick guide"})
+                        .setTriggerProcedure(() => window.dispatchEvent(new Event("tablet-help"))),
                     MenuItem.default({
                         label: "New",
                         separatorBefore: true

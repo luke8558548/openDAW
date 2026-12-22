@@ -1542,18 +1542,6 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             {make("inspector", "Inspector", () => togglePanel(PanelType.DevicePanel))}
             {make("steps", "▦ Steps", showSteps)}
             {make("morph", "Morph", openMorph)}
-            {make("help", "?", showHelp)}
-            {make("takes", "Takes", () => {
-                if (!service.hasProfile) {return}
-                const {recording} = service.engine.preferences.settings
-                recording.allowTakes = !recording.allowTakes
-                RuntimeNotifier.notify({
-                    message: recording.allowTakes
-                        ? "Takes on: record in a cycle and each pass is kept as its own take to choose from."
-                        : "Takes off: one continuous recording, even in a cycle.",
-                    icon: "Info"
-                })
-            })}
             {make("tuner", "▲ Tuner", () => {
                 if (!service.hasProfile) {return}
                 const {project} = service
@@ -1588,7 +1576,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 if (!isDefined(tunerBox)) {return}
                 const strip = document.createElement("div")
                 strip.dataset.tabletTuner = ""
-                strip.style.cssText = "position:fixed;" +
+                strip.style.cssText = "position:fixed;box-sizing:border-box;" +
                     "left:1rem;right:1rem;bottom:5.5rem;z-index:9998;width:auto;max-height:70vh;overflow:auto;" +
                     "background:hsl(140,18%,14%);border:1px solid hsl(145,40%,35%);border-radius:1em;padding:0.6em"
                 const close = document.createElement("button")
@@ -1598,11 +1586,13 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                     strip.remove()
                     refresh()
                 }
-                strip.append(close, TunerDeviceEditor({
+                const tunerEditor = TunerDeviceEditor({
                     lifecycle, service,
                     adapter: project.boxAdapters.adapterFor(tunerBox, TunerDeviceBoxAdapter),
                     deviceHost: project.boxAdapters.adapterFor(unit, Devices.isHost)
-                }))
+                })
+                tunerEditor.style.cssText = "width:100%;min-height:55vh"
+                strip.append(close, tunerEditor)
                 document.body.append(strip)
             })}
             {make("capture", TabletBehaviour.captureLabel(false), keepThat)}
@@ -1648,6 +1638,9 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     }
     document.addEventListener("pointerdown", closeToolsOutside)
     lifecycle.own({terminate: () => document.removeEventListener("pointerdown", closeToolsOutside)})
+    const onHelp = (): void => showHelp()
+    window.addEventListener("tablet-help", onHelp)
+    lifecycle.own({terminate: () => window.removeEventListener("tablet-help", onHelp)})
     renderBigStrip()
     return (
         <div className={className}>

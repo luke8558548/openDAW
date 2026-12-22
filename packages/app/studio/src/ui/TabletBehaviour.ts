@@ -269,6 +269,24 @@ export namespace TabletBehaviour {
         return {tone: 0.25 - 0.55 * a, body: 0.1 + 0.5 * a,
             space: 0.25 + 0.35 * a, warmth: 0.15 + 0.65 * a}
     }
+    export const instrumentIcon = (label: string): string => {
+        const text = label.toLowerCase()
+        if (/drum|kit|808|perc/.test(text)) {return "🥁"}
+        if (/piano|grand|keys|steinway|salamander/.test(text)) {return "🎹"}
+        if (/bass/.test(text)) {return "🎸"}
+        if (/guitar/.test(text)) {return "🎸"}
+        if (/string|pad|synth|surge|ob-x/.test(text)) {return "🎛️"}
+        if (/vocal|voice|mic/.test(text)) {return "🎤"}
+        if (/output|master|bus/.test(text)) {return "🔊"}
+        return "♪"
+    }
+    export type ChordFilter = "all" | "major" | "minor"
+    export const chordVisible = (filter: ChordFilter, chordName: string): boolean =>
+        filter === "all" || (filter === "minor" ? /m(?!aj)/.test(chordName) : !/m(?!aj)/.test(chordName))
+    export const micMacros = (mic: string): Record<string, number> =>
+        mic === "Room" ? {space: 0.75, tone: -0.15, body: 0.35, warmth: 0.4}
+        : mic === "Overhead" ? {space: 0.5, tone: 0.25, body: 0.2, warmth: 0.25, air: 0.45}
+        : {space: 0.25, tone: 0.05, body: 0.45, warmth: 0.55}
     // Momentary performance FX: hold to throw, release restores exactly
     export const PerformanceFx = [
         {key: "throw", label: "Echo Throw", macro: "echo", amount: 0.9},

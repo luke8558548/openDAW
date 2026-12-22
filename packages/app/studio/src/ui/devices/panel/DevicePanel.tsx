@@ -237,7 +237,24 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             body.style.cssText = "overflow:auto;padding:0 12px 16px"
             instrumentContainer.style.display = ""
             body.append(instrumentContainer)
-            win.append(head, presetSearch, presets, controls, body)
+            const picture = document.createElement("div")
+            picture.textContent = `${TabletBehaviour.instrumentIcon(label)} ${label}`
+            picture.style.cssText = "margin:0 18px 12px;padding:22px;border-radius:16px;text-align:center;font-size:34px;font-weight:800;background:linear-gradient(150deg,hsl(140,28%,24%),hsl(35,35%,20%));border:2px solid hsl(42,45%,62%)"
+            const micRow = document.createElement("div")
+            micRow.style.cssText = "display:flex;gap:10px;align-items:center;padding:0 18px 12px;font-size:18px"
+            const micLabel = document.createElement("strong"); micLabel.textContent = "Mic:"
+            micRow.append(micLabel)
+            ;["Close", "Room", "Overhead"].forEach(mic => {
+                const button = document.createElement("button")
+                button.textContent = mic
+                button.style.cssText = "font-size:18px;padding:10px 16px;border-radius:999px"
+                button.onclick = () => window.dispatchEvent(new CustomEvent("tablet-mic", {detail: {label, mic}}))
+                micRow.append(button)
+            })
+            const woodHint = document.createElement("div")
+            woodHint.textContent = "Woody piano? Inspector > Piano wood: Cleaner / Natural / More wood."
+            woodHint.style.cssText = "padding:0 18px 12px;font-size:17px;opacity:.9"
+            win.append(head, picture, micRow, woodHint, presetSearch, presets, controls, body)
             document.body.append(win)
             pluginWindow = win
             openButton.textContent = "Close instrument plugin"

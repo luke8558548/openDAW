@@ -4,6 +4,7 @@ import {AudioUnitBoxAdapter, AudioUnitGroups, ColorCodes} from "@opendaw/studio-
 import {AudioUnitType, Colors, IconSymbol} from "@opendaw/studio-enums"
 import {createElement, DomElement, Frag, Inject} from "@opendaw/lib-jsx"
 import {VolumeSlider} from "@/ui/components/VolumeSlider.tsx"
+import {TabletBehaviour} from "@/ui/TabletBehaviour"
 import {PeakMeter} from "@/ui/components/PeakMeter.tsx"
 import {Checkbox} from "@/ui/components/Checkbox.tsx"
 import {Icon, IconCartridge} from "@/ui/components/Icon.tsx"
@@ -214,8 +215,9 @@ export const ChannelStrip = ({lifecycle, service, adapter, compact, mastering}: 
         }, 90)
     })
     const element: HTMLElement = (
-        <div className={classList} data-drag>
+        <div className={classList + (isOutput ? " output-strip" : "")} data-drag>
             <div className="unit-line"/>
+            {!compact && <div className="strip-symbol" aria-hidden="true">{TabletBehaviour.instrumentIcon(adapter.input.label.unwrapOrElse(isOutput ? "Output" : "Track"))}</div>}
             {!compact && eqVisual}
             {!compact && (
                 <Frag>

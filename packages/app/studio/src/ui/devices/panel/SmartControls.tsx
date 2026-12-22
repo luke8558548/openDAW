@@ -113,11 +113,13 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                 {resetButton}
             </div>
             <div className="region">
-                <span className="name">Studio Channel Strip</span>
+                <span className="name">Sound — start here</span>
                 <span className="region-summary">One tap sets EQ, compression, saturation, echo and reverb for the part. Sliders above still adjust it after.</span>
                 <select className="strip-menu" aria-label="Choose studio channel strip" onchange={(event: Event) => {const s = event.currentTarget as HTMLSelectElement; const b = stripButtons.find(x => x.dataset.strip === s.value); b?.click(); s.selectedIndex = 0}}><option value="">Choose a strip…</option>{stripButtons.map(b => <option value={b.dataset.strip}>{b.textContent}</option>)}</select><div style={{display: "none"}}>{stripButtons}</div>
             </div>
+            <div className="region" data-morph-perf/>
             {eqSection}
+            <div className="region"><span className="name">Fine tune</span><span className="region-summary">Only if you want it - the sliders above are enough for most songs.</span></div>
             <div className="grid">
                 {macros.map(macro => (
                     <label className="macro">
@@ -130,7 +132,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                     </label>
                 ))}
             </div>
-            <div className="region" data-morph-perf/>
+            
             <div className="region">
                 <span className="name">Plugins</span>
                 <span className="region-summary">Open the actual plugin graphic to adjust finer, per instrument.</span>
@@ -567,6 +569,13 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         RuntimeNotifier.notify({icon: "Info",
             message: `${detail.preset} applied to ${detail.label} - Tone/Space/Punch/Warmth/Air set, sliders still adjust it. One Undo restores.`})
     }
+    const onMic = (event: Event): void => {
+        const detail = (event as CustomEvent<{label: string, mic: string}>).detail
+        applyMacros(TabletBehaviour.micMacros(detail.mic), true); refresh()
+        RuntimeNotifier.notify({icon: "Info", message: `Mic: ${detail.mic} - room and body set. One Undo restores.`})
+    }
+    window.addEventListener("tablet-mic", onMic)
+    lifecycle.own({terminate: () => window.removeEventListener("tablet-mic", onMic)})
     window.addEventListener("tablet-preset", onPreset)
     lifecycle.own({terminate: () => window.removeEventListener("tablet-preset", onPreset)})
     const readMacro = (key: MacroKey): number => {

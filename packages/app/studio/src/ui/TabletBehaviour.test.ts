@@ -434,3 +434,15 @@ describe("pass 72 findability", () => {
         expect(TabletBehaviour.pianoWoodMacros(-9)).toEqual(clean)
     })
 })
+
+describe("pass 73", () => {
+    it("instrument icons, chord filter, mic macros", () => {
+        expect(TabletBehaviour.instrumentIcon("Big Rusty Drums")).toBe("🥁")
+        expect(TabletBehaviour.instrumentIcon("Salamander Grand Piano")).toBe("🎹")
+        expect(TabletBehaviour.chordVisible("all", "Am")).toBe(true)
+        expect(TabletBehaviour.chordVisible("major", "Am")).toBe(false)
+        expect(TabletBehaviour.chordVisible("minor", "Am")).toBe(true)
+        expect(TabletBehaviour.chordVisible("major", "C")).toBe(true)
+        expect(TabletBehaviour.micMacros("Room").space).toBeGreaterThan(TabletBehaviour.micMacros("Close").space)
+    })
+})

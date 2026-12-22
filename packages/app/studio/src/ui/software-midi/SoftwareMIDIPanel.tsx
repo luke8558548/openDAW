@@ -334,7 +334,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             "background:linear-gradient(90deg,hsl(145,45%,18%),hsl(145,55%,30%),hsl(45,80%,35%));" +
             "border:1px solid hsl(145,45%,45%);display:flex;align-items:center;justify-content:center;" +
             "color:white;font-size:1.2rem;text-align:center;padding:1rem;user-select:none"
-        sketchPad.textContent = "Sketch: drag one finger - across changes note (always in key), up is louder"
+        sketchPad.textContent = "Sketch — a musical sketchpad: drag ONE finger across to change note (always in key, never a wrong note), drag UP for louder, DOWN for softer. Lift to stop. Keep that saves it."
         stopSketch()
         const active = sketchActive
         const stop = stopSketch
@@ -513,13 +513,13 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                                     pad.setPointerCapture(event.pointerId)
                                     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
                                     const depth = clamp((event.clientY - rect.top) / rect.height, 0, 1)
-                                    const padVelocity = fullVelocity ? 100 / 127 : Math.min(1, 0.03 + Math.pow(depth, 3.0) * 0.97)
+                                    const padVelocity = fullVelocity ? 100 / 127 : Math.min(1, 0.28 + Math.pow(depth, 2.2) * 0.72)
                                     autoArm(true); softwareMIDIInput.sendNoteOn(pitch, padVelocity)
                                     velocityLabel.textContent =
                                         sessionStorage.getItem("tablet-chop-pads") === "1"
                                             && padIndex < Number(sessionStorage.getItem("tablet-slice-count") ?? 0)
                                             ? `Slice ${padIndex + 1}`
-                                            : `Velocity ${Math.round(padVelocity * 127)}`
+                                            : `${label} · Velocity ${Math.round(padVelocity * 127)}`
                                     ;(event.currentTarget as HTMLElement).classList.add("active")
                                 }}
                                 onpointerup={(event: PointerEvent) => {
