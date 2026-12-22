@@ -1606,7 +1606,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     soundBar.className = "tablet-subbar hidden"
     TabletBehaviour.SoundTools.forEach(key => {const button = buttons.get(key); if (button !== undefined) {soundBar.append(button)}})
     const tracksButton = buttons.get("tracks")
-    if (tracksButton !== undefined) {tracksButton.textContent = "Song"}
+    if (tracksButton !== undefined) {tracksButton.textContent = "Tracks"}
     const hideSubBars = (): void => {playBar.classList.add("hidden"); soundBar.classList.add("hidden")}
     const playPrimary = make("play", "Play", () => {
         const opening = playBar.classList.contains("hidden")

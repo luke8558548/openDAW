@@ -535,3 +535,52 @@ input[type="range"]
   [data-tablet-view-bar] button
     font-weight: 650
     letter-spacing: 0.01em
+
+@media (pointer: coarse)
+  button, select
+    background-image: linear-gradient(hsl(140, 12%, 26%), hsl(140, 14%, 17%))
+    border: 1px solid hsl(140, 10%, 8%)
+    box-shadow: 0 1px 0 rgba(white, 0.14) inset, 0 -2px 3px rgba(black, 0.35) inset, 0 2px 4px rgba(black, 0.4)
+    color: hsl(42, 35%, 90%)
+    text-shadow: 0 1px 1px rgba(black, 0.6)
+  button:active
+    background-image: linear-gradient(hsl(145, 30%, 30%), hsl(145, 32%, 20%))
+    box-shadow: 0 2px 5px rgba(black, 0.5) inset
+  input[type="range"]
+    &::-webkit-slider-runnable-track
+      height: 8px
+      background: linear-gradient(hsl(0, 0%, 6%), hsl(140, 10%, 20%))
+      border-radius: 4px
+      box-shadow: 0 1px 0 rgba(white, 0.12), 0 2px 3px rgba(black, 0.5) inset
+    &::-webkit-slider-thumb
+      width: 40px
+      height: 40px
+      margin-top: -16px
+      background: radial-gradient(circle at 35% 30%, hsl(42, 30%, 82%), hsl(140, 12%, 34%) 55%, hsl(140, 14%, 16%))
+      border: 2px solid hsl(0, 0%, 7%)
+      box-shadow: 0 3px 6px rgba(black, 0.55), 0 1px 0 rgba(white, 0.35) inset
+    &::-moz-range-thumb
+      width: 40px
+      height: 40px
+      background: radial-gradient(circle at 35% 30%, hsl(42, 30%, 82%), hsl(140, 12%, 34%) 55%, hsl(140, 14%, 16%))
+      border: 2px solid hsl(0, 0%, 7%)
+      box-shadow: 0 3px 6px rgba(black, 0.55)
+  [data-device-panel], [data-mixer]
+    background-image: linear-gradient(hsl(140, 11%, 19%), hsl(140, 13%, 13%))
+
+@media (pointer: coarse)
+  dialog, [data-device-dialog]
+    background-image: linear-gradient(hsl(140, 12%, 20%), hsl(140, 14%, 12%))
+    border: 1px solid hsl(36, 28%, 36%)
+    box-shadow: 0 18px 50px rgba(black, 0.65), 0 1px 0 rgba(white, 0.12) inset
+    border-radius: 1.1rem
+  h1, h2, h3, h4, h5
+    letter-spacing: 0.04em
+    text-shadow: 0 1px 1px rgba(black, 0.7)
+  [data-tablet-view-bar]
+    background-image: linear-gradient(hsl(140, 13%, 21%), hsl(140, 15%, 12%))
+    border-top: 1px solid hsl(36, 30%, 36%)
+    box-shadow: 0 -6px 18px rgba(black, 0.45)
+  .wheel .kb-button, .kb-button
+    border-radius: 50%
+    font-weight: 700

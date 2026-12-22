@@ -157,8 +157,8 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                 }, 600)
             }
         }
-        const plus: HTMLButtonElement = <button className="kb-button wheel-step" onclick={() => step(0.15)}>+</button>
-        const minus: HTMLButtonElement = <button className="kb-button wheel-step" onclick={() => step(-0.15)}>−</button>
+        const plus: HTMLButtonElement = <button className="kb-button wheel-step" onclick={() => step(spring ? 2 : 1)}>+</button>
+        const minus: HTMLButtonElement = <button className="kb-button wheel-step" onclick={() => step(spring ? -2 : -1)}>−</button>
         strip.append(plus, track, minus, caption)
         const apply = (event: PointerEvent): void => {
             window.clearTimeout(springTimer)
@@ -181,8 +181,8 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
     }
     const wheels: HTMLElement = <div style={{display: "flex", gap: "0.8em", padding: "0.4em 0.8em"}}/>
     wheels.append(
-        wheel("Pitch", value => softwareMIDIInput.sendPitchBend(value), true),
-        wheel("Mod", value => softwareMIDIInput.sendControlChange(1, Math.round(clamp(value, 0, 1) * 127)), false))
+        wheel("Pitch", value => {softwareMIDIInput.sendPitchBend(value); window.dispatchEvent(new CustomEvent("tablet-wheel", {detail: {kind: "pitch", value}})); velocityLabel.textContent = `Pitch ${value > 0 ? "+" : ""}${Math.round(value * 100)}%`}, true),
+        wheel("Mod", value => {softwareMIDIInput.sendControlChange(1, Math.round(clamp(value, 0, 1) * 127)); window.dispatchEvent(new CustomEvent("tablet-wheel", {detail: {kind: "mod", value}})); velocityLabel.textContent = `Mod ${Math.round(value * 100)}%`}, false))
     const pianoSection: HTMLElement = <div className="piano-section"/>
     const chordSection: HTMLElement = <div className="chord-section"/>
     const drumSection: HTMLElement = <div className="drum-section"/>

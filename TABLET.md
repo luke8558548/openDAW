@@ -822,3 +822,5 @@ Tuner under Sound. Big-button strip is opt-in only (hidden until pinned).
 Primary buttons bigger (4.3rem). Integration test: exactly 7 primaries, every
 secondary in exactly one row, Play/Sound highlights derive from real state.
 Tests 50/50, tsc clean in touched files. Touch feel = Luke verdict.
+
+Pass 77: Song renamed Tracks; pitch/mod wheels audible via channel macros (pitch=tone/air sweep, mod=echo/space; true engine pitch-bend still missing), +/- snap fully up/down; sound-desk skin (knob-style slider thumbs, engraved buttons, panel gradients).

@@ -576,6 +576,15 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
     }
     window.addEventListener("tablet-mic", onMic)
     lifecycle.own({terminate: () => window.removeEventListener("tablet-mic", onMic)})
+    const onWheel = (event: Event): void => {
+        const detail = (event as CustomEvent<{kind: string, value: number}>).detail
+        if (!isDefined(detail)) {return}
+        if (detail.kind === "pitch") {applyMacros({tone: detail.value, air: Math.max(0, detail.value)}, false)}
+        else {applyMacros({echo: detail.value * 0.7, space: detail.value * 0.6}, false)}
+        refresh()
+    }
+    window.addEventListener("tablet-wheel", onWheel)
+    lifecycle.own({terminate: () => window.removeEventListener("tablet-wheel", onWheel)})
     window.addEventListener("tablet-preset", onPreset)
     lifecycle.own({terminate: () => window.removeEventListener("tablet-preset", onPreset)})
     const readMacro = (key: MacroKey): number => {
