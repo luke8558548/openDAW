@@ -193,22 +193,42 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
                 const wrap = document.createElement("label")
                 wrap.style.cssText = "display:flex;flex-direction:column;gap:6px;font-size:17px"
                 const slider = document.createElement("input")
-                slider.type = "range"; slider.min = "0"; slider.max = "100"; slider.value = "50"
+                slider.type = "range"; slider.min = "0"; slider.max = "100"
                 slider.style.cssText = "width:100%;height:36px"
+                // Pass 71: start from the macro's real value (no jump on first
+                // touch) and dispatch "change" on release so the drag seals
+                // as ONE undo step instead of merging into the next edit.
+                const macroName = name === "Pedal" ? "Space" : name
+                const macroInput = (): HTMLInputElement | null => {
+                    let found: HTMLInputElement | null = null
+                    document.querySelectorAll(".macro").forEach(macro => {
+                        if (macro.querySelector(".name")?.textContent === macroName) {
+                            found = macro.querySelector("input")
+                        }
+                    })
+                    return found
+                }
+                const current = macroInput()
+                slider.value = String(Math.round(100 * (name === "Velocity"
+                    ? Math.min(1, Math.max(0, parseFloat(
+                        localStorage.getItem("tablet-velocity-curve") ?? "0.5") || 0.5))
+                    : current === null ? 0.5
+                    : macroName === "Tone" ? (current.valueAsNumber + 1) / 2
+                    : Math.min(1, Math.max(0, current.valueAsNumber)))))
                 slider.oninput = () => {
                     const value = Number(slider.value) / 100
                     if (name === "Velocity") {localStorage.setItem("tablet-velocity-curve", String(value))}
-                    // Drive the matching Smart Controls macro (Tone/Space/Pedal->Space)
-                    const macroName = name === "Pedal" ? "Space" : name
-                    document.querySelectorAll(".macro").forEach(macro => {
-                        if (macro.querySelector(".name")?.textContent === macroName) {
-                            const input = macro.querySelector("input")
-                            if (input !== null) {
-                                input.valueAsNumber = macroName === "Tone" ? value * 2 - 1 : value
-                                input.dispatchEvent(new Event("input", {bubbles: true}))
-                            }
-                        }
-                    })
+                    const input = macroInput()
+                    if (input !== null && name !== "Velocity") {
+                        input.valueAsNumber = macroName === "Tone" ? value * 2 - 1 : value
+                        input.dispatchEvent(new Event("input", {bubbles: true}))
+                    }
+                }
+                slider.onchange = () => {
+                    const input = macroInput()
+                    if (input !== null && name !== "Velocity") {
+                        input.dispatchEvent(new Event("change", {bubbles: true}))
+                    }
                 }
                 wrap.append(name, slider)
                 controls.append(wrap)

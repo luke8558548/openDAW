@@ -785,3 +785,22 @@ Tests: TabletBehaviour 44/44; tsc clean in touched files.
   failure stops mic.
 - Template play surface highlight syncs with stored mode.
 Tests: TabletBehaviour 44/44; tsc clean in touched files.
+
+## Pass 71 audit queue (2026-12-22 night)
+- Plugin window sliders start from the macro's real value (no jump) and
+  dispatch change on release: one sealed undo step per drag, macro
+  active-state clears. Macro/Morph/EQ drags seal undo at gesture start too.
+- Performance FX restore is exact: device fields snapshotted and restored
+  on the same track even if selection moved; undo sealed at both ends so
+  a hold never merges into the next edit; teardown restores; a device
+  created by the hold is switched back off.
+- Tone/Air no longer fight: Air owns its own "Air EQ" box, Tone/Body and
+  the graphic EQ share the main EQ. Strip presets applying both now keep both.
+- Sampler creation single-flight: double-tap while audio loads makes one
+  track, not two.
+- Follow restores each marker's ORIGINAL plays on off/stop (was blanket 1,
+  and one stop path restored nothing) - user section repeats survive.
+- Plugin preset chips actually apply: macro snapshot per preset, one undo
+  step, plain notice (was dispatching an event nobody listened to).
+Tests: TabletBehaviour 46/46; tsc clean in touched files (62 pre-existing
+errors elsewhere from unbuilt dist types). Touch feel is Luke's verdict.

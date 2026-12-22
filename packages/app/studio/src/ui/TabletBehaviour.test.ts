@@ -389,3 +389,29 @@ describe("pass 65 preview, lazy chop, section chords, sketch, audio capture", ()
         expect(TabletBehaviour.previewStopPitches([])).toEqual([])
     })
 })
+
+describe("pass 71 audit queue", () => {
+    it("every plugin preset chip applies a bounded macro snapshot", () => {
+        const labels = ["Salamander Grand", "Big Rusty Drums", "808 Kit", "MNO Bass", "Surge XT", "Other"]
+        labels.forEach(label => TabletBehaviour.presetsFor(label).forEach(preset => {
+            const macros = TabletBehaviour.presetMacros(preset)
+            expect(Object.keys(macros).sort()).toEqual(
+                ["air", "body", "echo", "punch", "space", "tone", "warmth"])
+            expect(macros.tone).toBeGreaterThanOrEqual(-1)
+            expect(macros.tone).toBeLessThanOrEqual(1)
+            expect(macros.air).toBeGreaterThanOrEqual(0)
+            expect(macros.air).toBeLessThanOrEqual(1)
+        }))
+        expect(TabletBehaviour.presetMacros("Worship").space)
+            .toBeGreaterThan(TabletBehaviour.presetMacros("Soft Felt").space)
+        expect(TabletBehaviour.presetMacros("Nope")).toEqual(TabletBehaviour.presetMacros("Init"))
+    })
+    it("follow restores original marker plays, sampler is single-flight", () => {
+        const snapshot = {"verse": 3, "chorus": 0}
+        expect(TabletBehaviour.followRestorePlays(snapshot, "verse")).toBe(3)
+        expect(TabletBehaviour.followRestorePlays(snapshot, "chorus")).toBe(0)
+        expect(TabletBehaviour.followRestorePlays(snapshot, "new-marker")).toBe(1)
+        expect(TabletBehaviour.samplerMayStart(false)).toBe(true)
+        expect(TabletBehaviour.samplerMayStart(true)).toBe(false)
+    })
+})

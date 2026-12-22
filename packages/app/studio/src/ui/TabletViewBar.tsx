@@ -352,7 +352,8 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     // Pass 61: sampler-lite + chop-to-pads as real sampler zones (Logic Quick
     // Sampler style). The original region stays put, the transport is never
     // hijacked, and pads/keys play only the new sampler track.
-    const makeSampler = async (slices: number, lazyTapPositions: ReadonlyArray<number> = []): Promise<boolean> => {
+    const samplerBusy = {busy: false}
+    const makeSamplerInner = async (slices: number, lazyTapPositions: ReadonlyArray<number> = []): Promise<boolean> => {
         const region = selectedRegions().find(candidate => candidate.isAudioRegion())
         if (!isDefined(region) || !region.isAudioRegion()) {
             notify(slices > 1
@@ -442,6 +443,19 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             : `Sampler track made from "${region.label}" - play it on the keyboard, middle C is the original pitch. Undo removes it.`)
         refresh()
         return true
+    }
+    // Pass 71: double-tap while audio loads made two sampler tracks
+    const makeSampler = async (slices: number, lazyTapPositions: ReadonlyArray<number> = []): Promise<boolean> => {
+        if (!TabletBehaviour.samplerMayStart(samplerBusy.busy)) {
+            notify("Already making that sampler - one moment.")
+            return false
+        }
+        samplerBusy.busy = true
+        try {
+            return await makeSamplerInner(slices, lazyTapPositions)
+        } finally {
+            samplerBusy.busy = false
+        }
     }
     const chopToPads = (slices: number): void => {void makeSampler(slices)}
     // Pass 59: beat breaker - first 16th stutters across the bar (audio + notes)
@@ -1039,7 +1053,20 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     }
     // Follow-action-lite: loop a section N times, then advance or stop
     const followState = {on: false, repeats: 2, action: "next" as TabletBehaviour.FollowAction,
-        section: -1, loops: 0, lastPosition: 0, timer: 0}
+        section: -1, loops: 0, lastPosition: 0, timer: 0,
+        originalPlays: {} as Record<string, number>}
+    const followMarkers = () => service.project.timelineBoxAdapter.markerTrack.events.asArray()
+        .toSorted((left, right) => left.position - right.position)
+    // Pass 71: restore each marker's ORIGINAL plays (user repeats survive)
+    const restoreFollowPlays = (): void => {
+        if (!service.hasProfile) {return}
+        const snapshot = followState.originalPlays
+        followState.originalPlays = {}
+        service.project.editing.modify(() => followMarkers().forEach(marker =>
+            marker.box.plays.setValue(TabletBehaviour.followRestorePlays(
+                snapshot, UUID.toString(marker.box.address.uuid)))), false)
+        service.project.editing.mark()
+    }
     const followSections = (): ReadonlyArray<TabletBehaviour.Section> => {
         if (!service.hasProfile) {return []}
         const markers = service.project.timelineBoxAdapter.markerTrack.events.asArray()
@@ -1075,9 +1102,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             followState.on = false
             window.clearInterval(followState.timer)
             service.project.engine.stop()
-            service.project.editing.modify(() =>
-                service.project.timelineBoxAdapter.markerTrack.events.asArray()
-                    .forEach(marker => marker.box.plays.setValue(1)))
+            restoreFollowPlays()
             notify(`Follow: ${last.label} done - stopped. Tap Follow sections to run it again.`)
         } else if (followState.lastPosition > section.to - 480 && position < section.from + 480) {
             followState.loops++
@@ -1087,7 +1112,9 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             if (decision === "advance") {setFollowLoop(followState.section + 1)}
             else if (decision === "stop") {
                 followState.on = false
+                window.clearInterval(followState.timer)
                 service.project.engine.stop()
+                restoreFollowPlays()
                 notify(`Follow: ${section.label} done - stopped. Tap Follow sections to run it again.`)
             } else if (decision === "loop-section") {
                 followState.loops = 0
@@ -1100,12 +1127,8 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         if (followState.on) {
             followState.on = false
             window.clearInterval(followState.timer)
-            if (service.hasProfile) {
-                service.project.editing.modify(() =>
-                    service.project.timelineBoxAdapter.markerTrack.events.asArray()
-                        .forEach(marker => marker.box.plays.setValue(1)))
-            }
-            notify("Follow off - sections play once each again, you are driving.")
+            restoreFollowPlays()
+            notify("Follow off - your section repeats are back as they were, you are driving.")
             return
         }
         const sections = followSections()
@@ -1118,8 +1141,9 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         const index = Math.max(0, sections.findLastIndex(section => section.from <= at))
         // Native engine repeats: marker plays is sample-accurate, no watcher
         // needed for next/repeat. Stop still needs the position watcher.
-        const markers = service.project.timelineBoxAdapter.markerTrack.events.asArray()
-            .toSorted((left, right) => left.position - right.position)
+        const markers = followMarkers()
+        followState.originalPlays = Object.fromEntries(markers.map(marker =>
+            [UUID.toString(marker.box.address.uuid), marker.box.plays.getValue()]))
         service.project.editing.modify(() => markers.forEach((marker, markerIndex) =>
             marker.box.plays.setValue(followState.action === "repeat" && markerIndex === index
                 ? 0 : followState.repeats)))

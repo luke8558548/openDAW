@@ -37,6 +37,44 @@ export namespace TabletBehaviour {
         return ["Init", "Warm", "Bright", "Soft"]
     }
     export const windowControls = ["Tone", "Space", "Pedal", "Velocity"] as const
+    // Pass 71: plugin preset chips apply a real macro snapshot (one undo step)
+    export const presetMacros = (preset: string): Readonly<Record<string, number>> => {
+        const table: Readonly<Record<string, Readonly<Record<string, number>>>> = {
+            "Concert": {tone: 0.1, body: 0.2, space: 0.45, echo: 0, punch: 0.15, warmth: 0.15, air: 0.25},
+            "Warm Ballad": {tone: -0.35, body: 0.35, space: 0.55, echo: 0.1, punch: 0.2, warmth: 0.45, air: 0.1},
+            "Bright Pop": {tone: 0.55, body: 0.1, space: 0.25, echo: 0.15, punch: 0.4, warmth: 0.1, air: 0.5},
+            "Soft Felt": {tone: -0.6, body: 0.15, space: 0.35, echo: 0, punch: 0.1, warmth: 0.35, air: 0},
+            "Worship": {tone: -0.1, body: 0.25, space: 0.75, echo: 0.35, punch: 0.15, warmth: 0.4, air: 0.4},
+            "Studio Kit": {tone: 0.25, body: 0.35, space: 0.2, echo: 0, punch: 0.65, warmth: 0.35, air: 0.3},
+            "Dry Punch": {tone: 0.15, body: 0.3, space: 0, echo: 0, punch: 0.8, warmth: 0.25, air: 0.2},
+            "Roomy": {tone: 0, body: 0.3, space: 0.65, echo: 0.1, punch: 0.35, warmth: 0.3, air: 0.25},
+            "Soft Brushes": {tone: -0.4, body: 0.1, space: 0.4, echo: 0, punch: 0.15, warmth: 0.3, air: 0.05},
+            "Saturated Long": {tone: -0.3, body: 0.55, space: 0.05, echo: 0, punch: 0.4, warmth: 0.65, air: 0},
+            "Clean Long": {tone: -0.1, body: 0.5, space: 0, echo: 0, punch: 0.3, warmth: 0.1, air: 0.05},
+            "Saturated Short": {tone: -0.2, body: 0.45, space: 0, echo: 0, punch: 0.55, warmth: 0.6, air: 0},
+            "Clean Short": {tone: 0, body: 0.4, space: 0, echo: 0, punch: 0.45, warmth: 0.1, air: 0.1},
+            "Fat Mono": {tone: -0.25, body: 0.55, space: 0, echo: 0, punch: 0.45, warmth: 0.55, air: 0},
+            "Glide Lead Bass": {tone: 0.2, body: 0.3, space: 0.15, echo: 0.2, punch: 0.35, warmth: 0.4, air: 0.2},
+            "Round Sub": {tone: -0.5, body: 0.65, space: 0, echo: 0, punch: 0.3, warmth: 0.3, air: 0},
+            "Growl": {tone: 0.35, body: 0.4, space: 0.05, echo: 0, punch: 0.5, warmth: 0.8, air: 0.25},
+            "Worship Pad": {tone: -0.15, body: 0.1, space: 0.8, echo: 0.45, punch: 0.1, warmth: 0.45, air: 0.4},
+            "Warm Keys": {tone: -0.3, body: 0.25, space: 0.4, echo: 0.2, punch: 0.2, warmth: 0.45, air: 0.15},
+            "Strings": {tone: 0.1, body: 0.15, space: 0.6, echo: 0.15, punch: 0.1, warmth: 0.25, air: 0.45},
+            "Brass": {tone: 0.45, body: 0.3, space: 0.3, echo: 0.05, punch: 0.35, warmth: 0.3, air: 0.35},
+            "Lead": {tone: 0.4, body: 0.1, space: 0.25, echo: 0.35, punch: 0.3, warmth: 0.35, air: 0.4},
+            "Init": {tone: 0, body: 0, space: 0, echo: 0, punch: 0, warmth: 0, air: 0},
+            "Warm": {tone: -0.35, body: 0.3, space: 0.3, echo: 0.05, punch: 0.2, warmth: 0.5, air: 0.1},
+            "Bright": {tone: 0.5, body: 0, space: 0.2, echo: 0.1, punch: 0.3, warmth: 0.1, air: 0.55},
+            "Soft": {tone: -0.5, body: 0.15, space: 0.45, echo: 0.1, punch: 0.1, warmth: 0.35, air: 0.05}
+        }
+        return table[preset] ?? table["Init"]
+    }
+    // Pass 71: Follow restores each marker's original plays, never a blanket 1
+    export const followRestorePlays = (snapshot: Readonly<Record<string, number>>,
+                                       markerKey: string): number =>
+        snapshot[markerKey] ?? 1
+    // Pass 71: sampler creation is single-flight (double tap makes one track)
+    export const samplerMayStart = (busy: boolean): boolean => !busy
     // Mixer bus/aux sends view
     export const sendTargets = ["Reverb Bus", "Delay Bus", "Parallel Punch", "Chorus Bus"] as const
     // Arrangement: swap adjacent sections (pure plan, ppqn positions)

@@ -180,17 +180,40 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         return box
     }
 
+    // Pass 71: Tone/Body/graphic EQ share the main EQ; Air owns its own
+    // "Air EQ" box, so Tone and Air no longer overwrite the same shelf.
+    const findEqBox = (air: boolean): Optional<RevampDeviceBox> => {
+        const current = context()
+        if (!isDefined(current)) {return undefined}
+        const boxes = current.host.audioEffects.mapOr(chain => chain.adapters(), [])
+            .map(adapter => adapter.box).filter(box => box instanceof RevampDeviceBox)
+        const found = air
+            ? boxes.find(box => box.label.getValue() === "Air EQ")
+            : boxes.find(box => box.label.getValue() !== "Air EQ")
+        return isDefined(found) ? asInstanceOf(found, RevampDeviceBox) : undefined
+    }
+    const ensureEqBox = (air: boolean): Optional<RevampDeviceBox> => {
+        const existing = findEqBox(air)
+        if (isDefined(existing)) {return existing}
+        const current = context()
+        if (!isDefined(current)) {return undefined}
+        const field = current.host.audioEffectsField
+        if (field.isEmpty()) {return undefined}
+        const box = asInstanceOf(
+            current.project.api.insertEffect(field.unwrap(), EffectFactories.AudioNamed["Revamp"]),
+            RevampDeviceBox)
+        box.label.setValue(air ? "Air EQ" : "EQ")
+        eqBands.forEach(band => {
+            box[band.key].frequency.setValue(band.freq)
+            box[band.key].gain.setValue(0)
+        })
+        return box
+    }
+
     // Graphic EQ wiring (after context/ensureBox exist)
     const eqState = {selected: 2}
-    const eqBox = (create: boolean): Optional<RevampDeviceBox> => create
-        ? ensureBox<RevampDeviceBox>(RevampDeviceBox, "Revamp", box => {
-            box.label.setValue("EQ")
-            eqBands.forEach(band => {
-                box[band.key].frequency.setValue(band.freq)
-                box[band.key].gain.setValue(0)
-            })
-        })
-        : findBox<RevampDeviceBox>(RevampDeviceBox)
+    const eqBox = (create: boolean): Optional<RevampDeviceBox> =>
+        create ? ensureEqBox(false) : findEqBox(false)
     const freqToX = (freq: number): number =>
         16 + (Math.log10(clamp(freq, 40, 16000) / 40) / Math.log10(16000 / 40)) * 288
     const xToFreq = (x: number): number =>
@@ -238,6 +261,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         if (band === null) {return}
         eqDrag = parseInt(band)
         eqState.selected = eqDrag
+        context()?.project.editing.mark()
         eqSvg.setPointerCapture(event.pointerId)
         drawEq()
         event.preventDefault()
@@ -287,14 +311,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         const unit = current.host.audioUnitBoxAdapter().box
         switch (key) {
             case "tone": {
-                const eq = create ? ensureBox<RevampDeviceBox>(RevampDeviceBox, "Revamp", box => {
-                    box.label.setValue("Tone EQ")
-                    box.lowShelf.gain.setValue(0)
-                    box.lowBell.gain.setValue(0)
-                    box.midBell.gain.setValue(0)
-                    box.highBell.gain.setValue(0)
-                    box.highShelf.gain.setValue(0)
-                }) : findBox<RevampDeviceBox>(RevampDeviceBox)
+                const eq = create ? ensureEqBox(false) : findEqBox(false)
                 if (isDefined(eq)) {
                     eq.enabled.setValue(true)
                     // Tone owns the top bands; Body owns the lows, so they never fight
@@ -304,9 +321,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                 break
             }
             case "body": {
-                const eq = create ? ensureBox<RevampDeviceBox>(RevampDeviceBox, "Revamp", box => {
-                    box.label.setValue("Tone EQ")
-                }) : findBox<RevampDeviceBox>(RevampDeviceBox)
+                const eq = create ? ensureEqBox(false) : findEqBox(false)
                 if (isDefined(eq)) {
                     eq.enabled.setValue(true)
                     eq.lowShelf.gain.setValue(amount * 6)
@@ -370,11 +385,9 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                 break
             }
             case "air": {
-                const eq = create ? ensureBox<RevampDeviceBox>(RevampDeviceBox, "Revamp", box => {
-                    box.label.setValue("Air EQ")
-                }) : findBox<RevampDeviceBox>(RevampDeviceBox)
+                const eq = create ? ensureEqBox(true) : findEqBox(true)
                 if (isDefined(eq)) {
-                    eq.enabled.setValue(true)
+                    eq.enabled.setValue(amount > 0.01)
                     eq.highShelf.gain.setValue(amount * 8)
                 }
                 break
@@ -439,48 +452,113 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
         morph.type = "range"; morph.min = "0"; morph.max = "1"; morph.step = "any"; morph.value = "0"
         morph.style.cssText = "width:100%;min-height:3rem"
         morph.setAttribute("aria-label", "Morph Intimate to Big")
+        morph.addEventListener("pointerdown", () => {context()?.project.editing.mark()})
         morph.addEventListener("input", () => {
             applyMacros(TabletBehaviour.morphMacros(morph.valueAsNumber), false)
             refresh()
         })
         morph.addEventListener("change", markUndoStep)
         const fxRow = document.createElement("div"); fxRow.className = "region-buttons"
+        // Pass 71: snapshot the exact device fields, restore them on the
+        // SAME track even if selection moved, seal undo at both boundaries
+        // so a hold never merges into the next edit, restore on teardown.
+        type FxField = {getValue(): number | boolean, setValue(value: never): void}
+        const fxFields = (host: DeviceHost, macro: MacroKey): Array<FxField> => {
+            const boxes = host.audioEffects.mapOr(chain => chain.adapters(), [])
+                .map(adapter => adapter.box)
+            const pick = <T,>(clazz: Class<T>): Optional<T> => {
+                const found = boxes.find(box => box instanceof clazz)
+                return isDefined(found) ? asInstanceOf(found, clazz) : undefined
+            }
+            switch (macro) {
+                case "space": {
+                    const box = pick(ReverbDeviceBox)
+                    return isDefined(box) ? [box.enabled, box.wet, box.decay] as Array<FxField> : []
+                }
+                case "echo": {
+                    const box = pick(DelayDeviceBox)
+                    return isDefined(box) ? [box.enabled, box.wet, box.feedback] as Array<FxField> : []
+                }
+                case "punch": {
+                    const box = pick(CompressorDeviceBox)
+                    return isDefined(box) ? [box.enabled, box.threshold, box.ratio,
+                        box.attack, box.release, box.knee, box.makeup] as Array<FxField> : []
+                }
+                case "air": {
+                    const box = boxes.filter(entry => entry instanceof RevampDeviceBox)
+                        .find(entry => entry.label.getValue() === "Air EQ")
+                    return isDefined(box)
+                        ? [box.enabled, box.highShelf.gain] as Array<FxField> : []
+                }
+                default:
+                    return []
+            }
+        }
         TabletBehaviour.PerformanceFx.forEach(fx => {
             const button = document.createElement("button")
             button.className = "region-button"; button.textContent = `Hold: ${fx.label}`
             button.style.touchAction = "none"
-            let before: Optional<number> = undefined
-            const start = (event: Event): void => {
+            let held: Optional<{project: Project, host: DeviceHost,
+                fields: Array<FxField>, values: Array<number | boolean>}> = undefined
+            const end = (): void => {
+                if (!isDefined(held)) {return}
+                const restore = held
+                held = undefined
+                // Fields may be empty if the device was created by the hold:
+                // re-find it now and switch it off, leaving the track as found.
+                const fields = restore.fields.length > 0
+                    ? restore.fields : fxFields(restore.host, fx.macro as MacroKey)
+                restore.project.editing.modify(() => fields.forEach((field, index) => {
+                    const value = restore.values[index]
+                    field.setValue((isDefined(value) ? value : false) as never)
+                }), false)
+                restore.project.editing.mark()
+                button.classList.remove("active"); refresh()
+            }
+            const start = (event: PointerEvent): void => {
                 event.preventDefault()
-                if (isDefined(before)) {return}
-                before = readMacro(fx.macro as MacroKey)
+                if (isDefined(held)) {return}
+                const current = context()
+                if (!isDefined(current)) {return}
+                current.project.editing.mark()
+                const fields = fxFields(current.host, fx.macro as MacroKey)
+                held = {project: current.project, host: current.host, fields,
+                    values: fields.map(field => field.getValue())}
+                button.setPointerCapture(event.pointerId)
                 applyMacro(fx.macro as MacroKey, fx.amount, true, false)
                 button.classList.add("active"); refresh()
-            }
-            const end = (): void => {
-                if (!isDefined(before)) {return}
-                applyMacro(fx.macro as MacroKey, TabletBehaviour.perfFxRestore(before), false, false)
-                before = undefined; button.classList.remove("active"); refresh()
             }
             button.addEventListener("pointerdown", start)
             button.addEventListener("pointerup", end)
             button.addEventListener("pointercancel", end)
-            button.addEventListener("pointerleave", end)
+            button.addEventListener("lostpointercapture", end)
+            lifecycle.own({terminate: end})
             fxRow.append(button)
         })
         morphSection.append(heading, hint, morph, fxRow)
     }
+    // Pass 71: plugin-window preset chips land here and actually apply
+    const onPreset = (event: Event): void => {
+        const detail = (event as CustomEvent<{label: string, preset: string}>).detail
+        if (!isDefined(detail)) {return}
+        applyMacros(TabletBehaviour.presetMacros(detail.preset), true)
+        refresh()
+        RuntimeNotifier.notify({icon: "Info",
+            message: `${detail.preset} applied to ${detail.label} - Tone/Space/Punch/Warmth/Air set, sliders still adjust it. One Undo restores.`})
+    }
+    window.addEventListener("tablet-preset", onPreset)
+    lifecycle.own({terminate: () => window.removeEventListener("tablet-preset", onPreset)})
     const readMacro = (key: MacroKey): number => {
         const current = context()
         if (!isDefined(current)) {return 0}
         const unit = current.host.audioUnitBoxAdapter().box
         switch (key) {
             case "tone": {
-                const eq = findBox<RevampDeviceBox>(RevampDeviceBox)
+                const eq = findEqBox(false)
                 return isDefined(eq) && eq.enabled.getValue() ? clamp(eq.highShelf.gain.getValue() / 6, -1, 1) : 0
             }
             case "body": {
-                const eq = findBox<RevampDeviceBox>(RevampDeviceBox)
+                const eq = findEqBox(false)
                 return isDefined(eq) && eq.enabled.getValue() ? clamp(eq.lowShelf.gain.getValue() / 6, -1, 1) : 0
             }
             case "space": {
@@ -503,7 +581,7 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
                 return isDefined(sat) && sat.enabled.getValue() ? clamp(sat.inputGain.getValue() / 14, 0, 1) : 0
             }
             case "air": {
-                const eq = findBox<RevampDeviceBox>(RevampDeviceBox)
+                const eq = findEqBox(true)
                 return isDefined(eq) && eq.enabled.getValue() ? clamp(eq.highShelf.gain.getValue() / 8, 0, 1) : 0
             }
             case "volume":
@@ -599,7 +677,10 @@ export const SmartControls = ({lifecycle, service}: Construct) => {
     }
     macros.forEach(macro => {
         lifecycle.ownAll(
-            Events.subscribe(macro.input, "pointerdown", () => {active.key = macro.key}),
+            Events.subscribe(macro.input, "pointerdown", () => {
+                active.key = macro.key
+                context()?.project.editing.mark()
+            }),
             Events.subscribe(macro.input, "input", () => {
                 active.key = macro.key
                 applyMacro(macro.key, macro.input.valueAsNumber, true, false)
