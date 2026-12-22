@@ -397,7 +397,10 @@ export namespace DeviceDialog {
                 </div>
             )
         }
+        const previewTimers: Array<number> = []
         const samplePhrase = (entry: DeviceEntry): void => {
+            previewTimers.forEach(timer => window.clearTimeout(timer))
+            previewTimers.length = 0
             pick(entry)
             const text = [entry.name, ...entry.tags].join(" ").toLowerCase()
             const kind = entry.name.toLowerCase().includes("808 bass") ? "bass808"
@@ -411,10 +414,12 @@ export namespace DeviceDialog {
             const phrase = TabletBehaviour.previewPhrase(kind, key.root, minor, bpm)
             const {softwareMIDIInput} = MidiDevices
             phrase.forEach(note => {
-                setTimeout(() => softwareMIDIInput.sendNoteOn(note.pitch, note.velocity),
-                    note.delayMs + 350 + align)
-                setTimeout(() => softwareMIDIInput.sendNoteOff(note.pitch),
-                    note.delayMs + 350 + align + note.holdMs)
+                previewTimers.push(window.setTimeout(() =>
+                    softwareMIDIInput.sendNoteOn(note.pitch, note.velocity),
+                    note.delayMs + 350 + align))
+                previewTimers.push(window.setTimeout(() =>
+                    softwareMIDIInput.sendNoteOff(note.pitch),
+                    note.delayMs + 350 + align + note.holdMs))
             })
         }
         const elementOf = (entry: DeviceEntry): HTMLElement => {

@@ -720,3 +720,13 @@ Undo history jump back two steps.
   and keeps nothing. No always-listening buffer.
 Tests: TabletBehaviour 42/42; tsc clean in touched files. Touch/mic feel is
 Luke's verdict.
+
+## Pass 66 pass-65 audit (2026-12-22)
+- Audio capture privacy: mic/recorder now stop on ANY close (Done,
+  outside tap, opening another card, Discard); double-Start guarded;
+  capture auto-stopped at 8 bars stays keepable instead of discarding.
+- Lazy chop: Make slices with no chop points explains instead of
+  silently making a playable sampler.
+- Sketch: second finger can no longer steal/stop the first finger's note.
+- Library Sample: new preview cancels the previous phrase's timers so
+  previews never overlap.

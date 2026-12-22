@@ -304,6 +304,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             active.pointer = -1
         }
         const play = (event: PointerEvent): void => {
+            if (active.pointer >= 0 && event.pointerId !== active.pointer) {return}
             const rect = sketchPad.getBoundingClientRect()
             const note = TabletBehaviour.sketchNote((event.clientX - rect.left) / rect.width,
                 (event.clientY - rect.top) / rect.height, root, minor, octave.getValue() - 5)
@@ -322,8 +323,8 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
             play(event)
         }
         sketchPad.onpointermove = event => {if (event.buttons > 0) {play(event)}}
-        sketchPad.onpointerup = stop
-        sketchPad.onpointercancel = stop
+        sketchPad.onpointerup = event => {if (event.pointerId === active.pointer) {stop()}}
+        sketchPad.onpointercancel = event => {if (event.pointerId === active.pointer) {stop()}}
     }
     sketchSection.append(sketchPad)
     // Pass 59: ? help overlay for the play surfaces

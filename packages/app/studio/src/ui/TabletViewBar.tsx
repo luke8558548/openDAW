@@ -610,10 +610,14 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             return parsed === null ? fallback : parsed as T
         } catch {return fallback}
     }
-    const overlayCard = (title: string): {overlay: HTMLElement, card: HTMLElement} => {
-        document.querySelector("[data-tablet-tier2]")?.remove()
+    const overlayCard = (title: string, onClose?: () => void): {overlay: HTMLElement, card: HTMLElement} => {
+        const previous = document.querySelector("[data-tablet-tier2]") as
+            (HTMLElement & {tabletOnClose?: () => void}) | null
+        previous?.tabletOnClose?.()
+        previous?.remove()
         const overlay = document.createElement("div")
         overlay.dataset.tabletTier2 = ""
+        ;(overlay as HTMLElement & {tabletOnClose?: () => void}).tabletOnClose = onClose
         overlay.className = "tablet-help-overlay"
         const card = document.createElement("div")
         card.className = "tablet-help-card tablet-tier2-card"
@@ -622,11 +626,11 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         const close = document.createElement("button")
         close.textContent = "Done"
         close.className = "tablet-help-close"
-        close.onclick = () => overlay.remove()
+        close.onclick = () => {onClose?.(); overlay.remove()}
         card.append(heading, close)
         overlay.append(card)
         overlay.addEventListener("pointerdown", event => {
-            if (event.target === overlay) {overlay.remove()}
+            if (event.target === overlay) {onClose?.(); overlay.remove()}
         })
         document.body.append(overlay)
         return {overlay, card}
@@ -663,6 +667,10 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         })
         tap.style.cssText = "min-height:6rem;font-size:1.4rem;width:100%"
         const make = cardButton("Make slices on pads", () => {
+            if (taps.length === 0) {
+                status.textContent = "Tap at least one Chop point inside the region first."
+                return
+            }
             overlay.remove()
             void makeSampler(Math.min(12, taps.length + 1), taps)
         })
@@ -677,23 +685,37 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         if (!service.hasProfile) {notify("Open a song first, then Audio capture."); return}
         const bpm = service.project.timelineBox.bpm.getValue()
         const plan = TabletBehaviour.audioCapturePlan(false, bpm, 8)
-        const {overlay, card} = overlayCard("Audio capture - opt-in")
+        const state: {stream?: MediaStream, recorder?: MediaRecorder, chunks: Array<Blob>,
+            timer?: number, keep: boolean, starting: boolean} = {chunks: [], keep: false, starting: false}
+        const stopStream = (): void => {
+            if (state.timer !== undefined) {window.clearTimeout(state.timer); state.timer = undefined}
+            state.stream?.getTracks().forEach(track => track.stop())
+            state.stream = undefined
+        }
+        const discardCapture = (): void => {
+            state.keep = false
+            state.chunks = []
+            if (isDefined(state.recorder) && state.recorder.state !== "inactive") {
+                state.recorder.onstop = () => stopStream()
+                state.recorder.stop()
+            } else {stopStream()}
+        }
+        const {overlay, card} = overlayCard("Audio capture - opt-in", discardCapture)
         const hint = document.createElement("p")
         hint.textContent = `${plan.label}. Nothing is recorded or kept until you tap Keep. ` +
             `Max ${plan.maxSeconds} seconds (8 bars).`
         const status = document.createElement("p")
         status.textContent = "Mic is off."
-        const state: {stream?: MediaStream, recorder?: MediaRecorder, chunks: Array<Blob>,
-            timer?: number, keep: boolean} = {chunks: [], keep: false}
-        const stopStream = (): void => {
-            if (state.timer !== undefined) {window.clearTimeout(state.timer)}
-            state.stream?.getTracks().forEach(track => track.stop())
-            state.stream = undefined
-        }
         const finish = async (): Promise<void> => {
             stopStream()
-            if (!state.keep || state.chunks.length === 0) {
-                status.textContent = "Discarded - mic off, nothing kept."
+            if (!state.keep) {
+                status.textContent = state.chunks.length > 0
+                    ? "Stopped at 8 bars - mic off. Tap Keep capture to keep it, or Discard."
+                    : "Discarded - mic off, nothing kept."
+                return
+            }
+            if (state.chunks.length === 0) {
+                status.textContent = "Nothing captured yet - tap Start listening first."
                 return
             }
             const blob = new Blob(state.chunks, {type: state.recorder?.mimeType || "audio/webm"})
@@ -722,7 +744,13 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 status.textContent = "This browser cannot record audio here - mic stayed off."
                 return
             }
+            if (state.starting || (isDefined(state.recorder) && state.recorder.state !== "inactive")) {
+                status.textContent = "Already listening - tap Keep capture or Discard."
+                return
+            }
+            state.starting = true
             navigator.mediaDevices.getUserMedia({audio: true}).then(stream => {
+                state.starting = false
                 state.stream = stream
                 state.chunks = []
                 state.keep = false
@@ -738,6 +766,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                     if (recorder.state !== "inactive") {recorder.stop()}
                 }, plan.maxSeconds * 1000)
             }).catch(() => {
+                state.starting = false
                 status.textContent = "Mic permission was not given - nothing recorded."
             })
         })
@@ -745,18 +774,16 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             state.keep = true
             if (isDefined(state.recorder) && state.recorder.state !== "inactive") {
                 state.recorder.stop()
+            } else if (state.chunks.length > 0) {
+                void finish()
             } else {
+                state.keep = false
                 status.textContent = "Tap Start listening first, play or sing, then Keep capture."
             }
         })
         const discard = cardButton("Discard - mic off", () => {
-            state.keep = false
-            if (isDefined(state.recorder) && state.recorder.state !== "inactive") {
-                state.recorder.stop()
-            } else {
-                stopStream()
-                overlay.remove()
-            }
+            discardCapture()
+            overlay.remove()
         })
         card.append(hint, status, start, keep, discard)
     }
