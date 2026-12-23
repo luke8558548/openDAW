@@ -948,3 +948,9 @@ play while dimmed, mixer header tap no longer deselects the editing track,
 Record guard is a real on/off toggle, NoteEditor Strum/Chop/Glue/Flam/Split/
 Mute explain preconditions and Mute becomes Unmute. Tests 98/98 targeted,
 tsc clean in touched files. Touch feel = Luke verdict.
+Pass 88 import headline fix: stem sample.name kept its extension ("Piano.wav")
+so startBar/gain/pan/mute/solo/colour matching never succeeded - track named
+stripped, compared stripped. Cancelling new-project no longer imports into
+the current song; project gets manifest name; invalid first zip falls through
+to the next; missing stem/MIDI files are named in a warning; plan dedupe
+reserves "(MIDI)" companion names against collisions.

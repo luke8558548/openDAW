@@ -148,11 +148,15 @@ export namespace TabletBehaviour {
     export type LukedawImportEntry = {track: LukedawTrack, stemName: string, midiName: string | null,
         midiMuted: boolean}
     export const lukedawImportPlan = (tracks: ReadonlyArray<LukedawTrack>): ReadonlyArray<LukedawImportEntry> => {
-        const seen = new Map<string, number>()
+        const reserved = new Set<string>()
         return tracks.map(track => {
-            const count = (seen.get(track.name) ?? 0) + 1
-            seen.set(track.name, count)
-            const base = count === 1 ? track.name : `${track.name} ${count}`
+            let base = track.name
+            let suffix = 2
+            while (reserved.has(base) || reserved.has(`${base} (MIDI)`)) {
+                base = `${track.name} ${suffix++}`
+            }
+            reserved.add(base)
+            if (track.midi !== null) {reserved.add(`${base} (MIDI)`)}
             const stemExt = /\.(wav|aif|aiff|mp3|m4a|flac|ogg)$/i.exec(track.stem)?.[0] ?? ".wav"
             return {track, stemName: `${base}${stemExt}`,
                 midiName: track.midi === null ? null : `${base} (MIDI).mid`, midiMuted: true}

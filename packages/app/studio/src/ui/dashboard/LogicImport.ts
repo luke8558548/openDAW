@@ -29,17 +29,24 @@ export namespace LogicImport {
         })
         if (files.length === 0) {return}
         const zipFiles = files.filter(file => /\.(zip|lukedaw)$/i.test(file.name))
-        const zipFile = zipFiles[0]
-        if (zipFiles.length > 1) {
-            RuntimeNotifier.notify({message: `Importing ${zipFile.name} only - pick the other package separately so songs do not mix.`, icon: "Warning"})
-        }
         let lukedaw: TabletBehaviour.LukedawManifest | undefined
         let picked = files
-        if (zipFile !== undefined) {
-            const extracted = await extractLukedaw(zipFile)
-            if (extracted === undefined) {
+        if (zipFiles.length > 0) {
+            let extracted: Awaited<ReturnType<typeof extractLukedaw>>
+            let usedZip: File | undefined
+            for (const zipFile of zipFiles) {
+                extracted = await extractLukedaw(zipFile)
+                if (extracted !== undefined) {usedZip = zipFile; break}
+            }
+            if (extracted === undefined || usedZip === undefined) {
                 RuntimeNotifier.notify({message: "That zip is not a .lukedaw package (no tablet/manifest.json).", icon: "Warning"})
                 return
+            }
+            if (zipFiles.length > 1) {
+                RuntimeNotifier.notify({message: `Importing ${usedZip.name} only - pick the other package separately so songs do not mix.`, icon: "Warning"})
+            }
+            if (extracted.missing.length > 0) {
+                RuntimeNotifier.notify({message: `Missing from package: ${extracted.missing.join(", ")}. Those tracks may be silent.`, icon: "Warning"})
             }
             lukedaw = extracted.manifest
             picked = [...extracted.files, ...files.filter(file => !zipFiles.includes(file))]
@@ -50,7 +57,7 @@ export namespace LogicImport {
             RuntimeNotifier.notify({message: "No audio stems or MIDI files could be imported from those files.", icon: "Warning"})
             return
         }
-        await service.newProject()
+        if (!await service.newProject(lukedaw?.project)) {return}
         if (!service.hasProfile) {return}
         const {project} = service
         let imported = 0
@@ -59,8 +66,9 @@ export namespace LogicImport {
             const resolved = await TimelineDragAndDrop.resolveSamples(service, {type: "file", files: audioFiles, entries: []})
             const plan = lukedaw === undefined ? [] : TabletBehaviour.lukedawImportPlan(lukedaw.tracks)
             project.editing.modify(() => resolved.forEach(({sample, audioFileBoxFactory}) => {
-                const {trackBox} = project.api.createInstrument(InstrumentFactories.Tape, {name: sample.name})
-                const entry = plan.find(item => item.stemName.replace(/\.[^.]+$/, "") === sample.name)
+                const baseName = sample.name.replace(/\.[^.]+$/, "")
+                const {trackBox} = project.api.createInstrument(InstrumentFactories.Tape, {name: baseName})
+                const entry = plan.find(item => item.stemName.replace(/\.[^.]+$/, "") === baseName)
                 AudioContentFactory.createNotStretchedRegion({
                     boxGraph: project.boxGraph,
                     targetTrack: trackBox,
@@ -196,17 +204,18 @@ const extractLukedaw = async (zipFile: File) => {
     const manifest = TabletBehaviour.parseLukedawManifest(await zip.files[manifestPath].async("string"))
     if (manifest === undefined) {return undefined}
     const files: Array<File> = []
+    const missing: Array<string> = []
     for (const entry of TabletBehaviour.lukedawImportPlan(manifest.tracks)) {
         const stem = lookup(entry.track.stem)
         if (stem !== undefined) {
             files.push(new File([await stem.async("arraybuffer")], entry.stemName, {type: "audio/wav"}))
-        }
+        } else {missing.push(entry.stemName)}
         if (entry.track.midi !== null && entry.midiName !== null) {
             const midi = lookup(entry.track.midi)
             if (midi !== undefined) {
                 files.push(new File([await midi.async("arraybuffer")], entry.midiName, {type: "audio/midi"}))
-            }
+            } else {missing.push(entry.midiName)}
         }
     }
-    return files.length === 0 ? undefined : {manifest, files}
+    return files.length === 0 ? undefined : {manifest, files, missing}
 }

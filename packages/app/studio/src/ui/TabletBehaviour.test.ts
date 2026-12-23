@@ -72,6 +72,11 @@ describe("pass 54-57 vst windows, arrangement, logic, smart tempo", () => {
         expect(plan[0].stemName).toBe("Piano.flac")
         expect(plan[0].midiName).toBe("Piano (MIDI).mid"); expect(plan[0].midiMuted).toBe(true)
         expect(plan[1].stemName).toBe("Piano 2.wav"); expect(plan[1].midiName).toBeNull()
+        const clash = TabletBehaviour.lukedawImportPlan(["Piano", "Piano", "Piano 2", "Piano (MIDI)"]
+            .map((name, index) => ({id: String(index), name, kind: "audio", colour: "", volume: 1, pan: 0,
+                mute: false, solo: false, stem: "stems/x.wav", midi: index === 0 ? "midi/x.mid" : null, startBar: 1})))
+        expect(new Set(clash.map(entry => entry.stemName)).size).toBe(4)
+        expect(clash.map(entry => entry.stemName)).not.toContain("Piano (MIDI).wav")
         const rich = TabletBehaviour.parseLukedawManifest(JSON.stringify({format: "tabletdaw-import/2",
             tempo: 72, markers: [{name: "Intro", bar: 1, colour: "#4d8966"}, {label: "Chorus", bar: 17}, {bad: true}],
             tracks: [{id: "v", name: "Vocal", volume: null, pan: "", stem: "stems/take..2.wav",
