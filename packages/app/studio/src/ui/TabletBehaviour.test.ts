@@ -86,6 +86,17 @@ describe("pass 54-57 vst windows, arrangement, logic, smart tempo", () => {
         expect(TabletBehaviour.hueFromColour("#e0a458")).toBe(34)
         expect(TabletBehaviour.hueFromColour("")).toBeUndefined()
         expect(rich?.tracks[0].volume).toBe(1); expect(rich?.tracks[0].startBar).toBe(5)
+        const orderPlan = TabletBehaviour.lukedawImportPlan([
+            {id: "p", name: "Piano", kind: "midi", colour: "", volume: 1, pan: 0, mute: false, solo: false,
+                stem: "stems/p.wav", midi: "midi/p.mid", startBar: 5},
+            {id: "v", name: "Vocal", kind: "audio", colour: "", volume: 1, pan: 0, mute: false, solo: false,
+                stem: "stems/v.wav", midi: null, startBar: 1}])
+        const created = [{entry: orderPlan[0], midi: false, value: "Piano stem"},
+            {entry: orderPlan[1], midi: false, value: "Vocal stem"},
+            {entry: orderPlan[0], midi: true, value: "Piano (MIDI)"},
+            {entry: undefined, midi: false, value: "Extra"}]
+        expect(TabletBehaviour.lukedawOrder(orderPlan, created))
+            .toEqual(["Piano stem", "Piano (MIDI)", "Vocal stem", "Extra"])
     })
     it("smart tempo: filename wins, median detected, half/double folded", () => {
         expect(TabletBehaviour.smartBpm(["Song 120 BPM Piano.wav"], [90])).toBe(120)

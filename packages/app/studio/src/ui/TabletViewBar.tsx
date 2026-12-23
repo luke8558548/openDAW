@@ -1305,29 +1305,30 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                     regions.forEach(region => service.project.api.duplicateRegion(region)))
                 notify("Duplicated after the original.")
             })}
-            {toolButton("⧉ Duplicate & vary", duplicateVary)}
-            {toolButton("● Resample - bounce what I hear", resample)}
             {toolButton("✕ Delete", () => {
                 const regions = selectedRegions()
                 if (regions.length === 0) {notify("Tap a region first, then Delete."); return}
                 service.project.editing.modify(() => regions.forEach(region => region.box.delete()))
                 notify("Deleted. Undo brings it back.")
             })}
+            <div className="tools-heading">Create</div>
+            {toolButton("⧉ Duplicate & vary", duplicateVary)}
+            {toolButton("● Resample - bounce what I hear", resample)}
             {toolButton("✂ Chop to pads ×8", () => chopToPads(8))}
             {toolButton("✂ Chop to pads ×12", () => chopToPads(12))}
             {toolButton("✂ Lazy chop - tap in time", showLazyChop)}
             {toolButton("● Audio capture (opt-in)", showAudioCapture)}
             {toolButton("♪ Make playable sampler", () => {void makeSampler(1)})}
             {toolButton("↯ Beat breaker stutter", beatBreaker)}
-            {toolButton("▦ Step sequencer", showSteps)}
             {toolButton("♪ One-sample pad", () => {void makeSampler(0)})}
+            <div className="tools-heading">Song</div>
             {toolButton("↩ Undo history", showHistory)}
             {toolButton("⬢ Big buttons", showBigButtons)}
             {toolButton("▶ Follow sections", toggleFollow)}
             {toolButton("Follow setting", cycleFollowSetting)}
             {toolButton("Save track preset", saveTrackPreset)}
             {toolButton("Track presets", showTrackPresets)}
-            {toolButton("? Help", showHelp)}
+            <div className="tools-heading">Tracks</div>
             {toolButton("Colour tracks", () => {
                 if (!service.hasProfile) {return}
                 const {project} = service
@@ -1396,6 +1397,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 }))
                 notify("Fades toggled on the selected audio region.")
             })}
+            <div className="tools-heading">Sections</div>
             {toolButton("Add marker", () => {
                 if (!service.hasProfile) {return}
                 const {project} = service
@@ -1441,12 +1443,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 })
                 notify(`Arrangement: "${sections[index + 1].label}" now plays before "${sections[index].label}". Undo restores.`)
             })}
-            {toolButton("Sends / Buses", () => {
-                if (!service.hasProfile) {return}
-                service.switchScreen("mixer")
-                notify("Mixer sends: each strip sends to " + TabletBehaviour.sendTargets.join(", ") +
-                    ". Tap a send knob on a strip to add reverb, delay or parallel punch; bus strips sit on the right.")
-            })}
+            <div className="tools-heading">Takes</div>
             {toolButton("◀ Prev take (comp)", () => cycleTake(-1))}
             {toolButton("Next take (comp)", () => cycleTake(1))}
             {toolButton("★ Mark best take", () => {

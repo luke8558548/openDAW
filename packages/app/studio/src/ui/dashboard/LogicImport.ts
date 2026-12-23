@@ -60,15 +60,20 @@ export namespace LogicImport {
         if (!await service.newProject(lukedaw?.project)) {return}
         if (!service.hasProfile) {return}
         const {project} = service
+        const plan = lukedaw === undefined ? [] : TabletBehaviour.lukedawImportPlan(lukedaw.tracks)
+        type Created = {entry: TabletBehaviour.LukedawImportEntry | undefined, midi: boolean,
+            adapter: AudioUnitBoxAdapter}
+        const created: Array<Created> = []
         let imported = 0
         let detectedBpms: ReadonlyArray<number> = []
         if (audioFiles.length > 0) {
             const resolved = await TimelineDragAndDrop.resolveSamples(service, {type: "file", files: audioFiles, entries: []})
-            const plan = lukedaw === undefined ? [] : TabletBehaviour.lukedawImportPlan(lukedaw.tracks)
             project.editing.modify(() => resolved.forEach(({sample, audioFileBoxFactory}) => {
                 const baseName = sample.name.replace(/\.[^.]+$/, "")
-                const {trackBox} = project.api.createInstrument(InstrumentFactories.Tape, {name: baseName})
-                const entry = plan.find(item => item.stemName.replace(/\.[^.]+$/, "") === baseName)
+                const {trackBox, audioUnitBox} = project.api.createInstrument(InstrumentFactories.Tape, {name: baseName})
+                const entry = plan.find(item => item.stemName === sample.name)
+                created.push({entry, midi: false,
+                    adapter: project.boxAdapters.adapterFor(audioUnitBox, AudioUnitBoxAdapter)})
                 AudioContentFactory.createNotStretchedRegion({
                     boxGraph: project.boxGraph,
                     targetTrack: trackBox,
@@ -138,7 +143,15 @@ export namespace LogicImport {
                             box => box.fileName.setValue(piano.name)))
                 })).unwrap("createInstrument")
             const adapter = project.boxAdapters.adapterFor(product.audioUnitBox, AudioUnitBoxAdapter)
+            const entry = plan.find(item => item.midiName === midiFile.name)
+            created.push({entry, midi: entry !== undefined, adapter})
             await MidiImport.toTracks(project, adapter, Option.None, midiFile)
+            if (entry !== undefined && entry.track.startBar > 1) {
+                const offset = (entry.track.startBar - 1) * PPQN.Bar
+                project.editing.modify(() => [...adapter.tracks.values()].forEach(track =>
+                    track.regions.collection.asArray().forEach(region =>
+                        region.box.position.setValue(region.position + offset))))
+            }
             imported++
         }
         if (lukedaw !== undefined) {
@@ -151,26 +164,22 @@ export namespace LogicImport {
                     box.label.setValue(marker.label)
                     box.hue.setValue(TabletBehaviour.hueFromColour(marker.colour) ?? TrackColours.hueForMarker(marker.label))
                 }))
-                const plan = TabletBehaviour.lukedawImportPlan(manifest.tracks)
-                const used = new Set<string>()
-                project.rootBoxAdapter.audioUnits.adapters().forEach(adapter => {
-                    const entry = plan.find(item => !used.has(item.track.id + adapter.label)
-                        && (item.stemName.replace(/\.[^.]+$/, "") === adapter.label
-                        || (item.midiName !== null && item.midiName.replace(/\.mid$/, "") === adapter.label)))
+                created.forEach(({entry, midi, adapter}) => {
                     if (entry === undefined) {return}
-                    used.add(entry.track.id + adapter.label)
-                    const isMidiCompanion = entry.midiName !== null
-                        && entry.midiName.replace(/\.mid$/, "") === adapter.label
                     adapter.box.volume.setValue(TabletBehaviour.gainDbFromLinear(entry.track.volume))
                     adapter.box.panning.setValue(entry.track.pan)
-                    adapter.box.mute.setValue(isMidiCompanion ? entry.midiMuted : entry.track.mute)
-                    adapter.box.solo.setValue(isMidiCompanion ? false : entry.track.solo)
+                    adapter.box.mute.setValue(midi ? entry.midiMuted : entry.track.mute)
+                    adapter.box.solo.setValue(midi ? false : entry.track.solo)
                     const hue = TabletBehaviour.hueFromColour(entry.track.colour)
                     if (hue !== undefined) {
                         ;[...adapter.tracks.values()].forEach(track =>
                             track.regions.collection.asArray().forEach(region => region.box.hue.setValue(hue)))
                     }
                 })
+                const indices = created.map(({adapter}) => adapter.indexField.getValue())
+                    .toSorted((a, b) => a - b)
+                TabletBehaviour.lukedawOrder(plan, created.map(item => ({...item, value: item.adapter})))
+                    .forEach((adapter, index) => adapter.indexField.setValue(indices[index]))
             })
         }
         RuntimeNotifier.notify({

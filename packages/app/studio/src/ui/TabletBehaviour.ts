@@ -162,6 +162,19 @@ export namespace TabletBehaviour {
                 midiName: track.midi === null ? null : `${base} (MIDI).mid`, midiMuted: true}
         })
     }
+    // Pass 89: companion sits directly under its stem, manifest order kept
+    export const lukedawOrder = <T,>(plan: ReadonlyArray<LukedawImportEntry>,
+        created: ReadonlyArray<{entry: LukedawImportEntry | undefined, midi: boolean, value: T}>): ReadonlyArray<T> => {
+        const ordered: Array<T> = []
+        plan.forEach(entry => {
+            const stem = created.find(item => item.entry === entry && !item.midi)
+            if (stem !== undefined) {ordered.push(stem.value)}
+            const midi = created.find(item => item.entry === entry && item.midi)
+            if (midi !== undefined) {ordered.push(midi.value)}
+        })
+        created.forEach(item => {if (item.entry === undefined) {ordered.push(item.value)}})
+        return ordered
+    }
     export const hueFromColour = (colour: string): number | undefined => {
         const match = /^#?([0-9a-f]{6})$/i.exec(colour.trim())
         if (match === null) {return undefined}

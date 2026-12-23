@@ -954,3 +954,18 @@ stripped, compared stripped. Cancelling new-project no longer imports into
 the current song; project gets manifest name; invalid first zip falls through
 to the next; missing stem/MIDI files are named in a warning; plan dedupe
 reserves "(MIDI)" companion names against collisions.
+
+Pass 89 (2026-12-23, Luke out, feature freeze): .lukedaw import identity map -
+gain/pan/mute/solo/colour applied to the exact units created (label-matching
+loop deleted), MIDI companion reordered directly under its stem in manifest
+order (existing indices reused, output untouched), MIDI companion regions
+shifted to manifest startBar like stems. Header colour stays palette-by-order
+(no unit hue field; manifest colour is on regions). Tests TabletBehaviour
+58/58 (lukedawOrder adjacency), tsc clean in touched files.
+Pass 90 Tools simplification: collapsed Tools showed 19 items (nth-child 20),
+now 7 (Select all/Marquee/Split/Glue/Mute/Duplicate/Delete) + More tools with
+Create/Song/Tracks/Sections/Takes headings; duplicates removed (Step
+sequencer=Play>Steps, Help=File, Sends/Buses=Mix). Sass compiles, targeted
+tests 83/83. Live 87-88 verified before this bundle (Unmute notes + Missing
+from package in bundle, COOP/COEP/CORP intact); 89-90 need workflow run +
+marker "Piano (MIDI)" adjacency is code-only, check bundle for "tools-heading".
