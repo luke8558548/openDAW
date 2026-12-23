@@ -293,8 +293,7 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
             })
             const controls = document.createElement("div")
             controls.className = "plugin-controls"
-            const controlNames = family === "piano" ? TabletBehaviour.windowControls
-                : TabletBehaviour.windowControls.filter(name => name !== "Pedal")
+            const controlNames = TabletBehaviour.windowControls
             controls.style.gridTemplateColumns = `repeat(${controlNames.length}, 1fr)`
             const windowSliders: Array<{macroName: string, slider: HTMLInputElement, valueLabel: HTMLElement}> = []
             controlNames.forEach(name => {
@@ -308,7 +307,7 @@ export const DevicePanel = ({lifecycle, service}: Construct) => {
                 const slider = document.createElement("input")
                 slider.type = "range"; slider.min = "0"; slider.max = "100"
                 slider.className = "plugin-control-slider"
-                const macroName = name === "Pedal" ? "Space" : name
+                const macroName = name
                 const macroInput = (): HTMLInputElement | null => {
                     let found: HTMLInputElement | null = null
                     document.querySelectorAll(".macro").forEach(macro => {

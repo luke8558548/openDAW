@@ -28,7 +28,11 @@ export namespace LogicImport {
             input.click()
         })
         if (files.length === 0) {return}
-        const zipFile = files.find(file => /\.(zip|lukedaw)$/i.test(file.name))
+        const zipFiles = files.filter(file => /\.(zip|lukedaw)$/i.test(file.name))
+        const zipFile = zipFiles[0]
+        if (zipFiles.length > 1) {
+            RuntimeNotifier.notify({message: `Importing ${zipFile.name} only - pick the other package separately so songs do not mix.`, icon: "Warning"})
+        }
         let lukedaw: TabletBehaviour.LukedawManifest | undefined
         let picked = files
         if (zipFile !== undefined) {
@@ -38,7 +42,7 @@ export namespace LogicImport {
                 return
             }
             lukedaw = extracted.manifest
-            picked = [...extracted.files, ...files.filter(file => file !== zipFile)]
+            picked = [...extracted.files, ...files.filter(file => !zipFiles.includes(file))]
         }
         const audioFiles = picked.filter(file => TabletBehaviour.logicFileKind(file.name) === "audio")
         const midiFiles = picked.filter(file => TabletBehaviour.logicFileKind(file.name) === "midi")
@@ -137,20 +141,27 @@ export namespace LogicImport {
                     box.track.refer(project.timelineBox.markerTrack.markers)
                     box.position.setValue((marker.bar - 1) * PPQN.Bar)
                     box.label.setValue(marker.label)
-                    box.hue.setValue(TrackColours.hueForMarker(marker.label))
+                    box.hue.setValue(TabletBehaviour.hueFromColour(marker.colour) ?? TrackColours.hueForMarker(marker.label))
                 }))
                 const plan = TabletBehaviour.lukedawImportPlan(manifest.tracks)
+                const used = new Set<string>()
                 project.rootBoxAdapter.audioUnits.adapters().forEach(adapter => {
-                    const entry = plan.find(item =>
-                        item.stemName.replace(/\.[^.]+$/, "") === adapter.label
-                        || (item.midiName !== null && item.midiName.replace(/\.mid$/, "") === adapter.label))
+                    const entry = plan.find(item => !used.has(item.track.id + adapter.label)
+                        && (item.stemName.replace(/\.[^.]+$/, "") === adapter.label
+                        || (item.midiName !== null && item.midiName.replace(/\.mid$/, "") === adapter.label)))
                     if (entry === undefined) {return}
+                    used.add(entry.track.id + adapter.label)
                     const isMidiCompanion = entry.midiName !== null
                         && entry.midiName.replace(/\.mid$/, "") === adapter.label
                     adapter.box.volume.setValue(TabletBehaviour.gainDbFromLinear(entry.track.volume))
                     adapter.box.panning.setValue(entry.track.pan)
                     adapter.box.mute.setValue(isMidiCompanion ? entry.midiMuted : entry.track.mute)
                     adapter.box.solo.setValue(isMidiCompanion ? false : entry.track.solo)
+                    const hue = TabletBehaviour.hueFromColour(entry.track.colour)
+                    if (hue !== undefined) {
+                        ;[...adapter.tracks.values()].forEach(track =>
+                            track.regions.collection.asArray().forEach(region => region.box.hue.setValue(hue)))
+                    }
                 })
             })
         }

@@ -458,7 +458,8 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                     svg.querySelectorAll(".sustained").forEach(keyElement => keyElement.classList.remove("sustained"))
                 }
             }}>Sustain</button>}
-            {coarsePointer && <button className="kb-button slices-button" onclick={(event: MouseEvent) => {
+            {coarsePointer && <button className={sessionStorage.getItem("tablet-chop-pads") === "1"
+                ? "kb-button slices-button active" : "kb-button slices-button"} onclick={(event: MouseEvent) => {
                 const on = sessionStorage.getItem("tablet-chop-pads") === "1"
                 sessionStorage.setItem("tablet-chop-pads", on ? "0" : "1")
                 const button = event.currentTarget as HTMLElement
@@ -467,7 +468,7 @@ export const SoftwareMIDIPanel = ({lifecycle, service}: Construct) => {
                 velocityLabel.textContent = !on
                     ? "Pads play chopped slices on the Slices track (Tools > Chop to pads first)"
                     : "Pads play drums again"
-            }}>Slices</button>}
+            }}>{sessionStorage.getItem("tablet-chop-pads") === "1" ? "Slices On" : "Slices"}</button>}
             <FlexSpacer/>
             <MenuButton root={MenuItem.root()
                 .setRuntimeChildrenProcedure(parent => parent.addMenuItem(

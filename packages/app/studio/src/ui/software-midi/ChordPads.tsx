@@ -127,7 +127,9 @@ export const ChordPads = ({lifecycle, service, player}: Construct) => {
         filterButton.textContent = `Chords: ${chordFilter === "all" ? "All" : chordFilter === "major" ? "Major only" : "Minor only"}`
         filterButton.classList.toggle("active", chordFilter !== "all")
         pads.forEach((pad, index) => {
-            pad.style.opacity = TabletBehaviour.chordVisible(chordFilter, names[index].textContent ?? "") ? "1" : "0.25"
+            const visible = TabletBehaviour.chordVisible(chordFilter, names[index].textContent ?? "")
+            pad.style.opacity = visible ? "1" : "0.25"
+            pad.style.pointerEvents = visible ? "" : "none"
         })
     }
     majorButton.onclick = () => setKey(0, Harmony.MajorBits)

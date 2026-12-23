@@ -36,7 +36,7 @@ export namespace TabletBehaviour {
         if (/surge|ob-x|synth|pad/i.test(label)) {return ["Worship Pad", "Warm Keys", "Strings", "Brass", "Lead"]}
         return ["Init", "Warm", "Bright", "Soft"]
     }
-    export const windowControls = ["Tone", "Space", "Pedal", "Velocity"] as const
+    export const windowControls = ["Tone", "Space", "Velocity"] as const
     // Pass 71: plugin preset chips apply a real macro snapshot (one undo step)
     export const presetMacros = (preset: string): Readonly<Record<string, number>> => {
         const table: Readonly<Record<string, Readonly<Record<string, number>>>> = {
@@ -102,7 +102,7 @@ export namespace TabletBehaviour {
     export type LukedawTrack = {id: string, name: string, kind: string, colour: string,
         volume: number, pan: number, mute: boolean, solo: boolean, stem: string, midi: string | null,
         startBar: number}
-    export type LukedawMarker = {label: string, bar: number}
+    export type LukedawMarker = {label: string, bar: number, colour: string}
     export type LukedawManifest = {project: string, tempo: number, revision: string,
         tracks: ReadonlyArray<LukedawTrack>, markers: ReadonlyArray<LukedawMarker>}
     const safePath = (value: unknown): string | null =>
@@ -138,8 +138,10 @@ export namespace TabletBehaviour {
             markers: Array.isArray(manifest.markers) ? manifest.markers.flatMap(entry => {
                 if (typeof entry !== "object" || entry === null) {return []}
                 const marker = entry as Record<string, unknown>
-                return typeof marker.label === "string"
-                    ? [{label: marker.label, bar: Math.max(1, Math.floor(finiteOr(marker.bar, 1)))}] : []
+                const label = typeof marker.label === "string" ? marker.label
+                    : typeof marker.name === "string" ? marker.name : null
+                return label === null ? []
+                    : [{label, bar: Math.max(1, Math.floor(finiteOr(marker.bar, 1))), colour: String(marker.colour ?? "")}]
             }) : []}
     }
     // A track with both stem and MIDI must not double: stem audible, MIDI companion muted for editing
@@ -155,6 +157,17 @@ export namespace TabletBehaviour {
             return {track, stemName: `${base}${stemExt}`,
                 midiName: track.midi === null ? null : `${base} (MIDI).mid`, midiMuted: true}
         })
+    }
+    export const hueFromColour = (colour: string): number | undefined => {
+        const match = /^#?([0-9a-f]{6})$/i.exec(colour.trim())
+        if (match === null) {return undefined}
+        const value = parseInt(match[1], 16)
+        const red = ((value >> 16) & 255) / 255, green = ((value >> 8) & 255) / 255, blue = (value & 255) / 255
+        const max = Math.max(red, green, blue), min = Math.min(red, green, blue), delta = max - min
+        if (delta === 0) {return undefined}
+        const hue = max === red ? 60 * (((green - blue) / delta) % 6)
+            : max === green ? 60 * ((blue - red) / delta + 2) : 60 * ((red - green) / delta + 4)
+        return Math.round((hue + 360) % 360)
     }
     export const gainDbFromLinear = (volume: number): number =>
         !Number.isFinite(volume) || volume <= 0 ? -96 : Math.max(-96, Math.min(6, 20 * Math.log10(volume)))
@@ -415,7 +428,7 @@ export namespace TabletBehaviour {
         play: state.keyboardVisible || state.stepsOpen === true,
         sound: state.inspectorVisible || state.tunerOpen || state.morphOpen === true,
         tracks: state.screen === "default" && !state.editorVisible && !state.inspectorVisible
-            && !state.keyboardVisible && state.stepsOpen !== true,
+            && !state.keyboardVisible && state.stepsOpen !== true && !state.tunerOpen,
         editor: state.editorVisible,
         inspector: state.inspectorVisible,
         mixer: state.screen === "mixer",

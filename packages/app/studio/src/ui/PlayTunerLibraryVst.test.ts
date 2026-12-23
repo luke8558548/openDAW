@@ -114,7 +114,7 @@ describe("instrument windows: clean-room hero, presets, big controls", () => {
         expect(devicePanelSass).toContain("height: 2.8rem")
         expect(plugin).toContain('if (family === "piano")')
         expect(plugin).toContain("Mic position")
-        expect(plugin).toContain('name !== "Pedal"')
+        expect(plugin).not.toContain("Pedal")
     })
     it("window is centred and capped, drag converts to absolute position", () => {
         const win = between(devicePanelSass, ".tablet-plugin-window", ".plugin-head")

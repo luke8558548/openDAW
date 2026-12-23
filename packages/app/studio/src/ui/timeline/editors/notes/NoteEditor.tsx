@@ -245,15 +245,20 @@ export const NoteEditor =
                 box.velocity.setValue(Math.min(1, Math.max(0.05, velocity)))
             })
         }
+        const explain = (message: string): void =>
+            RuntimeNotifier.notify({message, icon: "Info"})
         const strumNotes = (): void => {
             const notes = targetNotes()
-            if (notes.length === 0) {return}
+            if (notes.length === 0) {explain("Add or select notes first, then Strum."); return}
             const chords = new Map<number, Array<NoteEventBoxAdapter>>()
             notes.forEach(note => {
                 const chord = chords.get(note.position) ?? []
                 chord.push(note)
                 chords.set(note.position, chord)
             })
+            if (![...chords.values()].some(chord => chord.length >= 2)) {
+                explain("Strum needs a chord: 2 or more notes starting together."); return
+            }
             editing.modify(() => chords.forEach(chord => {
                 if (chord.length < 2) {return}
                 ;[...chord].sort((left, right) => left.pitch - right.pitch).forEach((note, index) => {
@@ -264,7 +269,7 @@ export const NoteEditor =
         }
         const chopNotes = (): void => {
             const notes = targetNotes().filter(note => note.duration > 240)
-            if (notes.length === 0) {return}
+            if (notes.length === 0) {explain("Chop needs a longer note to cut into pieces."); return}
             editing.modify(() => notes.forEach(note => {
                 const {position, duration, pitch, velocity} = note
                 const pieces = Math.floor(duration / 240)
@@ -279,7 +284,9 @@ export const NoteEditor =
         const glueNotes = (): void => {
             const notes = [...targetNotes()].sort((left, right) =>
                 left.pitch - right.pitch || left.position - right.position)
-            if (notes.length === 0) {return}
+            const hasPair = notes.some((note, index) =>
+                notes.slice(index + 1).some(entry => entry.pitch === note.pitch && entry.position > note.position))
+            if (!hasPair) {explain("Glue needs two notes of the same pitch, one after the other."); return}
             editing.modify(() => notes.forEach((note, index) => {
                 const next = notes.slice(index + 1).find(entry => entry.pitch === note.pitch)
                 if (isDefined(next) && next.position > note.position) {
@@ -289,26 +296,29 @@ export const NoteEditor =
         }
         const flamNotes = (): void => {
             const notes = targetNotes().filter(note => note.position >= 60)
-            if (notes.length === 0) {return}
+            if (notes.length === 0) {explain("Flam needs a note with room just before it."); return}
             editing.modify(() => notes.forEach(note =>
                 addNote(note.position - 60, 50, note.pitch, note.velocity * 0.55)))
         }
         const splitNotesAtPlayhead = (): void => {
             const at = Math.round(engine.position.getValue() - reader.offset)
             const notes = targetNotes().filter(note => note.position < at && at < note.position + note.duration)
-            if (notes.length === 0) {return}
+            if (notes.length === 0) {explain("Move the playhead across a note, then Split notes."); return}
             editing.modify(() => notes.forEach(note => {
                 const tail = note.position + note.duration - at
                 note.box.duration.setValue(at - note.position)
                 addNote(at, tail, note.pitch, note.velocity)
             }))
         }
-        const muteNotes = (): void => {
+        const muteNotes = (event: MouseEvent): void => {
             const notes = targetNotes()
-            if (notes.length === 0) {return}
+            if (notes.length === 0) {explain("Add or select notes first, then Mute notes."); return}
             const unmute = notes.every(note => note.chance === 0)
             editing.modify(() => notes.forEach(note =>
                 NoteEventFeatures.writeChance(note.box, unmute ? 100 : 0)))
+            const button = event.currentTarget as HTMLButtonElement
+            button.textContent = unmute ? "Mute notes" : "Unmute notes"
+            explain(unmute ? "Notes unmuted." : "Notes muted - tap Unmute notes to bring them back.")
         }
         const pitchBody: HTMLElement = (
             <div className="pitch-body"><div className="editor-hint" style={{padding:"8px 12px",fontSize:"16px",opacity:"0.92"}}>Tap grid to add a note · drag to move · long-press deletes · Edit notes for Quantize, Humanise and more</div>

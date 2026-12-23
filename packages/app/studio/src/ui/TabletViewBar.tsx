@@ -43,6 +43,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
         return true
     }
     const playBarState = {open: false}
+    const morphState = {open: false}
     const refresh = () => {
         const active = TabletBehaviour.viewBarActive({
             screen: service.layout.screen.getValue() ?? "",
@@ -55,7 +56,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 && service.engine.preferences.settings.recording.allowTakes,
             captureAvailable: captureState.available,
             stepsOpen: document.querySelector("[data-tablet-kind=\"steps\"]") !== null,
-            morphOpen: panelVisible(PanelType.DevicePanel)
+            morphOpen: morphState.open && panelVisible(PanelType.DevicePanel)
         })
         buttons.forEach((button, key) => {
             const isActive = active[key] ?? false
@@ -1017,6 +1018,7 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
     // Pass 72: Morph findable from bottom bar - opens Inspector at slider
     const openMorph = (): void => {
         if (!service.hasProfile) {notify("Open a song first, then Morph shapes the selected track."); return}
+        morphState.open = true
         const reveal = (): void => {
             const section = document.querySelector<HTMLElement>("[data-morph-perf]")
             section?.scrollIntoView({block: "center", behavior: "smooth"})
@@ -1485,12 +1487,13 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
             })}
             {toolButton("◀ Prev region", () => playlistStep(-1))}
             {toolButton("Next region ▶", () => playlistStep(1))}
-            {toolButton("Record guard", () => {
-                if (!service.hasProfile) {return}
+            {toolButton("Record guard on/off", () => {
+                if (!service.hasProfile) {notify("Open a song first, then Record guard."); return}
                 const {recording} = service.engine.preferences.settings
-                recording.allowTakes = true
-                notify("Record guard on: recording in a cycle keeps every pass as a take, " +
-                    "so a stray tap never wipes the part you had. Undo also restores.")
+                recording.allowTakes = !recording.allowTakes
+                notify(recording.allowTakes
+                    ? "Record guard on: recording in a cycle keeps every pass as a take."
+                    : "Record guard off: a new cycle pass replaces the last one.")
             })}
         </div>
     )
@@ -1557,10 +1560,11 @@ export const TabletViewBar = ({lifecycle, service}: Construct): HTMLElement => {
                 if (!wasOpen && !service.isSoftwareKeyboardVisible()) {toggleKeyboard()}
                 else if (wasOpen) {toggleKeyboard()}
             })}
-            {make("inspector", "◎ Inspector", () => togglePanel(PanelType.DevicePanel))}
+            {make("inspector", "◎ Inspector", () => {morphState.open = false; togglePanel(PanelType.DevicePanel)})}
             {make("steps", "▦ Steps", showSteps)}
             {make("morph", "◐ Morph", openMorph)}
             {make("tuner", "▲ Tuner", () => {
+                morphState.open = false
                 const openStrip = document.querySelector("[data-tablet-tuner]")
                 if (openStrip !== null) {openStrip.remove(); refresh(); return}
                 if (!service.hasProfile) {return}

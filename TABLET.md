@@ -936,3 +936,15 @@ zip lookup normalised (case/backslash/__MACOSX), volume null defaults unity,
 tempo-0 message fixed, imported count is actual. Note: pass 84 live verified,
 lukedaw import was NOT in live bundle - connector pushes may not trigger
 Actions; workflow must be run and bundle marker "lukedaw" verified.
+
+Pass 87 (2026-12-23, Luke out, feature freeze audit): .lukedaw markers accept
+Gemini's `name` as well as `label` (sample v2 markers were silently dropped),
+marker/track hex colours now apply as region/marker hue, extra packages in one
+pick warn instead of silently ignoring, matched import entries consumed once.
+Morph highlight is real (was lit whenever Sound open), Tracks unlights under
+Tuner, plugin window Pedal duplicate-of-Space removed (Tone/Space/Velocity),
+Slices button starts in its real stored state, filtered chord pads no longer
+play while dimmed, mixer header tap no longer deselects the editing track,
+Record guard is a real on/off toggle, NoteEditor Strum/Chop/Glue/Flam/Split/
+Mute explain preconditions and Mute becomes Unmute. Tests 98/98 targeted,
+tsc clean in touched files. Touch feel = Luke verdict.

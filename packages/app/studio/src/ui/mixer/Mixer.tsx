@@ -226,7 +226,6 @@ export const Mixer = ({lifecycle, service}: Construct) => {
         })),
         mastering.subscribe(owner => toggleMastering(owner.getValue()).finally()),
         Html.watchResize(element, updateScroller),
-        Events.subscribe(headers, "pointerdown", () => project.userEditingManager.audioUnit.clear()),
         Events.subscribe(element, "wheel", (event: WheelEvent) => {
             if (event.altKey) {
                 event.preventDefault()

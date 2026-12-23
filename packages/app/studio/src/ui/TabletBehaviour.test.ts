@@ -39,7 +39,7 @@ describe("pass 54-57 vst windows, arrangement, logic, smart tempo", () => {
         expect(TabletBehaviour.pluginWindowKind("Salamander Piano")).toBe("sampled")
         expect(TabletBehaviour.presetsFor("Steinway Piano")).toContain("Concert")
         expect(TabletBehaviour.presetsFor("808 Kit")).toHaveLength(4)
-        expect(TabletBehaviour.windowControls).toEqual(["Tone", "Space", "Pedal", "Velocity"])
+        expect(TabletBehaviour.windowControls).toEqual(["Tone", "Space", "Velocity"])
         expect(TabletBehaviour.sendTargets).toContain("Reverb Bus")
     })
     it("arrangement swap moves sections and shifts regions", () => {
@@ -73,10 +73,13 @@ describe("pass 54-57 vst windows, arrangement, logic, smart tempo", () => {
         expect(plan[0].midiName).toBe("Piano (MIDI).mid"); expect(plan[0].midiMuted).toBe(true)
         expect(plan[1].stemName).toBe("Piano 2.wav"); expect(plan[1].midiName).toBeNull()
         const rich = TabletBehaviour.parseLukedawManifest(JSON.stringify({format: "tabletdaw-import/2",
-            tempo: 72, markers: [{label: "Intro", bar: 1}, {label: "Chorus", bar: 17}, {bad: true}],
+            tempo: 72, markers: [{name: "Intro", bar: 1, colour: "#4d8966"}, {label: "Chorus", bar: 17}, {bad: true}],
             tracks: [{id: "v", name: "Vocal", volume: null, pan: "", stem: "stems/take..2.wav",
                 midi: null, startBar: 5}]}))
-        expect(rich?.markers).toEqual([{label: "Intro", bar: 1}, {label: "Chorus", bar: 17}])
+        expect(rich?.markers).toEqual([{label: "Intro", bar: 1, colour: "#4d8966"}, {label: "Chorus", bar: 17, colour: ""}])
+        expect(TabletBehaviour.hueFromColour("#7ac74f")).toBe(99)
+        expect(TabletBehaviour.hueFromColour("#e0a458")).toBe(34)
+        expect(TabletBehaviour.hueFromColour("")).toBeUndefined()
         expect(rich?.tracks[0].volume).toBe(1); expect(rich?.tracks[0].startBar).toBe(5)
     })
     it("smart tempo: filename wins, median detected, half/double folded", () => {
