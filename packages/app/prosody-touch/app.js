@@ -694,9 +694,13 @@ function renderMixer() {
     const isUnity = Math.abs(tr.gainDb) < 0.15;
     const normVol = dbToNorm(tr.gainDb);
 
+    const stackBadge = tr.stackName ? `<span class="stack-chip" title="Track Stack: ${tr.stackName}">${tr.stackName.slice(0, 10)}</span>` : "";
+    const grpBadge   = tr.groupIdx > 0 ? `<span class="grp-chip" title="Phase-Locked Group ${tr.groupIdx}">G${tr.groupIdx}</span>` : "";
+
     strip.innerHTML = `
       <div class="strip-accent" style="background:${tr.colour}"></div>
       <div class="strip-body">
+        ${(stackBadge || grpBadge) ? `<div class="strip-meta-row">${stackBadge}${grpBadge}</div>` : ""}
         <div class="strip-name-row">
           <span class="strip-name" title="${tr.name}">${tr.name}</span>
           <div class="strip-badges">
@@ -1291,6 +1295,116 @@ function boot() {
   document.getElementById("welcome-stems").onclick = openPicker;
   document.getElementById("btn-export").onclick = exportMixToMac;
   document.getElementById("btn-bounce").onclick = bounceStereoWav;
+
+  // Direct Mac LAN Wi-Fi Sync Modal (Prosody Studio port 8766)
+  const macModal = document.getElementById("mac-wifi-modal");
+  const macUrlEl = document.getElementById("mac-wifi-url");
+  const macStatEl = document.getElementById("mac-wifi-status");
+  if (macUrlEl) {
+    const saved = localStorage.getItem("prosody_mac_wifi_url");
+    if (saved) macUrlEl.value = saved;
+  }
+  const getMacBase = () => {
+    let u = (macUrlEl?.value || "http://192.168.1.76:8766").trim().replace(/\/+$/, "");
+    if (!/^https?:\/\//i.test(u)) u = "http://" + u;
+    if (!/:\d+$/.test(u)) u += ":8766";
+    localStorage.setItem("prosody_mac_wifi_url", u);
+    return u;
+  };
+  const openMacModal = () => macModal?.classList.remove("hidden");
+  const closeMacModal = () => macModal?.classList.add("hidden");
+  document.getElementById("btn-mac-wifi")?.addEventListener("click", openMacModal);
+  document.getElementById("btn-mac-close")?.addEventListener("click", closeMacModal);
+  macModal?.addEventListener("click", (e) => { if (e.target === macModal) closeMacModal(); });
+
+  document.getElementById("btn-mac-pull")?.addEventListener("click", async () => {
+    const base = getMacBase();
+    if (macStatEl) macStatEl.textContent = `Pulling live session from ${base}…`;
+    try {
+      const resp = await fetch(`${base}/api/touch/export`, { cache: "no-store" });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      if (!Array.isArray(data.tracks)) throw new Error("Invalid session payload");
+      if (!engine.tracks.length) {
+        await engine.generateWorshipDemo();
+      }
+      pushUndoSnapshot();
+      data.tracks.forEach((mt, i) => {
+        const tr = engine.tracks[i] || engine.tracks.find((t) => t.name.toLowerCase() === (mt.name || "").toLowerCase());
+        if (!tr) return;
+        if (mt.name) tr.name = mt.name;
+        if (mt.color) tr.colour = mt.color;
+        if (typeof mt.volDb === "number") engine.setTrackGain(tr, mt.volDb);
+        if (typeof mt.pan === "number") engine.setTrackPan(tr, mt.pan);
+        if (typeof mt.mute === "boolean") engine.setTrackMute(tr, mt.mute);
+        if (typeof mt.solo === "boolean") engine.setTrackSolo(tr, mt.solo);
+        if (typeof mt.send1Db === "number") engine.setTrackSend(tr, "rev", mt.send1Db <= -59 ? 0 : clamp((mt.send1Db + 60) / 66, 0, 1));
+        if (typeof mt.send2Db === "number") engine.setTrackSend(tr, "dly", mt.send2Db <= -59 ? 0 : clamp((mt.send2Db + 60) / 66, 0, 1));
+        tr.stackName = mt.stackName || "";
+        tr.groupIdx = mt.groupIdx || 0;
+        if (mt.eq && Array.isArray(mt.eq.bands)) {
+          tr.eq.enabled = !!mt.eq.enabled;
+          mt.eq.bands.slice(0, 7).forEach((b, bi) => {
+            if (tr.eq.bands[bi]) {
+              if (typeof b.freq === "number") tr.eq.bands[bi].freq = b.freq;
+              if (typeof b.gainDb === "number") tr.eq.bands[bi].gainDb = b.gainDb;
+              if (typeof b.q === "number") tr.eq.bands[bi].q = b.q;
+            }
+          });
+          engine.applyTrackEq(tr);
+        }
+      });
+      if (typeof data.masterVolDb === "number") engine.setMasterGain(data.masterVolDb);
+      if (data.song) engine.songTitle = data.song;
+      if (typeof data.bpm === "number" && data.bpm > 20) engine.bpm = data.bpm;
+      renderAllViews();
+      const msg = `Pulled live mix, Stacks, Groups & 7-Band EQ for ${data.tracks.length} tracks from Mac!`;
+      if (macStatEl) macStatEl.textContent = msg;
+      toast(msg);
+      vibrate(15);
+    } catch (err) {
+      const msg = `Could not reach ${base} (${err.message || "offline"}). Open Prosody Studio on Mac on the same Wi-Fi.`;
+      if (macStatEl) macStatEl.textContent = msg;
+    }
+  });
+
+  document.getElementById("btn-mac-push")?.addEventListener("click", async () => {
+    const base = getMacBase();
+    if (!engine.tracks.length) {
+      if (macStatEl) macStatEl.textContent = "Load a session or pull from Mac first.";
+      return;
+    }
+    if (macStatEl) macStatEl.textContent = `Pushing live mix & 7-Band EQ to ${base}…`;
+    try {
+      const payload = {
+        masterVolDb: engine.masterGainDb,
+        tracks: engine.tracks.map((tr, index) => ({
+          index,
+          name: tr.name,
+          volDb: tr.gainDb,
+          pan: tr.pan,
+          mute: tr.mute,
+          solo: tr.solo,
+          send1Db: tr.revSend <= 0.005 ? -60 : normToDb(tr.revSend),
+          send2Db: tr.dlySend <= 0.005 ? -60 : normToDb(tr.dlySend),
+          eq: eqToProsodyJson(tr.eq)
+        }))
+      };
+      const resp = await fetch(`${base}/api/touch/import`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const msg = `Pushed live mix & 7-Band EQ (${engine.tracks.length} tracks) straight to Prosody Studio on Mac!`;
+      if (macStatEl) macStatEl.textContent = msg;
+      toast(msg);
+      vibrate(15);
+    } catch (err) {
+      const msg = `Push failed to ${base} (${err.message || "offline"}).`;
+      if (macStatEl) macStatEl.textContent = msg;
+    }
+  });
 
   document.getElementById("welcome-demo").onclick = async () => {
     toast("Building 6-track Worship Multitrack Demo…");

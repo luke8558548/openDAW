@@ -48,6 +48,7 @@
 
       <!-- Session Sync & Bounce Actions -->
       <div class="sync-cluster">
+        <button id="btn-mac-wifi" class="action-btn secondary" title="Direct Wi-Fi Sync with Prosody Studio on Mac">⚡ Mac Wi-Fi</button>
         <button id="btn-open" class="action-btn secondary">📂 Open</button>
         <button id="btn-bounce" class="action-btn secondary" title="Render Full Stereo Mix to WAV">⬇ WAV</button>
         <button id="btn-export" class="action-btn primary" title="Export Mix + 7-Band EQ + Sends + Timing back to Prosody Studio (Mac)">⬆ .lukedaw</button>
@@ -264,6 +265,24 @@
         <span class="nav-label">AI COPILOT</span>
       </button>
     </nav>
+  </div>
+
+  <!-- Direct Mac LAN Wi-Fi Sync Modal -->
+  <div id="mac-wifi-modal" class="mac-sync-backdrop hidden">
+    <div class="mac-sync-card">
+      <div class="mac-sync-head">
+        <span>⚡ Direct Mac Wi-Fi Sync (Prosody Studio)</span>
+        <button id="btn-mac-close" class="mini-btn">✕</button>
+      </div>
+      <p class="mac-sync-desc">Sync faders, pan, mute/solo, Aux sends, Track Stacks, Groups &amp; 7-Band Revamp EQ live with Prosody Studio on your Mac — no cloud wait!</p>
+      <label class="mac-sync-label">Mac Studio URL (port 8766)</label>
+      <input id="mac-wifi-url" class="mac-sync-input" type="text" value="http://192.168.1.76:8766" />
+      <div id="mac-wifi-status" class="mac-sync-status">Ready — make sure Prosody Studio is open on your Mac</div>
+      <div class="mac-sync-actions">
+        <button id="btn-mac-pull" class="action-btn secondary">⬇ Pull Mix &amp; EQ from Mac</button>
+        <button id="btn-mac-push" class="action-btn primary">⬆ Push Mix &amp; EQ Live to Mac</button>
+      </div>
+    </div>
   </div>
 
   <script type="module" src="/app.js"></script>
