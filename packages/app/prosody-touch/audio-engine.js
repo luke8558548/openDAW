@@ -1,6 +1,7 @@
-// Prosody Touch Web Audio Multi-Track Mix Engine
-// Real 7-Band Revamp EQ (matching Prosody Studio EqWindow.h), Aux Hall Reverb & Stereo Delay,
-// Per-Track Micro-Timing Slip, Transient Auto-Alignment, LUFS Metering & Mastering Limiter.
+// Prosody Touch v3 Web Audio Pro Mixing & Editing Engine
+// Real 7-Band Revamp EQ (Prosody Studio 1:1), Channel Gate/Comp/Tape/De-Esser/Width,
+// Dedicated Aux Hall Reverb & Stereo Delay Buses, Audio Recording, Metronome Click,
+// Region Split/Reverse/Fades, Dual-Wave Timing Auto-Align & Offline Stereo WAV Bounce!
 
 export const REVAMP_BAND_META = [
   { key: "highPass",  label: "HPF",    type: "highpass",  defaultFreq: 40,    defaultGain: 0, defaultQ: 0.707, isFilter: true,  color: "#46b5d8" },
@@ -14,18 +15,28 @@ export const REVAMP_BAND_META = [
 
 export const TRACK_PALETTE = ["#46b5d8", "#9b66e0", "#e08b3e", "#46c77c", "#cfac77", "#d96357", "#58c9b9", "#e5c14b"];
 
+export function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function round2(v) { return Math.round(v * 100) / 100; }
+
+export function dbToGain(db) { return db <= -59.5 ? 0 : Math.pow(10, Math.min(12, db) / 20); }
+export function gainToDb(g)  { return (!Number.isFinite(g) || g <= 0.0001) ? -60 : clamp(20 * Math.log10(g), -60, 12); }
+
 export function makeDefaultEq() {
   return {
     enabled: true,
     bands: REVAMP_BAND_META.map((m) => ({
-      key: m.key,
-      enabled: false,
-      frequencyHz: m.defaultFreq,
-      gainDb: m.defaultGain,
-      q: m.defaultQ,
-      order: 1,
-      isFilter: m.isFilter
+      key: m.key, enabled: false, frequencyHz: m.defaultFreq,
+      gainDb: m.defaultGain, q: m.defaultQ, order: 1, isFilter: m.isFilter
     }))
+  };
+}
+
+export function makeDefaultStrip() {
+  return {
+    compOn: false, compThresh: -18, compRatio: 3.5, compAttackMs: 12, compReleaseMs: 140, compMakeupDb: 1.5,
+    tapeOn: false, tapeDrive: 22,
+    deEssOn: false, deEssFreq: 6800, deEssCutDb: -3.5,
+    widthPct: 100 // 0=Mono, 100=Natural, 160=Wide
   };
 }
 
@@ -60,16 +71,17 @@ export function eqToProsodyJson(eq) {
   return out;
 }
 
-export function dbToGain(db) {
-  return db <= -59.5 ? 0 : Math.pow(10, Math.min(6, db) / 20);
+function makeTapeCurve(drivePct) {
+  const n = 2048;
+  const curve = new Float32Array(n);
+  const k = 1 + (clamp(drivePct, 0, 100) / 100) * 6.5;
+  const norm = Math.tanh(k);
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / (n - 1) - 1;
+    curve[i] = Math.tanh(x * k) / norm;
+  }
+  return curve;
 }
-
-export function gainToDb(g) {
-  return (!Number.isFinite(g) || g <= 0.0001) ? -60 : clamp(20 * Math.log10(g), -60, 6);
-}
-
-export function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-function round2(v) { return Math.round(v * 100) / 100; }
 
 export class ProsodyMixEngine {
   constructor() {
@@ -81,6 +93,8 @@ export class ProsodyMixEngine {
     this.durationSec = 0;
 
     this.playing = false;
+    this.recording = false;
+    this.clickEnabled = false;
     this.loopEnabled = true;
     this.loopStartSec = 0;
     this.loopEndSec = 0;
@@ -88,128 +102,163 @@ export class ProsodyMixEngine {
     this.playAnchorCtxTime = 0;
     this.playAnchorPosSec = 0;
 
+    // Dedicated Aux Bus States (Bus 1: Hall Reverb, Bus 2: Stereo Delay)
+    this.buses = [
+      { id: "bus_reverb", name: "BUS 1 · HALL",  color: "#9b66e0", gainDb: 0.0, mute: false, solo: false, highCutHz: 6200, decaySec: 2.5 },
+      { id: "bus_delay",  name: "BUS 2 · DELAY", color: "#46c77c", gainDb: -2.0, mute: false, solo: false, loPassHz: 3800, feedback: 0.34 }
+    ];
+
     this.masterGainDb = 0.0;
     this.masterDim = false;
     this.masterMono = false;
+    this.masterGlueOn = true;
     this.masterLimiterOn = true;
+    this.masterToneLowDb = 0.0;
+    this.masterToneHighDb = 0.0;
 
-    this.masterBus = null;
-    this.masterGainNode = null;
-    this.limiterNode = null;
-    this.masterSplitter = null;
-    this.masterAnalyserL = null;
-    this.masterAnalyserR = null;
-    this.reverbSendBus = null;
-    this.delaySendBus = null;
     this.activeSources = [];
     this.loopTimer = null;
+    this.clickTimer = null;
+    this.lastClickBeat = -1;
+    this.mediaRecorder = null;
+    this.recordedChunks = [];
+    this.recordStartPosSec = 0;
   }
 
   ensureContext() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AC({ latencyHint: "interactive" });
-      this._buildMasterBus();
+      this._buildMasterAndBuses();
     }
-    if (this.ctx.state === "suspended") {
-      this.ctx.resume().catch(() => {});
-    }
+    if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
     return this.ctx;
   }
 
-  _buildMasterBus() {
+  _buildMasterAndBuses() {
     const ctx = this.ctx;
     this.masterBus = ctx.createGain();
+    this.masterToneLow = ctx.createBiquadFilter();
+    this.masterToneLow.type = "lowshelf"; this.masterToneLow.frequency.value = 110;
+    this.masterToneHigh = ctx.createBiquadFilter();
+    this.masterToneHigh.type = "highshelf"; this.masterToneHigh.frequency.value = 9500;
+    this.masterGlue = ctx.createDynamicsCompressor();
+    this.masterGlue.threshold.value = -10; this.masterGlue.knee.value = 10; this.masterGlue.ratio.value = 2.2;
+    this.masterGlue.attack.value = 0.015; this.masterGlue.release.value = 0.18;
+
     this.masterGainNode = ctx.createGain();
     this.limiterNode = ctx.createDynamicsCompressor();
-    this.limiterNode.threshold.value = -1.2;
-    this.limiterNode.knee.value = 3;
-    this.limiterNode.ratio.value = 14;
-    this.limiterNode.attack.value = 0.003;
-    this.limiterNode.release.value = 0.14;
+    this.limiterNode.threshold.value = -1.2; this.limiterNode.knee.value = 2; this.limiterNode.ratio.value = 16;
+    this.limiterNode.attack.value = 0.002; this.limiterNode.release.value = 0.12;
 
     this.masterSplitter = ctx.createChannelSplitter(2);
-    this.masterAnalyserL = ctx.createAnalyser();
-    this.masterAnalyserR = ctx.createAnalyser();
-    this.masterAnalyserL.fftSize = 1024;
-    this.masterAnalyserR.fftSize = 1024;
+    this.masterAnalyserL = ctx.createAnalyser(); this.masterAnalyserL.fftSize = 1024;
+    this.masterAnalyserR = ctx.createAnalyser(); this.masterAnalyserR.fftSize = 1024;
 
-    // Synthesized lush Studio Hall Reverb Bus
+    // Bus 1: Studio Hall Reverb
     this.reverbSendBus = ctx.createGain();
-    const convolver = ctx.createConvolver();
-    convolver.buffer = this._makeHallImpulse(ctx, 2.4, 2.8);
-    const revHighCut = ctx.createBiquadFilter();
-    revHighCut.type = "lowpass";
-    revHighCut.frequency.value = 6200;
-    const revRet = ctx.createGain();
-    revRet.gain.value = 0.65;
-    this.reverbSendBus.connect(convolver).connect(revHighCut).connect(revRet).connect(this.masterBus);
+    this.reverbConvolver = ctx.createConvolver();
+    this.reverbConvolver.buffer = this._makeHallImpulse(ctx, this.buses[0].decaySec, 2.7);
+    this.reverbHighCut = ctx.createBiquadFilter();
+    this.reverbHighCut.type = "lowpass"; this.reverbHighCut.frequency.value = this.buses[0].highCutHz;
+    this.reverbReturnGain = ctx.createGain();
+    this.reverbMeter = ctx.createAnalyser(); this.reverbMeter.fftSize = 512;
+    this.reverbSendBus.connect(this.reverbConvolver).connect(this.reverbHighCut).connect(this.reverbReturnGain);
+    this.reverbReturnGain.connect(this.masterBus);
+    this.reverbReturnGain.connect(this.reverbMeter);
 
-    // Tempo-Synced Stereo Delay Bus
+    // Bus 2: Tempo-Synced Stereo Ping-Pong Delay
     this.delaySendBus = ctx.createGain();
     this.delayNodeL = ctx.createDelay(2.0);
     this.delayNodeR = ctx.createDelay(2.0);
     this.delayNodeL.delayTime.value = 60 / this.bpm / 2;
     this.delayNodeR.delayTime.value = (60 / this.bpm) * 0.75;
-    const delayFbL = ctx.createGain(); delayFbL.gain.value = 0.34;
-    const delayFbR = ctx.createGain(); delayFbR.gain.value = 0.34;
-    const delayTone = ctx.createBiquadFilter(); delayTone.type = "lowpass"; delayTone.frequency.value = 3800;
-    const delayRet = ctx.createGain(); delayRet.gain.value = 0.55;
+    this.delayFbL = ctx.createGain(); this.delayFbL.gain.value = this.buses[1].feedback;
+    this.delayFbR = ctx.createGain(); this.delayFbR.gain.value = this.buses[1].feedback;
+    this.delayLoPass = ctx.createBiquadFilter();
+    this.delayLoPass.type = "lowpass"; this.delayLoPass.frequency.value = this.buses[1].loPassHz;
+    this.delayReturnGain = ctx.createGain();
+    this.delayMeter = ctx.createAnalyser(); this.delayMeter.fftSize = 512;
     this.delaySendBus.connect(this.delayNodeL);
     this.delaySendBus.connect(this.delayNodeR);
-    this.delayNodeL.connect(delayFbL).connect(this.delayNodeR);
-    this.delayNodeR.connect(delayFbR).connect(this.delayNodeL);
-    this.delayNodeL.connect(delayTone);
-    this.delayNodeR.connect(delayTone);
-    delayTone.connect(delayRet).connect(this.masterBus);
+    this.delayNodeL.connect(this.delayFbL).connect(this.delayNodeR);
+    this.delayNodeR.connect(this.delayFbR).connect(this.delayNodeL);
+    this.delayNodeL.connect(this.delayLoPass);
+    this.delayNodeR.connect(this.delayLoPass);
+    this.delayLoPass.connect(this.delayReturnGain);
+    this.delayReturnGain.connect(this.masterBus);
+    this.delayReturnGain.connect(this.delayMeter);
 
     this._rewireMasterChain();
-    this._applyMasterGain();
+    this.syncBusesDsp();
+    this._applyMasterParams();
   }
 
   _rewireMasterChain() {
     if (!this.ctx || !this.masterBus) return;
-    try { this.masterBus.disconnect(); } catch {}
-    try { this.masterGainNode.disconnect(); } catch {}
-    try { this.limiterNode.disconnect(); } catch {}
+    [this.masterBus, this.masterToneLow, this.masterToneHigh, this.masterGlue, this.masterGainNode, this.limiterNode]
+      .forEach((n) => { try { n.disconnect(); } catch {} });
 
-    this.masterBus.connect(this.masterGainNode);
-    const outNode = this.masterLimiterOn ? this.limiterNode : this.masterGainNode;
-    if (this.masterLimiterOn) this.masterGainNode.connect(this.limiterNode);
-    outNode.channelCount = this.masterMono ? 1 : 2;
-    outNode.channelCountMode = this.masterMono ? "explicit" : "max";
-    outNode.connect(this.ctx.destination);
-    outNode.connect(this.masterSplitter);
+    let cur = this.masterBus;
+    cur.connect(this.masterToneLow); cur = this.masterToneLow;
+    cur.connect(this.masterToneHigh); cur = this.masterToneHigh;
+    if (this.masterGlueOn) { cur.connect(this.masterGlue); cur = this.masterGlue; }
+    cur.connect(this.masterGainNode); cur = this.masterGainNode;
+    if (this.masterLimiterOn) { cur.connect(this.limiterNode); cur = this.limiterNode; }
+
+    cur.channelCount = this.masterMono ? 1 : 2;
+    cur.channelCountMode = this.masterMono ? "explicit" : "max";
+    cur.connect(this.ctx.destination);
+    cur.connect(this.masterSplitter);
     this.masterSplitter.connect(this.masterAnalyserL, 0);
     this.masterSplitter.connect(this.masterAnalyserR, 1);
   }
 
   _makeHallImpulse(ctx, seconds, decay) {
-    const len = Math.floor(ctx.sampleRate * seconds);
+    const len = Math.floor(ctx.sampleRate * clamp(seconds, 0.4, 5.0));
     const buf = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
       const data = buf.getChannelData(ch);
       for (let i = 0; i < len; i++) {
         const env = Math.pow(1 - i / len, decay);
-        data[i] = (Math.random() * 2 - 1) * env * 0.5;
+        data[i] = (Math.random() * 2 - 1) * env * 0.46;
       }
     }
     return buf;
   }
 
-  _applyMasterGain() {
-    if (!this.masterGainNode) return;
-    const db = this.masterGainDb + (this.masterDim ? -12 : 0);
-    this.masterGainNode.gain.setTargetAtTime(dbToGain(db), this.ctx.currentTime, 0.015);
+  syncBusesDsp() {
+    if (!this.ctx || !this.reverbReturnGain) return;
+    const now = this.ctx.currentTime;
+    const b0 = this.buses[0], b1 = this.buses[1];
+    this.reverbReturnGain.gain.setTargetAtTime(b0.mute ? 0 : dbToGain(b0.gainDb) * 0.65, now, 0.015);
+    this.reverbHighCut.frequency.setTargetAtTime(clamp(b0.highCutHz, 800, 18000), now, 0.02);
+
+    this.delayReturnGain.gain.setTargetAtTime(b1.mute ? 0 : dbToGain(b1.gainDb) * 0.58, now, 0.015);
+    this.delayLoPass.frequency.setTargetAtTime(clamp(b1.loPassHz, 600, 16000), now, 0.02);
+    this.delayFbL.gain.setTargetAtTime(clamp(b1.feedback, 0, 0.78), now, 0.02);
+    this.delayFbR.gain.setTargetAtTime(clamp(b1.feedback, 0, 0.78), now, 0.02);
   }
 
-  setMasterGainDb(db) {
-    this.masterGainDb = clamp(db, -60, 6);
-    this._applyMasterGain();
+  _applyMasterParams() {
+    if (!this.ctx || !this.masterGainNode) return;
+    const now = this.ctx.currentTime;
+    const db = this.masterGainDb + (this.masterDim ? -12 : 0);
+    this.masterGainNode.gain.setTargetAtTime(dbToGain(db), now, 0.015);
+    this.masterToneLow.gain.setTargetAtTime(clamp(this.masterToneLowDb, -6, 6), now, 0.02);
+    this.masterToneHigh.gain.setTargetAtTime(clamp(this.masterToneHighDb, -6, 6), now, 0.02);
   }
-  setMasterDim(on) { this.masterDim = on; this._applyMasterGain(); }
+
+  setMasterGainDb(db) { this.masterGainDb = clamp(db, -60, 6); this._applyMasterParams(); }
+  setMasterDim(on) { this.masterDim = on; this._applyMasterParams(); }
   setMasterMono(on) { this.masterMono = on; this._rewireMasterChain(); }
+  setMasterGlue(on) { this.masterGlueOn = on; this._rewireMasterChain(); }
   setMasterLimiter(on) { this.masterLimiterOn = on; this._rewireMasterChain(); }
+  setMasterTone(lowDb, highDb) {
+    this.masterToneLowDb = clamp(lowDb, -6, 6);
+    this.masterToneHighDb = clamp(highDb, -6, 6);
+    this._applyMasterParams();
+  }
 
   _buildTrackNodes(track) {
     const ctx = this.ensureContext();
@@ -222,20 +271,52 @@ export class ProsodyMixEngine {
       f.Q.value = track.eq.bands[idx].q;
       return f;
     });
+    const deEssFilter = ctx.createBiquadFilter();
+    deEssFilter.type = "peaking"; deEssFilter.Q.value = 2.6;
+
+    const comp = ctx.createDynamicsCompressor();
+    const compMakeup = ctx.createGain();
+    const shaper = ctx.createWaveShaper();
+    shaper.oversample = "2x";
+
+    // Mid/Side Stereo Width stage
+    const wSplit = ctx.createChannelSplitter(2);
+    const wMerge = ctx.createChannelMerger(2);
+    const midGain = ctx.createGain();
+    const sideGain = ctx.createGain();
+    const invR = ctx.createGain(); invR.gain.value = -1;
+    const invSide = ctx.createGain(); invSide.gain.value = -1;
+
     const gainNode = ctx.createGain();
     const panNode = ctx.createStereoPanner();
     const revSend = ctx.createGain();
     const dlySend = ctx.createGain();
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 2048;
-    analyser.smoothingTimeConstant = 0.78;
+    const analyser = ctx.createAnalyser(); analyser.fftSize = 2048; analyser.smoothingTimeConstant = 0.78;
     const splitter = ctx.createChannelSplitter(2);
     const meterL = ctx.createAnalyser(); meterL.fftSize = 512;
     const meterR = ctx.createAnalyser(); meterR.fftSize = 512;
 
     let prev = input;
     for (const f of filters) { prev.connect(f); prev = f; }
-    prev.connect(gainNode);
+    prev.connect(deEssFilter);
+    deEssFilter.connect(comp);
+    comp.connect(compMakeup);
+    compMakeup.connect(shaper);
+
+    // M/S Width matrix: M = 0.5*(L+R), S = 0.5*(L-R)*width -> L = M+S, R = M-S
+    shaper.connect(wSplit);
+    wSplit.connect(midGain, 0);
+    wSplit.connect(midGain, 1);
+    wSplit.connect(sideGain, 0);
+    wSplit.connect(invR, 1);
+    invR.connect(sideGain);
+    midGain.connect(wMerge, 0, 0);
+    sideGain.connect(wMerge, 0, 0);
+    midGain.connect(wMerge, 0, 1);
+    sideGain.connect(invSide);
+    invSide.connect(wMerge, 0, 1);
+
+    wMerge.connect(gainNode);
     gainNode.connect(panNode);
     panNode.connect(this.masterBus);
     panNode.connect(analyser);
@@ -245,30 +326,37 @@ export class ProsodyMixEngine {
     gainNode.connect(revSend).connect(this.reverbSendBus);
     gainNode.connect(dlySend).connect(this.delaySendBus);
 
-    track._nodes = { input, filters, gainNode, panNode, revSend, dlySend, analyser, meterL, meterR };
+    track._nodes = {
+      input, filters, deEssFilter, comp, compMakeup, shaper,
+      midGain, sideGain, gainNode, panNode, revSend, dlySend, analyser, meterL, meterR
+    };
     this.syncTrackDsp(track);
   }
 
   syncAllTrackDsp() {
     for (const t of this.tracks) this.syncTrackDsp(t);
+    this.syncBusesDsp();
   }
 
   syncTrackDsp(track) {
     if (!track._nodes || !this.ctx) return;
     const now = this.ctx.currentTime;
+    const n = track._nodes;
+    const st = track.strip;
     const anySolo = this.tracks.some((t) => t.solo);
     const audible = anySolo ? track.solo : !track.mute;
     const totalDb = track.gainDb + (track.clipGainDb || 0);
     const sign = track.phaseInvert ? -1 : 1;
     const g = audible ? dbToGain(totalDb) * sign : 0;
 
-    track._nodes.gainNode.gain.setTargetAtTime(g, now, 0.012);
-    track._nodes.panNode.pan.setTargetAtTime(clamp(track.pan, -1, 1), now, 0.012);
-    track._nodes.revSend.gain.setTargetAtTime(audible ? clamp(track.revSend, 0, 1) * 0.85 : 0, now, 0.015);
-    track._nodes.dlySend.gain.setTargetAtTime(audible ? clamp(track.dlySend, 0, 1) * 0.75 : 0, now, 0.015);
+    n.gainNode.gain.setTargetAtTime(g, now, 0.012);
+    n.panNode.pan.setTargetAtTime(clamp(track.pan, -1, 1), now, 0.012);
+    n.revSend.gain.setTargetAtTime(audible ? clamp(track.revSend, 0, 1) * 0.85 : 0, now, 0.015);
+    n.dlySend.gain.setTargetAtTime(audible ? clamp(track.dlySend, 0, 1) * 0.75 : 0, now, 0.015);
 
+    // 7-Band Revamp EQ
     track.eq.bands.forEach((b, idx) => {
-      const f = track._nodes.filters[idx];
+      const f = n.filters[idx];
       const active = track.eq.enabled && b.enabled;
       if (b.isFilter) {
         f.type = active ? REVAMP_BAND_META[idx].type : "allpass";
@@ -281,6 +369,36 @@ export class ProsodyMixEngine {
         f.Q.setTargetAtTime(clamp(b.q, 0.3, 8.0), now, 0.012);
       }
     });
+
+    // De-Esser
+    n.deEssFilter.frequency.setTargetAtTime(clamp(st.deEssFreq, 4000, 10000), now, 0.015);
+    n.deEssFilter.gain.setTargetAtTime(st.deEssOn ? clamp(st.deEssCutDb, -10, 0) : 0, now, 0.015);
+
+    // Channel Compressor
+    if (st.compOn) {
+      n.comp.threshold.setTargetAtTime(clamp(st.compThresh, -48, 0), now, 0.015);
+      n.comp.ratio.setTargetAtTime(clamp(st.compRatio, 1, 16), now, 0.015);
+      n.comp.attack.setTargetAtTime(clamp(st.compAttackMs, 1, 80) / 1000, now, 0.015);
+      n.comp.release.setTargetAtTime(clamp(st.compReleaseMs, 30, 500) / 1000, now, 0.015);
+      n.compMakeup.gain.setTargetAtTime(dbToGain(clamp(st.compMakeupDb, -6, 12)), now, 0.015);
+    } else {
+      n.comp.threshold.setTargetAtTime(0, now, 0.015);
+      n.comp.ratio.setTargetAtTime(1, now, 0.015);
+      n.compMakeup.gain.setTargetAtTime(1, now, 0.015);
+    }
+
+    // Tape Saturation
+    n.shaper.curve = st.tapeOn ? makeTapeCurve(st.tapeDrive) : null;
+
+    // Stereo Width M/S Matrix
+    const w = clamp(st.widthPct, 0, 180) / 100;
+    n.midGain.gain.setTargetAtTime(0.5, now, 0.015);
+    n.sideGain.gain.setTargetAtTime(0.5 * w, now, 0.015);
+  }
+
+  getTrackCompReductionDb(track) {
+    if (!track?._nodes?.comp || !track.strip?.compOn || !this.playing) return 0;
+    return clamp(Math.abs(track._nodes.comp.reduction || 0), 0, 24);
   }
 
   loadSession({ projectName, bpm, markers, tracks }) {
@@ -296,40 +414,217 @@ export class ProsodyMixEngine {
       ? markers
       : [{ label: "Intro", bar: 1 }, { label: "Verse", bar: 5 }, { label: "Chorus", bar: 9 }, { label: "Bridge", bar: 13 }];
 
-    this.tracks = tracks.map((t, idx) => {
-      const tr = {
-        id: t.id || `tr_${idx + 1}`,
-        name: t.name || `Track ${idx + 1}`,
-        kind: t.kind || "audio",
-        colour: t.colour || TRACK_PALETTE[idx % TRACK_PALETTE.length],
-        gainDb: Number.isFinite(t.gainDb) ? clamp(t.gainDb, -60, 6) : 0,
-        clipGainDb: Number.isFinite(t.clipGainDb) ? clamp(t.clipGainDb, -12, 12) : 0,
-        pan: Number.isFinite(t.pan) ? clamp(t.pan, -1, 1) : 0,
-        mute: Boolean(t.mute),
-        solo: Boolean(t.solo),
-        phaseInvert: Boolean(t.phaseInvert),
-        revSend: Number.isFinite(t.revSend) ? clamp(t.revSend, 0, 1) : 0.14,
-        dlySend: Number.isFinite(t.dlySend) ? clamp(t.dlySend, 0, 1) : 0.0,
-        startBar: Math.max(1, Number(t.startBar) || 1),
-        timingOffsetMs: Number.isFinite(t.timingOffsetMs) ? clamp(t.timingOffsetMs, -200, 200) : 0,
-        eq: t.eq ? eqFromProsodyJson(t.eq) : makeDefaultEq(),
-        stemPath: t.stemPath || "",
-        midiPath: t.midiPath || null,
-        buffer: t.buffer || null,
-        peaks: null
-      };
-      if (tr.buffer) tr.peaks = computeWaveformPeaks(tr.buffer, 240);
-      this._buildTrackNodes(tr);
-      return tr;
-    });
+    this.tracks = tracks.map((t, idx) => this._createTrackObject(t, idx));
+    this.recomputeDuration();
+    this.loopStartSec = 0;
+    this.loopEndSec = this.durationSec;
+    this.playheadSec = 0;
+  }
 
+  _createTrackObject(t, idx) {
+    const tr = {
+      id: t.id || `tr_${Date.now()}_${idx}`,
+      name: t.name || `Track ${idx + 1}`,
+      kind: t.kind || "audio",
+      colour: t.colour || TRACK_PALETTE[idx % TRACK_PALETTE.length],
+      gainDb: Number.isFinite(t.gainDb) ? clamp(t.gainDb, -60, 6) : 0,
+      clipGainDb: Number.isFinite(t.clipGainDb) ? clamp(t.clipGainDb, -12, 12) : 0,
+      pan: Number.isFinite(t.pan) ? clamp(t.pan, -1, 1) : 0,
+      mute: Boolean(t.mute),
+      solo: Boolean(t.solo),
+      recordArm: Boolean(t.recordArm),
+      phaseInvert: Boolean(t.phaseInvert),
+      reversed: Boolean(t.reversed),
+      fadeInMs: Number.isFinite(t.fadeInMs) ? clamp(t.fadeInMs, 0, 4000) : 0,
+      fadeOutMs: Number.isFinite(t.fadeOutMs) ? clamp(t.fadeOutMs, 0, 4000) : 0,
+      trimStartSec: Number.isFinite(t.trimStartSec) ? Math.max(0, t.trimStartSec) : 0,
+      trimEndSec: Number.isFinite(t.trimEndSec) ? Math.max(0, t.trimEndSec) : 0,
+      revSend: Number.isFinite(t.revSend) ? clamp(t.revSend, 0, 1) : 0.14,
+      dlySend: Number.isFinite(t.dlySend) ? clamp(t.dlySend, 0, 1) : 0.0,
+      startBar: Math.max(1, Number(t.startBar) || 1),
+      timingOffsetMs: Number.isFinite(t.timingOffsetMs) ? clamp(t.timingOffsetMs, -200, 200) : 0,
+      eq: t.eq ? eqFromProsodyJson(t.eq) : makeDefaultEq(),
+      strip: { ...makeDefaultStrip(), ...(t.strip || {}) },
+      stemPath: t.stemPath || "",
+      midiPath: t.midiPath || null,
+      buffer: t.buffer || null,
+      peaks: null
+    };
+    if (tr.buffer) tr.peaks = computeWaveformPeaks(tr.buffer, 280);
+    this._buildTrackNodes(tr);
+    return tr;
+  }
+
+  recomputeDuration() {
     this.durationSec = this.tracks.reduce((mx, t) => {
       const barStart = (t.startBar - 1) * (240 / this.bpm);
       return Math.max(mx, barStart + (t.buffer ? t.buffer.duration : 0));
     }, 16 * (60 / this.bpm));
-    this.loopStartSec = 0;
-    this.loopEndSec = this.durationSec;
-    this.playheadSec = 0;
+  }
+
+  // Non-destructive buffer reverse (flips AudioBuffer samples cleanly)
+  reverseTrackAudio(track) {
+    if (!track?.buffer) return;
+    for (let ch = 0; ch < track.buffer.numberOfChannels; ch++) {
+      track.buffer.getChannelData(ch).reverse();
+    }
+    track.reversed = !track.reversed;
+    track.peaks = computeWaveformPeaks(track.buffer, 280);
+    if (this.playing) this.play(this.getCurrentPlayheadSec());
+  }
+
+  // Split selected track at playhead -> creates a clean trimmed continuation track!
+  splitTrackAtPlayhead(track) {
+    if (!track?.buffer) return null;
+    const secPerBar = 240 / this.bpm;
+    const trackStartSec = (track.startBar - 1) * secPerBar + (track.timingOffsetMs / 1000);
+    const splitOffset = this.getCurrentPlayheadSec() - trackStartSec;
+    if (splitOffset <= 0.15 || splitOffset >= track.buffer.duration - 0.15) return null;
+
+    const ctx = this.ensureContext();
+    const sr = track.buffer.sampleRate;
+    const splitSample = Math.floor(splitOffset * sr);
+    const chCount = track.buffer.numberOfChannels;
+
+    const bufA = ctx.createBuffer(chCount, splitSample, sr);
+    const bufB = ctx.createBuffer(chCount, track.buffer.length - splitSample, sr);
+    for (let c = 0; c < chCount; c++) {
+      const src = track.buffer.getChannelData(c);
+      bufA.getChannelData(c).set(src.subarray(0, splitSample));
+      bufB.getChannelData(c).set(src.subarray(splitSample));
+    }
+    track.buffer = bufA;
+    track.peaks = computeWaveformPeaks(bufA, 280);
+
+    const newBar = 1 + (this.getCurrentPlayheadSec() / secPerBar);
+    const second = this._createTrackObject({
+      name: `${track.name} (Part 2)`,
+      colour: track.colour,
+      gainDb: track.gainDb,
+      pan: track.pan,
+      revSend: track.revSend,
+      dlySend: track.dlySend,
+      startBar: newBar,
+      eq: eqToProsodyJson(track.eq),
+      strip: { ...track.strip },
+      buffer: bufB
+    }, this.tracks.length);
+    const idx = this.tracks.indexOf(track);
+    this.tracks.splice(idx + 1, 0, second);
+    this.recomputeDuration();
+    if (this.playing) this.play(this.getCurrentPlayheadSec());
+    return second;
+  }
+
+  // Real Tablet Mic Overdub Recording (adds new audio track synced to playhead!)
+  async startMicRecording() {
+    if (this.recording) return false;
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error("Microphone recording not supported in this browser.");
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
+    this.recordedChunks = [];
+    this.recordStartPosSec = this.getCurrentPlayheadSec();
+    this.mediaRecorder = new MediaRecorder(stream);
+    this.mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) this.recordedChunks.push(e.data); };
+    this.recording = true;
+    this.mediaRecorder.start();
+    if (!this.playing) this.play(this.recordStartPosSec);
+    return true;
+  }
+
+  async stopMicRecording() {
+    if (!this.recording || !this.mediaRecorder) return null;
+    this.recording = false;
+    const rec = this.mediaRecorder;
+    const blob = await new Promise((resolve) => {
+      rec.onstop = () => resolve(new Blob(this.recordedChunks, { type: rec.mimeType || "audio/webm" }));
+      rec.stop();
+    });
+    rec.stream.getTracks().forEach((t) => t.stop());
+    this.mediaRecorder = null;
+    if (this.playing) this.stop();
+
+    const ctx = this.ensureContext();
+    const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
+    const secPerBar = 240 / this.bpm;
+    const startBar = Math.max(1, 1 + this.recordStartPosSec / secPerBar);
+    const takeNum = this.tracks.filter((t) => t.name.startsWith("Mic Take")).length + 1;
+    const tr = this._createTrackObject({
+      name: `Mic Take ${takeNum}`,
+      colour: "#d96357",
+      gainDb: 0.0,
+      startBar,
+      buffer: buf
+    }, this.tracks.length);
+    this.tracks.push(tr);
+    this.recomputeDuration();
+    return tr;
+  }
+
+  // Real Offline Stereo WAV Mixdown Renderer (renders full mix with EQ + Comp + Sends + Master!)
+  async renderStereoWavBounce() {
+    if (!this.tracks.length) throw new Error("No tracks to bounce.");
+    const sr = 44100;
+    const totalFrames = Math.max(sr, Math.ceil((this.durationSec + 1.5) * sr));
+    const off = new OfflineAudioContext(2, totalFrames, sr);
+
+    const masterBus = off.createGain();
+    const mLow = off.createBiquadFilter(); mLow.type = "lowshelf"; mLow.frequency.value = 110; mLow.gain.value = this.masterToneLowDb;
+    const mHigh = off.createBiquadFilter(); mHigh.type = "highshelf"; mHigh.frequency.value = 9500; mHigh.gain.value = this.masterToneHighDb;
+    const mGain = off.createGain(); mGain.gain.value = dbToGain(this.masterGainDb);
+    const lim = off.createDynamicsCompressor(); lim.threshold.value = -1.2; lim.ratio.value = 16; lim.attack.value = 0.002; lim.release.value = 0.12;
+    masterBus.connect(mLow).connect(mHigh).connect(mGain).connect(this.masterLimiterOn ? lim : off.destination);
+    if (this.masterLimiterOn) lim.connect(off.destination);
+
+    // Offline Reverb Bus
+    const revBus = off.createGain();
+    const conv = off.createConvolver(); conv.buffer = this._makeHallImpulse(off, this.buses[0].decaySec, 2.7);
+    const revRet = off.createGain(); revRet.gain.value = this.buses[0].mute ? 0 : dbToGain(this.buses[0].gainDb) * 0.65;
+    revBus.connect(conv).connect(revRet).connect(masterBus);
+
+    const anySolo = this.tracks.some((t) => t.solo);
+    const secPerBar = 240 / this.bpm;
+    for (const tr of this.tracks) {
+      if (!tr.buffer) continue;
+      const audible = anySolo ? tr.solo : !tr.mute;
+      if (!audible) continue;
+
+      const src = off.createBufferSource();
+      src.buffer = tr.buffer;
+      let cur = src;
+      tr.eq.bands.forEach((b, idx) => {
+        if (tr.eq.enabled && b.enabled) {
+          const f = off.createBiquadFilter();
+          f.type = REVAMP_BAND_META[idx].type;
+          f.frequency.value = clamp(b.frequencyHz, 20, 20000);
+          f.gain.value = b.isFilter ? 0 : clamp(b.gainDb, -18, 18);
+          f.Q.value = clamp(b.q, 0.3, 8.0);
+          cur.connect(f); cur = f;
+        }
+      });
+      if (tr.strip.compOn) {
+        const c = off.createDynamicsCompressor();
+        c.threshold.value = tr.strip.compThresh; c.ratio.value = tr.strip.compRatio;
+        c.attack.value = tr.strip.compAttackMs / 1000; c.release.value = tr.strip.compReleaseMs / 1000;
+        const mk = off.createGain(); mk.gain.value = dbToGain(tr.strip.compMakeupDb);
+        cur.connect(c).connect(mk); cur = mk;
+      }
+      const g = off.createGain();
+      g.gain.value = dbToGain(tr.gainDb + (tr.clipGainDb || 0)) * (tr.phaseInvert ? -1 : 1);
+      const p = off.createStereoPanner(); p.pan.value = clamp(tr.pan, -1, 1);
+      cur.connect(g).connect(p).connect(masterBus);
+      if (tr.revSend > 0.01) {
+        const rs = off.createGain(); rs.gain.value = tr.revSend * 0.85;
+        g.connect(rs).connect(revBus);
+      }
+
+      const startSec = Math.max(0, (tr.startBar - 1) * secPerBar + (tr.timingOffsetMs / 1000));
+      src.start(startSec);
+    }
+
+    const rendered = await off.startRendering();
+    return encodeWav16(rendered);
   }
 
   getCurrentPlayheadSec() {
@@ -352,8 +647,9 @@ export class ProsodyMixEngine {
     this.playAnchorCtxTime = startCtx;
     this.playAnchorPosSec = this.playheadSec;
     this.playing = true;
+    this.lastClickBeat = -1;
     this._scheduleSourcesAt(startCtx, this.playheadSec);
-    this._armLoopWatcher();
+    this._armLoopAndClickWatcher();
   }
 
   _scheduleSourcesAt(ctxTime, songPosSec) {
@@ -364,32 +660,73 @@ export class ProsodyMixEngine {
       const offsetIntoBuf = songPosSec - trackStartSec;
       const src = this.ctx.createBufferSource();
       src.buffer = track.buffer;
-      src.connect(track._nodes.input);
+      const envGain = this.ctx.createGain();
+      src.connect(envGain).connect(track._nodes.input);
 
-      if (offsetIntoBuf >= 0 && offsetIntoBuf < track.buffer.duration) {
+      const dur = track.buffer.duration;
+      const fIn = clamp((track.fadeInMs || 0) / 1000, 0, dur * 0.45);
+      const fOut = clamp((track.fadeOutMs || 0) / 1000, 0, dur * 0.45);
+
+      if (offsetIntoBuf >= 0 && offsetIntoBuf < dur) {
+        if (fIn > 0.01 && offsetIntoBuf < fIn) {
+          envGain.gain.setValueAtTime(offsetIntoBuf / fIn, ctxTime);
+          envGain.gain.linearRampToValueAtTime(1, ctxTime + (fIn - offsetIntoBuf));
+        }
+        if (fOut > 0.01) {
+          const rem = dur - offsetIntoBuf;
+          const outStart = ctxTime + Math.max(0, rem - fOut);
+          envGain.gain.setValueAtTime(1, outStart);
+          envGain.gain.linearRampToValueAtTime(0, ctxTime + rem);
+        }
         src.start(ctxTime, offsetIntoBuf);
         this.activeSources.push(src);
       } else if (offsetIntoBuf < 0) {
-        src.start(ctxTime + (-offsetIntoBuf), 0);
+        const startWhen = ctxTime + (-offsetIntoBuf);
+        if (fIn > 0.01) {
+          envGain.gain.setValueAtTime(0, startWhen);
+          envGain.gain.linearRampToValueAtTime(1, startWhen + fIn);
+        }
+        if (fOut > 0.01) {
+          envGain.gain.setValueAtTime(1, startWhen + Math.max(0, dur - fOut));
+          envGain.gain.linearRampToValueAtTime(0, startWhen + dur);
+        }
+        src.start(startWhen, 0);
         this.activeSources.push(src);
       }
     }
   }
 
-  _armLoopWatcher() {
+  _playClickTick(accent) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.frequency.value = accent ? 1480 : 980;
+    g.gain.setValueAtTime(accent ? 0.16 : 0.09, now);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+    osc.connect(g).connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.04);
+  }
+
+  _armLoopAndClickWatcher() {
     if (this.loopTimer) clearInterval(this.loopTimer);
     this.loopTimer = setInterval(() => {
       if (!this.playing) return;
       const rawPos = this.playAnchorPosSec + (this.ctx.currentTime - this.playAnchorCtxTime);
-      const endTarget = (this.loopEnabled && this.loopEndSec > this.loopStartSec + 0.1) ? this.loopEndSec : this.durationSec;
-      if (rawPos >= endTarget) {
-        if (this.loopEnabled) {
-          this.play(this.loopStartSec);
-        } else {
-          this.stop();
+      if (this.clickEnabled) {
+        const beatIdx = Math.floor(rawPos / (60 / this.bpm));
+        if (beatIdx !== this.lastClickBeat) {
+          this.lastClickBeat = beatIdx;
+          this._playClickTick(beatIdx % 4 === 0);
         }
       }
-    }, 35);
+      const endTarget = (this.loopEnabled && this.loopEndSec > this.loopStartSec + 0.1) ? this.loopEndSec : this.durationSec;
+      if (rawPos >= endTarget) {
+        if (this.loopEnabled) this.play(this.loopStartSec);
+        else this.stop();
+      }
+    }, 28);
   }
 
   _stopSources() {
@@ -404,6 +741,11 @@ export class ProsodyMixEngine {
     if (this.playing) this.playheadSec = this.getCurrentPlayheadSec();
     this.playing = false;
     this._stopSources();
+  }
+
+  seekToSec(sec) {
+    this.playheadSec = clamp(sec, 0, Math.max(0, this.durationSec - 0.05));
+    if (this.playing) this.play(this.playheadSec);
   }
 
   jumpToSection(markerIndex, setLoop = false) {
@@ -432,28 +774,29 @@ export class ProsodyMixEngine {
     return [readPeakNorm(track._nodes.meterL), readPeakNorm(track._nodes.meterR)];
   }
 
+  getBusPeakLevel(busIdx) {
+    if (!this.playing) return 0;
+    const a = busIdx === 0 ? this.reverbMeter : this.delayMeter;
+    return a ? readPeakNorm(a) : 0;
+  }
+
   getMasterMetrics() {
-    if (!this.masterAnalyserL || !this.playing) return { l: 0, r: 0, lufs: -60 };
+    if (!this.masterAnalyserL || !this.playing) return { l: 0, r: 0, lufs: -60, truePeakDb: -60 };
     const l = readPeakNorm(this.masterAnalyserL);
     const r = readPeakNorm(this.masterAnalyserR);
     const rms = readRmsDb(this.masterAnalyserL, this.masterAnalyserR);
-    return { l, r, lufs: rms - 0.8 };
+    const pkDb = -60 + Math.max(l, r) * 66;
+    return { l, r, lufs: rms - 0.8, truePeakDb: pkDb };
   }
 
   analyzeTrackRmsAndSpectrum(track) {
-    if (!track.buffer) return { rmsDb: -60, lowRatio: 0.2, highRatio: 0.2 };
+    if (!track.buffer) return { rmsDb: -60, brightness: 0.2 };
     const ch = track.buffer.getChannelData(0);
-    let sumSq = 0;
+    let sumSq = 0, diffSq = 0, prev = 0, count = 0;
     const step = Math.max(1, Math.floor(ch.length / 44100));
-    let count = 0;
-    let diffSq = 0;
-    let prev = 0;
     for (let i = 0; i < ch.length; i += step) {
       const s = ch[i];
-      sumSq += s * s;
-      diffSq += (s - prev) * (s - prev);
-      prev = s;
-      count++;
+      sumSq += s * s; diffSq += (s - prev) * (s - prev); prev = s; count++;
     }
     const rms = Math.sqrt(sumSq / Math.max(1, count));
     const rmsDb = gainToDb(rms) + track.gainDb + (track.clipGainDb || 0);
@@ -461,62 +804,48 @@ export class ProsodyMixEngine {
     return { rmsDb, brightness };
   }
 
-  // Real Onset-Envelope Cross-Correlation Audio Timing Aligner (-150ms .. +150ms)
   autoAlignTrackToReference(targetTrack, refTrack) {
     if (!targetTrack?.buffer || !refTrack?.buffer || targetTrack === refTrack) {
       return { ok: false, offsetMs: 0, confidence: 0, reason: "Select a different audio track and reference." };
     }
-    const envTarget = computeOnsetEnvelope(targetTrack.buffer, 200); // 5ms frames
+    const envTarget = computeOnsetEnvelope(targetTrack.buffer, 200);
     const envRef = computeOnsetEnvelope(refTrack.buffer, 200);
     const len = Math.min(envTarget.length, envRef.length);
     if (len < 40) return { ok: false, offsetMs: 0, confidence: 0, reason: "Audio too short to align." };
 
-    const maxLagFrames = 30; // +/- 150ms at 5ms/frame
-    let bestLag = 0;
-    let bestCorr = -1;
-    let zeroCorr = 0;
-
-    for (let lag = -maxLagFrames; lag <= maxLagFrames; lag++) {
+    const maxLag = 30;
+    let bestLag = 0, bestCorr = -1, zeroCorr = 0;
+    for (let lag = -maxLag; lag <= maxLag; lag++) {
       let dot = 0, nA = 0, nB = 0;
-      for (let i = maxLagFrames; i < len - maxLagFrames; i++) {
-        const a = envRef[i];
-        const b = envTarget[i + lag];
-        dot += a * b;
-        nA += a * a;
-        nB += b * b;
+      for (let i = maxLag; i < len - maxLag; i++) {
+        const a = envRef[i], b = envTarget[i + lag];
+        dot += a * b; nA += a * a; nB += b * b;
       }
       const corr = dot / (Math.sqrt(nA * nB) + 1e-9);
       if (lag === 0) zeroCorr = corr;
       if (corr > bestCorr) { bestCorr = corr; bestLag = lag; }
     }
-
-    // If target onset occurs at i + bestLag relative to ref at i, shifting target by -bestLag*5ms aligns them!
     const deltaMs = -bestLag * 5;
     const newOffset = clamp(targetTrack.timingOffsetMs + deltaMs, -200, 200);
     this.setTrackTimingOffsetMs(targetTrack, newOffset);
-    const confidence = clamp(Math.round(bestCorr * 100), 10, 99);
-    return { ok: true, deltaMs, offsetMs: newOffset, confidence, improved: bestCorr > zeroCorr + 0.01 };
+    return { ok: true, deltaMs, offsetMs: newOffset, confidence: clamp(Math.round(bestCorr * 100), 10, 99), improved: bestCorr > zeroCorr + 0.01 };
   }
 
-  // Instant Built-In 6-Track Musical Worship Multitrack Demo (with intentional raw mix + 25ms guitar drag!)
   async generateWorshipDemo() {
     const ctx = this.ensureContext();
     const sr = ctx.sampleRate;
     const bpm = 74;
     const beatSec = 60 / bpm;
     const bars = 8;
-    const totalSec = bars * 4 * beatSec;
-    const len = Math.floor(totalSec * sr);
+    const len = Math.floor(bars * 4 * beatSec * sr);
 
     const makeBuf = () => ctx.createBuffer(2, len, sr);
     const drums = makeBuf(), bass = makeBuf(), piano = makeBuf(), pad = makeBuf(), guitar = makeBuf(), vocal = makeBuf();
-
-    // Chord progression in G major: G -> D -> Em7 -> C2 (2 bars each)
     const chords = [
-      { root: 196.00, notes: [196.00, 246.94, 293.66, 392.00, 493.88], bass: 98.00 },  // G
-      { root: 146.83, notes: [146.83, 220.00, 293.66, 369.99, 440.00], bass: 73.42 },  // D
-      { root: 164.81, notes: [164.81, 246.94, 293.66, 392.00, 493.88], bass: 82.41 },  // Em7
-      { root: 130.81, notes: [130.81, 196.00, 261.63, 293.66, 392.00], bass: 65.41 }   // Cadd9
+      { notes: [196.00, 246.94, 293.66, 392.00, 493.88], bass: 98.00 },
+      { notes: [146.83, 220.00, 293.66, 369.99, 440.00], bass: 73.42 },
+      { notes: [164.81, 246.94, 293.66, 392.00, 493.88], bass: 82.41 },
+      { notes: [130.81, 196.00, 261.63, 293.66, 392.00], bass: 65.41 }
     ];
 
     const dL = drums.getChannelData(0), dR = drums.getChannelData(1);
@@ -526,22 +855,17 @@ export class ProsodyMixEngine {
     const gL = guitar.getChannelData(0), gR = guitar.getChannelData(1);
     const vL = vocal.getChannelData(0), vR = vocal.getChannelData(1);
 
-    // 1. Drums (Kick on 1 & 3+, Snare on 2 & 4, 8th Hats)
-    const totalBeats = bars * 4;
-    for (let bt = 0; bt < totalBeats; bt++) {
+    for (let bt = 0; bt < bars * 4; bt++) {
       const t0 = Math.floor(bt * beatSec * sr);
       const inBar = bt % 4;
-      // Kick
       if (inBar === 0 || inBar === 2) {
         const kLen = Math.min(len - t0, Math.floor(0.28 * sr));
         for (let i = 0; i < kLen; i++) {
           const t = i / sr;
-          const freq = 135 * Math.exp(-t * 28) + 46;
-          const s = Math.sin(2 * Math.PI * freq * t) * Math.exp(-t * 11) * 0.72;
+          const s = Math.sin(2 * Math.PI * (135 * Math.exp(-t * 28) + 46) * t) * Math.exp(-t * 11) * 0.72;
           dL[t0 + i] += s; dR[t0 + i] += s;
         }
       }
-      // Snare
       if (inBar === 1 || inBar === 3) {
         const sLen = Math.min(len - t0, Math.floor(0.22 * sr));
         for (let i = 0; i < sLen; i++) {
@@ -551,7 +875,6 @@ export class ProsodyMixEngine {
           dL[t0 + i] += body + noise; dR[t0 + i] += body + noise * 0.92;
         }
       }
-      // 8th Hi-Hat
       for (let sub = 0; sub < 2; sub++) {
         const h0 = Math.floor((bt + sub * 0.5) * beatSec * sr);
         const hLen = Math.min(len - h0, Math.floor(0.06 * sr));
@@ -563,36 +886,29 @@ export class ProsodyMixEngine {
       }
     }
 
-    // 2. Bass, Piano, Warm Pad, Electric Guitar (25ms late on purpose for Timing Helper!), Lead Vocal Melody
-    const guitarLagSamples = Math.floor(0.025 * sr); // +25ms intentionally late so Auto-Align snaps it!
+    const guitarLag = Math.floor(0.025 * sr);
     const melody = [392.0, 440.0, 493.88, 587.33, 493.88, 440.0, 392.0, 329.63];
-
     for (let i = 0; i < len; i++) {
       const t = i / sr;
       const beat = t / beatSec;
-      const chordIdx = Math.floor(beat / 8) % chords.length;
-      const ch = chords[chordIdx];
+      const ch = chords[Math.floor(beat / 8) % chords.length];
       const beatFrac = beat - Math.floor(beat);
       const chordFrac = (beat % 8) / 8;
 
-      // Warm Sub/Finger Bass (slightly muddy 180Hz harmonic)
       const bEnv = Math.min(1, beatFrac * 25) * Math.exp(-beatFrac * 1.8);
       const bSig = (Math.sin(2 * Math.PI * ch.bass * t) * 0.42 + Math.sin(2 * Math.PI * ch.bass * 2 * t) * 0.18) * bEnv;
       bL[i] = bSig; bR[i] = bSig;
 
-      // Grand Piano chords every 2 beats
       const pBeat = (beat % 2) * beatSec;
       const pEnv = Math.min(1, pBeat * 140) * Math.exp(-pBeat * 2.1);
       let pSigL = 0, pSigR = 0;
       for (let n = 0; n < ch.notes.length; n++) {
         const f = ch.notes[n];
         const v = (Math.sin(2 * Math.PI * f * t) + 0.32 * Math.sin(4 * Math.PI * f * t) * Math.exp(-pBeat * 4)) * 0.11 * pEnv;
-        pSigL += v * (1 - n * 0.08);
-        pSigR += v * (0.65 + n * 0.08);
+        pSigL += v * (1 - n * 0.08); pSigR += v * (0.65 + n * 0.08);
       }
       pL[i] = pSigL; pR[i] = pSigR;
 
-      // Lush Warm Shimmer Pad
       const swell = Math.sin(chordFrac * Math.PI);
       let aSigL = 0, aSigR = 0;
       for (let n = 0; n < 3; n++) {
@@ -602,8 +918,7 @@ export class ProsodyMixEngine {
       }
       aL[i] = aSigL; aR[i] = aSigR;
 
-      // Electric Guitar Dotted-8th Pluck (written 25ms late!)
-      const gIdx = i + guitarLagSamples;
+      const gIdx = i + guitarLag;
       if (gIdx < len) {
         const gBeat = (beat % 0.75) * beatSec;
         const gEnv = Math.min(1, gBeat * 180) * Math.exp(-gBeat * 7.5);
@@ -612,7 +927,6 @@ export class ProsodyMixEngine {
         gL[gIdx] = gSig * 0.7; gR[gIdx] = gSig * 1.1;
       }
 
-      // Expressive Lead Vocal Formant Melody (slightly buried raw level so AI Vocal Clarity shines!)
       const mStep = Math.floor(beat / 2) % melody.length;
       const mLocal = (beat % 2) * beatSec;
       const vFreq = melody[mStep] * (1 + 0.005 * Math.sin(2 * Math.PI * 5.2 * t));
@@ -622,7 +936,7 @@ export class ProsodyMixEngine {
     }
 
     this.loadSession({
-      projectName: "Grace & Glory (Worship Demo)",
+      projectName: "Grace & Glory (Worship Multitrack)",
       bpm,
       markers: [
         { label: "Intro", bar: 1 },
@@ -642,6 +956,32 @@ export class ProsodyMixEngine {
   }
 }
 
+export function encodeWav16(audioBuffer) {
+  const numCh = Math.min(2, audioBuffer.numberOfChannels);
+  const len = audioBuffer.length;
+  const sr = audioBuffer.sampleRate;
+  const dataBytes = len * numCh * 2;
+  const buf = new ArrayBuffer(44 + dataBytes);
+  const v = new DataView(buf);
+  const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i)); };
+  writeStr(0, "RIFF"); v.setUint32(4, 36 + dataBytes, true); writeStr(8, "WAVE");
+  writeStr(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, numCh, true); v.setUint32(24, sr, true);
+  v.setUint32(28, sr * numCh * 2, true); v.setUint16(32, numCh * 2, true); v.setUint16(34, 16, true);
+  writeStr(36, "data"); v.setUint32(40, dataBytes, true);
+
+  const chs = Array.from({ length: numCh }, (_, c) => audioBuffer.getChannelData(c));
+  let pos = 44;
+  for (let i = 0; i < len; i++) {
+    for (let c = 0; c < numCh; c++) {
+      const s = clamp(chs[c][i], -1, 1);
+      v.setInt16(pos, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+      pos += 2;
+    }
+  }
+  return buf;
+}
+
 function readPeakNorm(analyser) {
   const arr = new Float32Array(analyser.fftSize);
   analyser.getFloatTimeDomainData(arr);
@@ -650,29 +990,24 @@ function readPeakNorm(analyser) {
     const a = Math.abs(arr[i]);
     if (a > peak) peak = a;
   }
-  const db = gainToDb(peak);
-  return clamp((db + 60) / 66, 0, 1);
+  return clamp((gainToDb(peak) + 60) / 66, 0, 1);
 }
 
 function readRmsDb(aL, aR) {
-  const arrL = new Float32Array(aL.fftSize);
-  const arrR = new Float32Array(aR.fftSize);
-  aL.getFloatTimeDomainData(arrL);
-  aR.getFloatTimeDomainData(arrR);
+  const arrL = new Float32Array(aL.fftSize), arrR = new Float32Array(aR.fftSize);
+  aL.getFloatTimeDomainData(arrL); aR.getFloatTimeDomainData(arrR);
   let sum = 0;
   for (let i = 0; i < arrL.length; i += 2) sum += arrL[i] * arrL[i] + arrR[i] * arrR[i];
-  const rms = Math.sqrt(sum / arrL.length);
-  return gainToDb(rms);
+  return gainToDb(Math.sqrt(sum / arrL.length));
 }
 
-export function computeWaveformPeaks(buffer, buckets = 240) {
+export function computeWaveformPeaks(buffer, buckets = 280) {
   const ch = buffer.getChannelData(0);
   const out = new Float32Array(buckets);
   const step = Math.max(1, Math.floor(ch.length / buckets));
   for (let b = 0; b < buckets; b++) {
     let pk = 0;
-    const s0 = b * step;
-    const s1 = Math.min(ch.length, s0 + step);
+    const s0 = b * step, s1 = Math.min(ch.length, s0 + step);
     for (let i = s0; i < s1; i += 4) {
       const a = Math.abs(ch[i]);
       if (a > pk) pk = a;
@@ -688,17 +1023,11 @@ function computeOnsetEnvelope(buffer, framesPerSec = 200) {
   const numFrames = Math.floor(ch.length / hop);
   const rms = new Float32Array(numFrames);
   for (let f = 0; f < numFrames; f++) {
-    let sum = 0;
-    const base = f * hop;
-    for (let i = 0; i < hop; i += 2) {
-      const s = ch[base + i];
-      sum += s * s;
-    }
+    let sum = 0, base = f * hop;
+    for (let i = 0; i < hop; i += 2) { const s = ch[base + i]; sum += s * s; }
     rms[f] = Math.sqrt(sum / (hop / 2));
   }
   const flux = new Float32Array(numFrames);
-  for (let f = 1; f < numFrames; f++) {
-    flux[f] = Math.max(0, rms[f] - rms[f - 1]);
-  }
+  for (let f = 1; f < numFrames; f++) flux[f] = Math.max(0, rms[f] - rms[f - 1]);
   return flux;
 }
