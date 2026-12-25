@@ -625,42 +625,52 @@ function drawAllArrangeWaveforms() {
 // ============================================================================
 // VIEW 2: PRO MIX CONSOLE + AUX BUS STRIPS + MASTER BUS
 // ============================================================================
-function bindHorizontalSlider(el, { centerDetent = false, onMove }) {
-  const applyPos = (clientX) => {
-    const r = el.getBoundingClientRect();
-    let n = clamp((clientX - r.left) / Math.max(1, r.width), 0, 1);
-    if (centerDetent && Math.abs(n - 0.5) < 0.045) n = 0.5;
-    onMove(n);
-  };
-  let dragging = false, lastTap = 0;
+function bindHorizontalSlider(el, { centerDetent = false, getNorm, onMove }) {
+  let dragging = false, lastTap = 0, startX = 0, startNorm = 0.5;
   el.addEventListener("pointerdown", (e) => {
     el.setPointerCapture(e.pointerId);
     const now = performance.now();
     if (now - lastTap < 300) { onMove(centerDetent ? 0.5 : 0); vibrate(12); lastTap = 0; return; }
-    lastTap = now; dragging = true; applyPos(e.clientX);
+    lastTap = now;
+    dragging = true;
+    startX = e.clientX;
+    startNorm = typeof getNorm === "function" ? getNorm() : (centerDetent ? 0.5 : 0);
   });
-  el.addEventListener("pointermove", (e) => { if (dragging) applyPos(e.clientX); });
+  el.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const r = el.getBoundingClientRect();
+    // Weighted relative drag (0.62x): calm precision with no jump on touch-down!
+    const delta = ((e.clientX - startX) * 0.62) / Math.max(1, r.width);
+    let n = clamp(startNorm + delta, 0, 1);
+    if (centerDetent && Math.abs(n - 0.5) < 0.045) n = 0.5;
+    onMove(n);
+  });
   const end = () => { dragging = false; };
   el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
 }
 
-function bindVerticalDbFader(el, setDb) {
-  let dragging = false, lastLatch = null, lastTap = 0;
-  const handleY = (clientY) => {
-    const r = el.getBoundingClientRect();
-    const norm = clamp(1 - (clientY - r.top) / Math.max(1, r.height), 0, 1);
-    const { db, latched, strong } = snapDbWithLatch(normToDb(norm));
-    if (latched !== null && latched !== lastLatch) vibrate(strong ? 16 : 8);
-    lastLatch = latched;
-    setDb(db);
-  };
+function bindVerticalDbFader(el, getDb, setDb) {
+  let dragging = false, lastLatch = null, lastTap = 0, startY = 0, startNorm = 0.8;
   el.addEventListener("pointerdown", (e) => {
     el.setPointerCapture(e.pointerId);
     const now = performance.now();
     if (now - lastTap < 300) { vibrate(16); setDb(0.0); lastTap = 0; return; }
-    lastTap = now; dragging = true; handleY(e.clientY);
+    lastTap = now;
+    dragging = true;
+    startY = e.clientY;
+    startNorm = dbToNorm(getDb());
   });
-  el.addEventListener("pointermove", (e) => { if (dragging) handleY(e.clientY); });
+  el.addEventListener("pointermove", (e) => {
+    if (!dragging) return;
+    const r = el.getBoundingClientRect();
+    // Weighted relative vertical fader drag (0.58x): smooth hardware fader feel, zero touch-down jump!
+    const delta = (-(e.clientY - startY) * 0.58) / Math.max(1, r.height);
+    const norm = clamp(startNorm + delta, 0, 1);
+    const { db, latched, strong } = snapDbWithLatch(normToDb(norm));
+    if (latched !== null && latched !== lastLatch) vibrate(strong ? 16 : 8);
+    lastLatch = latched;
+    setDb(db);
+  });
   const end = () => { dragging = false; lastLatch = null; };
   el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
 }
@@ -752,19 +762,22 @@ function renderMixer() {
     const panThumb = strip.querySelector(".pan-slider .h-slider-thumb"), panVal = strip.querySelector(".pan-val");
     bindHorizontalSlider(strip.querySelector(".pan-slider"), {
       centerDetent: true,
+      getNorm: () => (tr.pan + 1) * 0.5,
       onMove: (n) => { tr.pan = (n - 0.5) * 2; panThumb.style.left = `${n * 100}%`; panVal.textContent = fmtPan(tr.pan); engine.syncTrackDsp(tr); }
     });
     const revFill = strip.querySelector(".rev-slider .h-slider-fill"), revVal = strip.querySelector(".rev-val");
     bindHorizontalSlider(strip.querySelector(".rev-slider"), {
+      getNorm: () => tr.revSend,
       onMove: (n) => { tr.revSend = n; revFill.style.width = `${n * 100}%`; revVal.textContent = `${Math.round(n * 100)}%`; engine.syncTrackDsp(tr); }
     });
     const dlyFill = strip.querySelector(".dly-slider .h-slider-fill"), dlyVal = strip.querySelector(".dly-val");
     bindHorizontalSlider(strip.querySelector(".dly-slider"), {
+      getNorm: () => tr.dlySend,
       onMove: (n) => { tr.dlySend = n; dlyFill.style.width = `${n * 100}%`; dlyVal.textContent = `${Math.round(n * 100)}%`; engine.syncTrackDsp(tr); }
     });
 
     const fTrack = strip.querySelector(".v-fader-track"), fFill = strip.querySelector(".v-fader-fill"), fCap = strip.querySelector(".v-fader-cap"), dbR = strip.querySelector(".db-readout");
-    bindVerticalDbFader(fTrack, (db) => {
+    bindVerticalDbFader(fTrack, () => tr.gainDb, (db) => {
       tr.gainDb = db;
       const nv = dbToNorm(db);
       fFill.style.height = `${nv * 100}%`; fCap.style.bottom = `${nv * 100}%`;
@@ -831,7 +844,7 @@ function renderMixer() {
       fbRng.oninput = () => { bus.feedback = parseFloat(fbRng.value); fbLbl.textContent = `${Math.round(bus.feedback * 100)}%`; engine.syncBusesDsp(); };
     }
     const fTrack = el.querySelector(".v-fader-track"), fFill = el.querySelector(".v-fader-fill"), fCap = el.querySelector(".v-fader-cap"), dbR = el.querySelector(".db-readout");
-    bindVerticalDbFader(fTrack, (db) => {
+    bindVerticalDbFader(fTrack, () => bus.gainDb, (db) => {
       bus.gainDb = db;
       const n = dbToNorm(db);
       fFill.style.height = `${n * 100}%`; fCap.style.bottom = `${n * 100}%`;
@@ -883,7 +896,7 @@ function renderMixer() {
   document.getElementById("btn-master-lim").onclick = (e) => { engine.setMasterLimiter(!engine.masterLimiterOn); e.currentTarget.classList.toggle("active", engine.masterLimiterOn); };
 
   const mTrack = document.getElementById("master-fader-track"), mFill = document.getElementById("master-fader-fill"), mCap = document.getElementById("master-fader-cap"), mRead = document.getElementById("master-db-readout");
-  bindVerticalDbFader(mTrack, (db) => {
+  bindVerticalDbFader(mTrack, () => engine.masterGainDb, (db) => {
     engine.setMasterGainDb(db);
     const nv = dbToNorm(db);
     mFill.style.height = `${nv * 100}%`; mCap.style.bottom = `${nv * 100}%`;

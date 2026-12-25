@@ -1,4 +1,4 @@
-const CACHE = "prosody-touch-v3";
+const CACHE = "prosody-touch-v3.1";
 const ASSETS = ["/", "/index.html", "/styles.css", "/zip.js", "/audio-engine.js", "/eq-canvas.js", "/ai-mix.js", "/app.js", "/manifest.webmanifest", "/favicon.svg", "/logo.png"];
 
 self.addEventListener("install", (e) => {
