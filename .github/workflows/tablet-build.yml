@@ -1,4 +1,4 @@
-name: Build Tablet DAW
+name: Build Prosody Touch
 on:
   push:
     branches: [main]
@@ -11,45 +11,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install Rust toolchains
+      - name: Verify Prosody Touch JS modules
         run: |
-          rustup toolchain install stable nightly --component rust-src
-          rustup target add wasm32-unknown-unknown --toolchain stable
-          rustup target add wasm32-unknown-unknown --toolchain nightly
-          sudo apt-get update && sudo apt-get install -y binaryen ffmpeg
-      - run: npm ci
-      - name: Build studio
-        env:
-          CI: "false"
-        run: npm run build
-      - uses: actions/cache@v4
-        with:
-          path: .salamander-cache
-          key: salamander-tier-${{ hashFiles('scripts/salamander-tier.mjs') }}
-      - name: Build Salamander Grand piano tier
-        run: node scripts/salamander-tier.mjs packages/app/studio/dist/salamander .salamander-cache
-      - uses: actions/cache@v4
-        with:
-          path: .drums-cache
-          key: drums-tier-${{ hashFiles('scripts/drums-tier.mjs') }}
-      - name: Build Big Rusty Drums tier
-        run: node scripts/drums-tier.mjs packages/app/studio/dist/drums .drums-cache
-      - uses: actions/cache@v4
-        with:
-          path: .steinway-cache
-          key: steinway-tier-${{ hashFiles('scripts/steinway-tier.mjs') }}
-      - name: Build Steinway B piano tier
-        run: node scripts/steinway-tier.mjs packages/app/studio/dist/steinway .steinway-cache
-      - uses: actions/cache@v4
-        with:
-          path: .jazz-drums-cache
-          key: jazz-drums-tier-${{ hashFiles('scripts/jazz-drums-tier.mjs') }}
-      - name: Build Virtuosity Jazz Drums tier
-        run: node scripts/jazz-drums-tier.mjs packages/app/studio/dist/jazz-drums .jazz-drums-cache
-      - name: Build Hero 808 tier
-        run: node scripts/hero808-tier.mjs packages/app/studio/dist/hero808
-      - name: Trim oversized assets
-        run: rm -f packages/app/studio/dist/assets/ort-*.wasm && ls -la packages/app/studio/dist/assets | head -50
+          node --check packages/app/prosody-touch/zip.js
+          node --check packages/app/prosody-touch/audio-engine.js
+          node --check packages/app/prosody-touch/eq-canvas.js
+          node --check packages/app/prosody-touch/ai-mix.js
+          node --check packages/app/prosody-touch/app.js
+          node --check packages/app/prosody-touch/sw.js
       - name: Create Pages project
         continue-on-error: true
         uses: cloudflare/wrangler-action@v3
@@ -57,9 +26,9 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: pages project create tablet-daw --production-branch=main
-      - name: Deploy to Cloudflare Pages
+      - name: Deploy Prosody Touch to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy packages/app/studio/dist --project-name=tablet-daw --branch=main --commit-dirty=true
+          command: pages deploy packages/app/prosody-touch --project-name=tablet-daw --branch=main --commit-dirty=true

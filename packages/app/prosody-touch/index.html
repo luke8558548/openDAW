@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#101513" />
+  <title>Prosody Touch — Mobile Mix, EQ &amp; AI Studio</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Studio Console Header -->
+    <header class="top-bar">
+      <div class="brand-group">
+        <img src="/favicon.svg" alt="Prosody Touch" class="brand-icon" />
+        <div class="brand-text">
+          <div class="brand-title">Prosody Touch</div>
+          <div id="song-subtitle" class="brand-sub">No Session Loaded</div>
+        </div>
+      </div>
+
+      <!-- Transport + OLED LCD -->
+      <div class="transport-cluster">
+        <button id="btn-rewind" class="t-btn" title="Return to Start">⏮</button>
+        <button id="btn-play" class="t-btn play-btn" title="Play / Stop">▶ PLAY</button>
+        <button id="btn-loop" class="t-btn" title="Loop Active Section">↻ LOOP</button>
+        <div class="oled-lcd">
+          <div class="lcd-main">
+            <span id="lcd-bar">1.1</span>
+            <span class="lcd-sep">|</span>
+            <span id="lcd-time">00:00.0</span>
+          </div>
+          <div class="lcd-sub">
+            <span id="lcd-bpm">74 BPM</span>
+            <span class="lcd-sep">·</span>
+            <span id="lcd-lufs">-14.0 LUFS</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Session Sync Actions -->
+      <div class="sync-cluster">
+        <button id="btn-open" class="action-btn secondary">📂 Open .lukedaw</button>
+        <button id="btn-export" class="action-btn primary">⬆ Send Mix to Mac</button>
+      </div>
+      <input id="file-input" type="file" multiple accept=".lukedaw,.zip,.wav,.aif,.aiff,.mp3,.m4a,.flac,.ogg" hidden />
+    </header>
+    <div class="amber-thread"></div>
+
+    <!-- Arrangement Section Bar (from Prosody Studio markers) -->
+    <div id="section-bar" class="section-bar">
+      <span class="section-label">SECTIONS</span>
+      <div id="section-chips" class="section-chips"></div>
+      <div class="section-right">
+        <span id="status-toast" class="status-toast">Ready — Open a .lukedaw package from Prosody Studio or load the Worship Demo</span>
+      </div>
+    </div>
+
+    <!-- Main Workspace (4 Focused Views) -->
+    <main class="workspace">
+      <!-- Empty / Welcome Launch Overlay -->
+      <section id="view-welcome" class="welcome-panel">
+        <div class="welcome-card">
+          <div class="welcome-badge">PROSODY ECOSYSTEM · TABLET MIX CONSOLE</div>
+          <h1>Mix Your Prosody Studio Sessions On The Fly</h1>
+          <p class="welcome-desc">
+            Built purely for fast, musical tablet mixing — zero clutter. Sculpt levels with magnetic <strong>0 dB</strong> console faders, shape tone with <strong>7-Band Revamp EQ</strong>, tighten audio timing, and talk to your <strong>AI Mix Assistant</strong>. Send the mix straight back to Prosody Studio on Mac with all your VST3/AU plugins untouched.
+          </p>
+          <div class="welcome-actions">
+            <button id="welcome-open" class="hero-btn primary">
+              <span class="hero-icon">📂</span>
+              <span class="hero-copy">
+                <strong>Open .lukedaw from Prosody Studio</strong>
+                <small>Loads stems, markers, volumes, pans &amp; 7-band EQ</small>
+              </span>
+            </button>
+            <button id="welcome-stems" class="hero-btn secondary">
+              <span class="hero-icon">🎚</span>
+              <span class="hero-copy">
+                <strong>Import Multi-Track Audio Stems</strong>
+                <small>Pick WAV, MP3, M4A, or FLAC files directly</small>
+              </span>
+            </button>
+            <button id="welcome-demo" class="hero-btn accent">
+              <span class="hero-icon">✨</span>
+              <span class="hero-copy">
+                <strong>Try Worship Multitrack Demo Now</strong>
+                <small>6 live audio tracks ready to mix, EQ, time-align &amp; AI-polish</small>
+              </span>
+            </button>
+          </div>
+          <div class="welcome-pillars">
+            <div class="pillar"><strong>MIX CONSOLE</strong><span>0 dB magnetic faders · Pan · Sends · LUFS Master</span></div>
+            <div class="pillar"><strong>7-BAND REVAMP EQ</strong><span>Live FFT spectrum · Drag nodes · Syncs 1:1 to Mac</span></div>
+            <div class="pillar"><strong>TIMING HELPER</strong><span>Millisecond slip · Auto-align transients to reference</span></div>
+            <div class="pillar"><strong>AI MIX ASSISTANT</strong><span>Voice + Chat · Instant balance, clarity &amp; timing fixes</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 1: MIX CONSOLE -->
+      <section id="view-mix" class="view-panel hidden">
+        <div class="mixer-layout">
+          <div id="mixer-strips" class="mixer-strips"></div>
+          <aside id="master-strip" class="master-strip"></aside>
+        </div>
+      </section>
+
+      <!-- VIEW 2: 7-BAND TOUCH EQ -->
+      <section id="view-eq" class="view-panel hidden">
+        <div class="eq-layout">
+          <div class="eq-top-row">
+            <div id="eq-track-pills" class="track-pill-row"></div>
+            <div class="eq-top-actions">
+              <button id="eq-bypass-btn" class="pill-btn active">EQ ACTIVE</button>
+              <button id="eq-reset-btn" class="pill-btn">FLAT RESET</button>
+            </div>
+          </div>
+          <div class="eq-presets-row" id="eq-presets-row"></div>
+          <div class="eq-canvas-wrap">
+            <canvas id="eq-canvas"></canvas>
+            <div class="eq-canvas-hint">Drag any glowing node · Double-tap a node to reset to 0 dB</div>
+          </div>
+          <div id="eq-band-controls" class="eq-band-controls"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: AUDIO TIMING & ALIGNMENT HELPER -->
+      <section id="view-timing" class="view-panel hidden">
+        <div class="timing-layout">
+          <div class="timing-toolbar">
+            <div class="timing-toolbar-left">
+              <span class="toolbar-tag">REFERENCE TRACK</span>
+              <select id="timing-ref-select" class="prosody-select"></select>
+              <button id="btn-auto-align" class="action-btn primary">⚡ Auto-Align Selected Track</button>
+              <button id="btn-reset-timing" class="pill-btn">Reset All 0 ms</button>
+            </div>
+            <div id="timing-result-badge" class="timing-result-badge">Tap any track below to micro-nudge or auto-align transients</div>
+          </div>
+          <div id="timing-lanes" class="timing-lanes"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: PROSODY AI MIX ASSISTANT -->
+      <section id="view-ai" class="view-panel hidden">
+        <div class="ai-layout">
+          <div class="ai-left-col">
+            <div class="ai-card">
+              <div class="ai-card-head">
+                <span>LIVE MIX DIAGNOSTICS</span>
+                <button id="btn-ai-scan" class="mini-btn">↻ Rescan Mix</button>
+              </div>
+              <div id="ai-diagnostics" class="ai-diagnostics"></div>
+            </div>
+            <div class="ai-card">
+              <div class="ai-card-head">
+                <span>1-TAP SMART MIX ACTIONS</span>
+                <button id="btn-ai-undo" class="mini-btn" disabled>↶ Undo Last AI</button>
+              </div>
+              <div id="ai-quick-actions" class="ai-quick-grid"></div>
+            </div>
+            <div class="ai-card ai-key-card">
+              <div class="ai-card-head">
+                <span>GEMINI 2.5 FLASH (OPTIONAL UPGRADE)</span>
+                <span id="gemini-status" class="mini-badge">Built-in Engine Active</span>
+              </div>
+              <div class="gemini-row">
+                <input id="gemini-key-input" type="password" class="prosody-input" placeholder="Paste Gemini API key (stored locally on tablet)" />
+                <button id="btn-save-gemini" class="mini-btn">Save Key</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="ai-chat-col">
+            <div class="ai-card-head">
+              <span>PROSODY AI MIX COPILOT — VOICE OR TYPE</span>
+              <span class="ai-hint-sub">Controls faders, 7-band EQ, sends &amp; timing live</span>
+            </div>
+            <div id="ai-chat-log" class="ai-chat-log"></div>
+            <div class="ai-input-row">
+              <button id="btn-ai-mic" class="mic-btn" title="Speak a mix command">🎙</button>
+              <input id="ai-prompt-input" type="text" class="prosody-input flex-1" placeholder="e.g. 'Make the vocal clearer', 'Turn bass down 2 dB', 'Tighten guitar timing'..." />
+              <button id="btn-ai-send" class="action-btn primary">Apply ▸</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Clean 4-Button Bottom Navigation Bar (Giant Touch Targets) -->
+    <nav class="bottom-nav">
+      <button class="nav-btn active" data-view="mix">
+        <span class="nav-icon">🎚</span>
+        <span class="nav-label">MIX CONSOLE</span>
+      </button>
+      <button class="nav-btn" data-view="eq">
+        <span class="nav-icon">〰</span>
+        <span class="nav-label">7-BAND EQ</span>
+      </button>
+      <button class="nav-btn" data-view="timing">
+        <span class="nav-icon">⏱</span>
+        <span class="nav-label">AUDIO TIMING</span>
+      </button>
+      <button class="nav-btn ai-nav" data-view="ai">
+        <span class="nav-icon">✦</span>
+        <span class="nav-label">AI MIX COPILOT</span>
+      </button>
+    </nav>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
