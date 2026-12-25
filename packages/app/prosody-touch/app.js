@@ -1605,6 +1605,58 @@ function boot() {
     micBtn.onclick = () => toast("Voice input unavailable in this browser — type your mix command!");
   }
 
+  // D4: Two-finger Touch Pinch-to-Zoom on Arrange Timeline!
+  const arrWrap = document.getElementById("arrange-tracks");
+  if (arrWrap) {
+    const activePointers = new Map();
+    let pinchStartDist = 0;
+    let pinchStartZoom = 1.0;
+    arrWrap.addEventListener("pointerdown", (e) => {
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 2) {
+        const pts = Array.from(activePointers.values());
+        pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        pinchStartZoom = timelineZoom;
+      }
+    });
+    arrWrap.addEventListener("pointermove", (e) => {
+      if (!activePointers.has(e.pointerId)) return;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointers.size === 2 && pinchStartDist > 20) {
+        const pts = Array.from(activePointers.values());
+        const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        timelineZoom = clamp(pinchStartZoom * (dist / pinchStartDist), 0.5, 4.0);
+        drawArrangeRuler();
+        drawAllArrangeWaveforms();
+      }
+    });
+    const clearPtr = (e) => activePointers.delete(e.pointerId);
+    arrWrap.addEventListener("pointerup", clearPtr);
+    arrWrap.addEventListener("pointercancel", clearPtr);
+  }
+
+  // D4: Gentle Auto-Detect Mac Wi-Fi Studio Status Pill (lights green when Mac Studio is reachable!)
+  const wifiBtn = document.getElementById("btn-mac-wifi");
+  const probeMacWifi = async () => {
+    if (!wifiBtn) return;
+    const saved = localStorage.getItem("prosody_mac_wifi_url") || "http://192.168.1.76:8766";
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 900);
+      const r = await fetch(`${saved.replace(/\/+$/, "")}/api/ping`, { signal: ctrl.signal, cache: "no-store" });
+      clearTimeout(t);
+      if (r.ok) {
+        wifiBtn.textContent = "⚡ MAC LIVE";
+        wifiBtn.classList.add("mac-live");
+        return;
+      }
+    } catch {}
+    wifiBtn.textContent = "⚡ Mac Wi-Fi";
+    wifiBtn.classList.remove("mac-live");
+  };
+  probeMacWifi();
+  setInterval(probeMacWifi, 12000);
+
   renderAiDiagnostics();
   animationLoop();
 }
