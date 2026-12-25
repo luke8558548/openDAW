@@ -1,14 +1,15 @@
 {
-  "name": "Tablet DAW",
-  "short_name": "Tablet DAW",
-  "description": "Logic/Cubasis-style DAW for large tablets, built on openDAW",
+  "name": "Prosody Touch",
+  "short_name": "Prosody Touch",
+  "description": "Botanical Analog Tablet DAW — part of the Prosody Studio & Stage ecosystem",
   "start_url": "/",
   "scope": "/",
   "display": "fullscreen",
   "orientation": "landscape",
-  "background_color": "#15181b",
-  "theme_color": "#15181b",
+  "background_color": "#101513",
+  "theme_color": "#101513",
   "icons": [
-    { "src": "/logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }

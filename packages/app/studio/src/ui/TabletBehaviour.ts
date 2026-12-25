@@ -121,14 +121,16 @@ export namespace TabletBehaviour {
         for (const entry of manifest.tracks) {
             if (typeof entry !== "object" || entry === null) {return undefined}
             const track = entry as Record<string, unknown>
+            const stemPath = safePath(track.stem)
+            const midiPath = safePath(track.midi)
             if (typeof track.id !== "string" || typeof track.name !== "string" ||
-                safePath(track.stem) === null) {return undefined}
-            tracks.push({id: track.id, name: track.name, kind: String(track.kind ?? "audio"),
+                (stemPath === null && midiPath === null)) {return undefined}
+            tracks.push({id: track.id, name: track.name, kind: String(track.kind ?? (midiPath !== null && stemPath === null ? "midi" : "audio")),
                 colour: String(track.colour ?? ""),
                 volume: Math.max(0, Math.min(2, finiteOr(track.volume, 1))),
                 pan: Math.max(-1, Math.min(1, finiteOr(track.pan, 0))),
-                mute: track.mute === true, solo: track.solo === true, stem: String(track.stem),
-                midi: safePath(track.midi),
+                mute: track.mute === true, solo: track.solo === true, stem: stemPath ?? "",
+                midi: midiPath,
                 startBar: Math.max(1, Math.floor(finiteOr(track.startBar, 1)))})
         }
         const tempo = Number(manifest.tempo)
@@ -157,9 +159,10 @@ export namespace TabletBehaviour {
             }
             reserved.add(base)
             if (track.midi !== null) {reserved.add(`${base} (MIDI)`)}
+            const hasStem = track.stem.length > 0
             const stemExt = /\.(wav|aif|aiff|mp3|m4a|flac|ogg)$/i.exec(track.stem)?.[0] ?? ".wav"
-            return {track, stemName: `${base}${stemExt}`,
-                midiName: track.midi === null ? null : `${base} (MIDI).mid`, midiMuted: true}
+            return {track, stemName: hasStem ? `${base}${stemExt}` : "",
+                midiName: track.midi === null ? null : `${base}${hasStem ? " (MIDI)" : ""}.mid`, midiMuted: hasStem}
         })
     }
     // Pass 89: companion sits directly under its stem, manifest order kept
@@ -188,6 +191,34 @@ export namespace TabletBehaviour {
     }
     export const gainDbFromLinear = (volume: number): number =>
         !Number.isFinite(volume) || volume <= 0 ? -96 : Math.max(-96, Math.min(6, 20 * Math.log10(volume)))
+    export const linearFromGainDb = (gainDb: number): number =>
+        !Number.isFinite(gainDb) || gainDb <= -96 ? 0 : Math.min(2, Math.pow(10, Math.min(6, gainDb) / 20))
+    export const buildLukedawManifest = (input: {
+        readonly project: string
+        readonly tempo: number
+        readonly revision: string
+        readonly tracks: ReadonlyArray<{
+            readonly id: string, readonly name: string, readonly kind: string, readonly colour: string,
+            readonly gainDb: number, readonly pan: number, readonly mute: boolean, readonly solo: boolean,
+            readonly stem: string, readonly midi: string | null, readonly startBar: number
+        }>
+        readonly markers: ReadonlyArray<LukedawMarker>
+    }): Record<string, unknown> => ({
+        format: "tabletdaw-import/2",
+        app: "Prosody Touch",
+        project: input.project.length > 0 ? input.project : "Prosody Touch Song",
+        tempo: Number.isFinite(input.tempo) && input.tempo >= 20 && input.tempo <= 300 ? Math.round(input.tempo * 100) / 100 : 120,
+        revision: input.revision,
+        markers: input.markers.map(marker => ({label: marker.label, name: marker.label, bar: Math.max(1, Math.floor(marker.bar)), colour: marker.colour})),
+        tracks: input.tracks.map(track => ({
+            id: track.id, name: track.name, kind: track.kind, colour: track.colour,
+            volume: Math.round(linearFromGainDb(track.gainDb) * 10000) / 10000,
+            gainDb: Math.round(Math.max(-96, Math.min(6, track.gainDb)) * 100) / 100,
+            pan: Math.round(Math.max(-1, Math.min(1, track.pan)) * 1000) / 1000,
+            mute: track.mute, solo: track.solo, stem: track.stem, midi: track.midi,
+            startBar: Math.max(1, Math.floor(track.startBar))
+        }))
+    })
     // Smart tempo/key from Logic stems: filename hints win, else median detected BPM
     export const bpmFromName = (name: string): number => {
         const match = /(\d{2,3}(?:\.\d+)?)\s*bpm/i.exec(name) ?? /bpm\s*(\d{2,3}(?:\.\d+)?)/i.exec(name)

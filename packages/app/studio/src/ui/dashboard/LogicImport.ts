@@ -215,10 +215,12 @@ const extractLukedaw = async (zipFile: File) => {
     const files: Array<File> = []
     const missing: Array<string> = []
     for (const entry of TabletBehaviour.lukedawImportPlan(manifest.tracks)) {
-        const stem = lookup(entry.track.stem)
-        if (stem !== undefined) {
-            files.push(new File([await stem.async("arraybuffer")], entry.stemName, {type: "audio/wav"}))
-        } else {missing.push(entry.stemName)}
+        if (entry.track.stem.length > 0) {
+            const stem = lookup(entry.track.stem)
+            if (stem !== undefined) {
+                files.push(new File([await stem.async("arraybuffer")], entry.stemName, {type: "audio/wav"}))
+            } else {missing.push(entry.stemName)}
+        }
         if (entry.track.midi !== null && entry.midiName !== null) {
             const midi = lookup(entry.track.midi)
             if (midi !== undefined) {

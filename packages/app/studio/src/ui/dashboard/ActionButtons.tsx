@@ -36,9 +36,9 @@ export const ActionButtons = ({service}: Construct) => (
                 <Icon symbol={IconSymbol.Folder}/><span>Open Bundle</span>
             </button>
         )}
-        <button className="action" title="Bring a Logic song in: export all tracks as audio files in Logic, then pick the stems."
+        <button className="action" title="Open a .lukedaw package from Prosody Studio (Mac) or stems/MIDI from Logic Pro."
                 onclick={() => LogicImport.run(service).catch(EmptyExec)}>
-            <Icon symbol={IconSymbol.Folder}/><span>Import from Logic</span>
+            <Icon symbol={IconSymbol.Folder}/><span>Open from Prosody Studio / Logic</span>
         </button>
     </div>
 )

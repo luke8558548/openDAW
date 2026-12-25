@@ -577,4 +577,27 @@ describe("mix/sound desk audit", () => {
         expect(tokens.tapeLinePx).toBeLessThanOrEqual(3)
         expect(tokens.reelSeconds).toBeGreaterThanOrEqual(18)
     })
+    it("pass 91 Prosody Touch lukedaw round-trip export manifest parses back cleanly", () => {
+        expect(TabletBehaviour.linearFromGainDb(-96)).toBe(0)
+        expect(TabletBehaviour.linearFromGainDb(0)).toBeCloseTo(1, 3)
+        expect(TabletBehaviour.gainDbFromLinear(TabletBehaviour.linearFromGainDb(-6))).toBeCloseTo(-6, 1)
+        const payload = TabletBehaviour.buildLukedawManifest({
+            project: "Sunday Keys Sketch",
+            tempo: 74,
+            revision: "touch-1",
+            markers: [{label: "Intro", bar: 1, colour: "#4d8966"}, {label: "Chorus", bar: 13, colour: "#cfac77"}],
+            tracks: [{
+                id: "t1", name: "Piano", kind: "midi", colour: "#cfac77",
+                gainDb: -3, pan: -0.2, mute: false, solo: false,
+                stem: "", midi: "midi/01_Piano.mid", startBar: 1
+            }]
+        })
+        const parsed = TabletBehaviour.parseLukedawManifest(JSON.stringify(payload))
+        expect(parsed?.project).toBe("Sunday Keys Sketch")
+        expect(parsed?.tempo).toBe(74)
+        expect(parsed?.markers).toHaveLength(2)
+        expect(parsed?.tracks).toHaveLength(1)
+        expect(parsed?.tracks[0].midi).toBe("midi/01_Piano.mid")
+        expect(parsed?.tracks[0].volume).toBeCloseTo(0.708, 2)
+    })
 })

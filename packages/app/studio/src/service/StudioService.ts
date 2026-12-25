@@ -335,6 +335,17 @@ export class StudioService implements ProjectEnv {
             })
     }
 
+    async exportLukedawForMac() {
+        return this.#projectProfileService.getValue()
+            .ifSome(async (profile) => {
+                const {status, error} = await Promises.tryCatch(LogicExport.exportLukedaw(profile))
+                if (status === "rejected" && !Errors.isAbort(error)) {
+                    console.warn(error)
+                    RuntimeNotifier.notify({message: "Prosody .lukedaw export failed.", icon: "Warning"})
+                }
+            })
+    }
+
     async importDawproject() {
         (await DawProjectService.importDawproject(this.sampleService, {resolveClap: DawProjectClaps.resolve}))
             .ifSome(skeleton => this.#projectProfileService

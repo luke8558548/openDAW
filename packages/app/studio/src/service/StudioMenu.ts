@@ -30,7 +30,7 @@ export const populateStudioMenu = (service: StudioService) => {
         .setRuntimeChildrenProcedure(parent => {
                 refreshRecentProjects()
                 parent.addMenuItem(
-                    MenuItem.header({label: "Tablet DAW", icon: IconSymbol.OpenDAW, color: Colors.green}),
+                    MenuItem.header({label: "Prosody Touch", icon: IconSymbol.OpenDAW, color: Colors.orange}),
                     MenuItem.default({
                         label: "Dashboard",
                         shortcut: Global["workspace-screen-dashboard"].shortcut.format()
@@ -75,13 +75,15 @@ export const populateStudioMenu = (service: StudioService) => {
                         label: "Bounce...",
                         selectable: service.hasProfile
                     }).setTriggerProcedure(() => service.exportMixdown()),
-                    MenuItem.default({label: "Import from Logic..."})
+                    MenuItem.default({label: "Import from Prosody Studio / Logic (.lukedaw)..."})
                         .setTriggerProcedure(() => LogicImport.run(service).catch(EmptyExec)),
-                    MenuItem.default({label: "Export to Logic", selectable: service.hasProfile})
+                    MenuItem.default({label: "Send to Prosody Studio / Logic", selectable: service.hasProfile})
                         .setRuntimeChildrenProcedure(parent => parent.addMenuItem(
-                            MenuItem.default({label: "Stems for Logic (.zip of WAVs)", selectable: service.hasProfile})
+                            MenuItem.default({label: "Prosody Studio Package (.lukedaw)", selectable: service.hasProfile})
+                                .setTriggerProcedure(() => service.exportLukedawForMac()),
+                            MenuItem.default({label: "Audio Stems (.zip of WAVs)", selectable: service.hasProfile})
                                 .setTriggerProcedure(() => service.exportStemsForLogic()),
-                            MenuItem.default({label: "MIDI for Logic (.mid, track per instrument)", selectable: service.hasProfile})
+                            MenuItem.default({label: "Multi-Track MIDI (.mid)", selectable: service.hasProfile})
                                 .setTriggerProcedure(() => service.exportMidiForLogic())
                         )),
                     MenuItem.default({

@@ -969,3 +969,16 @@ sequencer=Play>Steps, Help=File, Sends/Buses=Mix). Sass compiles, targeted
 tests 83/83. Live 87-88 verified before this bundle (Unmute notes + Missing
 from package in bundle, COOP/COEP/CORP intact); 89-90 need workflow run +
 marker "Piano (MIDI)" adjacency is code-only, check bundle for "tools-heading".
+
+Pass 91 (2026-12-25, Prosody Ecosystem Unification & Tablet Pro Polish):
+Full Prosody Touch branding, Botanical Forest Slate (#101513) + Oiled Walnut
+(#5D4631) + Champagne Amber (#CFAC77) + Warm Cream (#EBE5D5) parity with
+Prosody Studio, Prosody Stage, and Prosody Remote across index.html preloader,
+manifest.webmanifest, custom Prosody Touch icon (favicon.svg + 512px logo.png),
+Dashboard, Header, main.sass, and TabletViewBar.sass. Added Metronome/Click
+toggle right beside the transport LCD on touch devices (matching Logic Pro for
+iPad & Prosody Studio) and auto-populated Intro/Verse/Chorus/Bridge arrangement
+markers on every starting template. Added true two-way Mac <-> Tablet .lukedaw
+round-trip via LogicExport.exportLukedaw + TabletBehaviour.buildLukedawManifest
+("Send to Prosody Studio (.lukedaw)" in Prosody menu) and MIDI-only .lukedaw
+re-import support (no false missing-stem warning, unmuted on open).

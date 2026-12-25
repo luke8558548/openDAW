@@ -297,20 +297,23 @@ component
       opacity: 0.92
 
 component
-  // Pass 83: warm tape thread over forest chrome
-  background: linear-gradient(hsl(150, 11%, 14%), hsl(35, 13%, 9%))
-  border-top: 2px solid hsl(36, 44%, 50%)
+  background: linear-gradient(#1a221f, #101513)
+  border-top: 2px solid #cfac77
   > nav.bar > button
-    background: linear-gradient(hsl(150, 10%, 23%), hsl(35, 12%, 15%))
-    color: hsl(42, 36%, 90%)
+    background: linear-gradient(#24302b, #171e1b)
+    border: 1px solid #5d4631
+    color: #ebe5d5
     &.active
-      background: linear-gradient(hsl(145, 34%, 38%), hsl(145, 36%, 26%))
+      background: linear-gradient(#2f5b46, #1f3f30)
+      border-color: #cfac77
     &[data-key="play"].active
-      background: linear-gradient(hsl(275, 48%, 42%), hsl(275, 44%, 29%))
+      background: linear-gradient(#663f94, #452968)
+      border-color: #cfac77
     &[data-key="capture"].active
-      background: linear-gradient(hsl(36, 72%, 48%), hsl(28, 68%, 36%))
+      background: linear-gradient(#cfac77, #9a7542)
+      color: #101513
   > div.tablet-subbar > button
-    background: linear-gradient(hsl(275, 32%, 27%), hsl(275, 36%, 18%))
+    background: linear-gradient(#422b5c, #28193a)
 
 component
   > div.play-subbar

@@ -656,41 +656,38 @@ input[type="range"]
     color: hsl(42, 35%, 92%) !important
 
 @media (pointer: coarse)
-  // Pass 83 designer look: Forest Studio + Warm Analog, toned down, tape.
-  // One palette everywhere: desaturated forest, warm cream, soft amber,
-  // walnut only as an edge. Tape line = 2px amber thread, never costume.
   \:root
-    --color-background: hsl(150, 10%, 9%)
-    --color-panel-background: hsl(150, 9%, 14%)
-    --color-panel-background-dark: hsl(150, 10%, 11%)
-    --color-header-background: hsl(150, 9%, 15%)
-    --color-footer-background: hsl(150, 10%, 11%)
-    --color-accent: hsl(145, 28%, 42%)
-    --color-menu-active: hsl(145, 26%, 30%)
-    --color-cream: hsl(42, 36%, 88%)
-    --color-amber: hsl(36, 48%, 64%)
-    --color-walnut: hsl(28, 30%, 26%)
-    --tape-line: linear-gradient(90deg, transparent, hsl(36, 48%, 58%) 18%, hsl(42, 42%, 76%) 50%, hsl(36, 48%, 58%) 82%, transparent)
+    --color-background: #101513
+    --color-panel-background: #1a221f
+    --color-panel-background-dark: #131917
+    --color-header-background: #202a25
+    --color-footer-background: #131917
+    --color-accent: #cfac77
+    --color-menu-active: #273830
+    --color-cream: #ebe5d5
+    --color-amber: #cfac77
+    --color-walnut: #5d4631
+    --tape-line: linear-gradient(90deg, #5d4631, #cfac77 50%, #5d4631)
   [data-app-header]
-    background-image: linear-gradient(hsl(150, 10%, 17%), hsl(150, 11%, 11%))
+    background-image: linear-gradient(#202a25, #131917)
     border-bottom: none
-    box-shadow: 0 2px 0 hsl(36, 42%, 42%), 0 0.5rem 1.4rem rgba(black, 0.4)
+    box-shadow: 0 2px 0 #cfac77, 0 0.5rem 1.4rem rgba(black, 0.45)
     color: var(--color-cream)
   [data-lcd]
-    background: linear-gradient(hsl(140, 16%, 10%), hsl(35, 22%, 8%))
-    border-color: hsl(28, 30%, 24%)
-    color: hsl(42, 48%, 80%)
+    background: linear-gradient(#17140f, #110f0b)
+    border-color: #8a6845
+    color: #f3d08d
   button, select
     color: var(--color-cream)
     border-color: rgba(black, 0.55)
   dialog, [data-device-dialog]
-    background-image: linear-gradient(hsl(150, 12%, 18%), hsl(35, 16%, 12%))
-    border: 1px solid hsl(36, 32%, 40%)
-    box-shadow: 0 1.2rem 3rem rgba(black, 0.6), inset 0 2px 0 hsl(36, 48%, 58%)
+    background-image: linear-gradient(#1d2723, #131917)
+    border: 1px solid #8a6845
+    box-shadow: 0 1.2rem 3rem rgba(black, 0.65), inset 0 2px 0 #cfac77
   [data-device-panel], [data-mixer]
-    background-image: linear-gradient(hsl(150, 10%, 16%), hsl(35, 12%, 11%))
+    background-image: linear-gradient(#1a221f, #101513)
   [data-track-controls]
-    background: linear-gradient(90deg, hsl(150, 13%, 18%), hsl(35, 13%, 14%))
-    border-right: 2px solid hsl(36, 38%, 42%)
+    background: linear-gradient(90deg, #1d2723, #151c19)
+    border-right: 2px solid #5d4631
   [data-scope="regions"]
-    background-color: hsl(150, 9%, 10%)
+    background-color: #101513

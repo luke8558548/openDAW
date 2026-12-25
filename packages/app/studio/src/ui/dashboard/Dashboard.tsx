@@ -30,8 +30,8 @@ export const Dashboard = ({lifecycle, service}: Construct) => (
         <div className="scroll" onInit={scroll => ScrollFade.install(lifecycle, scroll)}>
             <div className="intro">
                 <header className="hero">
-                    <h1>{coarsePointer ? "Tablet DAW" : "openDAW"}</h1>
-                    <div className="tagline">{coarsePointer ? "Pick a starting point — play in seconds" : "Create Music Online"}</div>
+                    <h1>{coarsePointer ? "Prosody Touch" : "Prosody Touch"}</h1>
+                    <div className="tagline">{coarsePointer ? "Botanical Analog Tablet Studio · Syncs with Prosody Studio & Stage" : "Prosody Tablet & Web Studio"}</div>
                 </header>
                 <ActionButtons lifecycle={lifecycle} service={service}/>
                 {coarsePointer && <TemplateCards lifecycle={lifecycle} service={service}/>}

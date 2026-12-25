@@ -2,10 +2,11 @@ import {asInstanceOf, int, isDefined, Option, RuntimeNotifier, UUID} from "@open
 import {Harmony, PPQN} from "@opendaw/lib-dsp"
 import {Promises} from "@opendaw/lib-runtime"
 import {EffectFactories} from "@opendaw/studio-core"
-import {PlayfieldDeviceBox, ReverbDeviceBox, SamplerDeviceBox, SoundfontFileBox} from "@opendaw/studio-boxes"
+import {MarkerBox, PlayfieldDeviceBox, ReverbDeviceBox, SamplerDeviceBox, SoundfontFileBox} from "@opendaw/studio-boxes"
 import {HeroDrums, InstrumentFactories, InstrumentFactory, SalamanderGrand} from "@opendaw/studio-adapters"
 import {OpenSoundfontAPI} from "@/opendaw-api"
 import {StudioService} from "@/service/StudioService"
+import {TrackColours} from "@/ui/timeline/TrackColours"
 
 export namespace SongTemplates {
     export type Template = {
@@ -74,6 +75,15 @@ export namespace SongTemplates {
             timelineBox.loopArea.from.setValue(0)
             timelineBox.loopArea.to.setValue(PPQN.Bar * template.bars)
             timelineBox.loopArea.enabled.setValue(true)
+            const markers: ReadonlyArray<readonly [string, int]> = [
+                ["Intro", 1], ["Verse", 5], ["Chorus", 13], ["Bridge", 21]
+            ]
+            markers.forEach(([label, bar]) => MarkerBox.create(boxGraph, UUID.generate(), box => {
+                box.track.refer(timelineBox.markerTrack.markers)
+                box.position.setValue((bar - 1) * PPQN.Bar)
+                box.label.setValue(label)
+                box.hue.setValue(TrackColours.hueForMarker(label))
+            }))
             const pianoUnit = salamanderReady
                 ? api.createInstrument(InstrumentFactories.Sampler, {name: "Piano"})
                 : isDefined(piano)

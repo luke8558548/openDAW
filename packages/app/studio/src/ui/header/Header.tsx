@@ -94,7 +94,7 @@ export const Header = ({lifecycle, service}: Construct) => {
             <MenuButton root={service.menu}
                         onInit={element => TourAnchors.register(lifecycle, element, "menu")}
                         appearance={{color: Colors.gray, activeColor: Colors.bright, tinyTriangle: true}}>
-                <h5>{coarsePointer ? "File" : "openDAW"}</h5>
+                <h5>{coarsePointer ? "Prosody" : "Prosody Touch"}</h5>
             </MenuButton>
             {!coarsePointer && <hr/>}
             {!coarsePointer && (
@@ -128,9 +128,9 @@ export const Header = ({lifecycle, service}: Construct) => {
             )}
             {!coarsePointer && <BaseFrequencyControl lifecycle={lifecycle} service={service}/>}
             <hr/>
-            {!coarsePointer && <MetronomeControl lifecycle={lifecycle}
+            <MetronomeControl lifecycle={lifecycle}
                               service={service}
-                              preferences={preferences}/>}
+                              preferences={preferences}/>
             <hr/>
             <div style={{flex: "1 0 0"}}/>
             {

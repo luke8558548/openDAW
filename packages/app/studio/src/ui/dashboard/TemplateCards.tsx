@@ -16,8 +16,8 @@ type Construct = {
 export const TemplateCards = ({service}: Construct) => (
     <div className={className}>
         <div className="tape-reels" aria-hidden="true"><span className="reel"/><span className="tape-line"/><span className="reel"/></div>
-        <div className="heading">Tap a card to start making music</div>
-        <div className="sub">Each card makes a song for you and opens the keyboard or drum pads, ready to play. No setup needed.</div>
+        <div className="heading">Start a Prosody Touch Session</div>
+        <div className="sub">Pick a studio template — opens ready to play with markers, loop, and instant Mac .lukedaw sync.</div>
         <div className="cards">
             {SongTemplates.All.map((template, index) => (
                 <button className={index < 2 ? "card featured" : "card"}
