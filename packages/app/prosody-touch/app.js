@@ -1635,7 +1635,27 @@ function boot() {
     arrWrap.addEventListener("pointercancel", clearPtr);
   }
 
-  // D4: Gentle Auto-Detect Mac Wi-Fi Studio Status Pill (lights green when Mac Studio is reachable!)
+  // E4: Bluetooth Keyboard Shortcuts on Galaxy Tab S12 Ultra (Space=Play, Cmd/Ctrl+Z=Undo, M=Mute, S=Solo)
+  window.addEventListener("keydown", (e) => {
+    const tag = (document.activeElement?.tagName || "").toLowerCase();
+    if (tag === "input" || tag === "textarea" || tag === "select") return;
+    if (e.code === "Space") {
+      e.preventDefault();
+      document.getElementById("btn-play")?.click();
+    } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+      e.preventDefault();
+      if (e.shiftKey) document.getElementById("btn-redo")?.click();
+      else document.getElementById("btn-undo")?.click();
+    } else if (!e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "m") {
+      const tr = engine.tracks[selectedTrackIdx];
+      if (tr) { pushUndoSnapshot(); engine.setTrackMute(tr, !tr.mute); renderMixer(); renderArrange(); }
+    } else if (!e.metaKey && !e.ctrlKey && e.key.toLowerCase() === "s") {
+      const tr = engine.tracks[selectedTrackIdx];
+      if (tr) { pushUndoSnapshot(); engine.setTrackSolo(tr, !tr.solo); renderMixer(); renderArrange(); }
+    }
+  });
+
+  // D4: Gentle Auto-Detect Mac Wi-Fi Studio Status Pill + Latency Readout
   const wifiBtn = document.getElementById("btn-mac-wifi");
   const probeMacWifi = async () => {
     if (!wifiBtn) return;
@@ -1643,10 +1663,12 @@ function boot() {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 900);
+      const t0 = performance.now();
       const r = await fetch(`${saved.replace(/\/+$/, "")}/api/ping`, { signal: ctrl.signal, cache: "no-store" });
       clearTimeout(t);
       if (r.ok) {
-        wifiBtn.textContent = "⚡ MAC LIVE";
+        const ms = Math.max(1, Math.round(performance.now() - t0));
+        wifiBtn.textContent = `⚡ MAC ${ms}ms`;
         wifiBtn.classList.add("mac-live");
         return;
       }
