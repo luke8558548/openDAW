@@ -565,8 +565,8 @@ export class ProsodyMixEngine {
   // Real Offline Stereo WAV Mixdown Renderer (renders full mix with EQ + Comp + Sends + Master!)
   async renderStereoWavBounce() {
     if (!this.tracks.length) throw new Error("No tracks to bounce.");
-    const sr = 44100;
-    const totalFrames = Math.max(sr, Math.ceil((this.durationSec + 1.5) * sr));
+    const sr = 48000;
+    const totalFrames = Math.max(sr, Math.ceil((this.durationSec + 2.0) * sr));
     const off = new OfflineAudioContext(2, totalFrames, sr);
 
     const masterBus = off.createGain();
@@ -577,11 +577,23 @@ export class ProsodyMixEngine {
     masterBus.connect(mLow).connect(mHigh).connect(mGain).connect(this.masterLimiterOn ? lim : off.destination);
     if (this.masterLimiterOn) lim.connect(off.destination);
 
-    // Offline Reverb Bus
+    // Offline Aux 1: Hall Reverb Bus
     const revBus = off.createGain();
     const conv = off.createConvolver(); conv.buffer = this._makeHallImpulse(off, this.buses[0].decaySec, 2.7);
     const revRet = off.createGain(); revRet.gain.value = this.buses[0].mute ? 0 : dbToGain(this.buses[0].gainDb) * 0.65;
     revBus.connect(conv).connect(revRet).connect(masterBus);
+
+    // Offline Aux 2: Stereo Tempo Delay Bus (with feedback + low-pass warmth!)
+    const dlyBus = off.createGain();
+    const dlyNode = off.createDelay(2.0);
+    const dlyTime = clamp((60 / Math.max(40, this.bpm)) * (this.buses[1]?.divBeats || 0.75), 0.08, 1.8);
+    dlyNode.delayTime.value = dlyTime;
+    const dlyLp = off.createBiquadFilter(); dlyLp.type = "lowpass"; dlyLp.frequency.value = this.buses[1]?.toneHz || 3800;
+    const dlyFb = off.createGain(); dlyFb.gain.value = clamp(this.buses[1]?.feedback || 0.35, 0, 0.78);
+    const dlyRet = off.createGain(); dlyRet.gain.value = (this.buses[1]?.mute ? 0 : dbToGain(this.buses[1]?.gainDb ?? -6)) * 0.6;
+    dlyBus.connect(dlyNode).connect(dlyLp);
+    dlyLp.connect(dlyFb).connect(dlyNode);
+    dlyLp.connect(dlyRet).connect(masterBus);
 
     const anySolo = this.tracks.some((t) => t.solo);
     const secPerBar = 240 / this.bpm;
@@ -611,20 +623,52 @@ export class ProsodyMixEngine {
         cur.connect(c).connect(mk); cur = mk;
       }
       const g = off.createGain();
-      g.gain.value = dbToGain(tr.gainDb + (tr.clipGainDb || 0)) * (tr.phaseInvert ? -1 : 1);
+      const baseGain = dbToGain(tr.gainDb + (tr.clipGainDb || 0)) * (tr.phaseInvert ? -1 : 1);
+      const startSec = Math.max(0, (tr.startBar - 1) * secPerBar + (tr.timingOffsetMs / 1000));
+      const dur = tr.buffer.duration;
+      const fIn = clamp((tr.fadeInMs || 0) / 1000, 0, dur * 0.45);
+      const fOut = clamp((tr.fadeOutMs || 0) / 1000, 0, dur * 0.45);
+      if (fIn > 0.005) {
+        g.gain.setValueAtTime(0, startSec);
+        g.gain.linearRampToValueAtTime(baseGain, startSec + fIn);
+      } else {
+        g.gain.setValueAtTime(baseGain, startSec);
+      }
+      if (fOut > 0.005) {
+        g.gain.setValueAtTime(baseGain, startSec + Math.max(fIn, dur - fOut));
+        g.gain.linearRampToValueAtTime(0, startSec + dur);
+      }
+
       const p = off.createStereoPanner(); p.pan.value = clamp(tr.pan, -1, 1);
       cur.connect(g).connect(p).connect(masterBus);
       if (tr.revSend > 0.01) {
         const rs = off.createGain(); rs.gain.value = tr.revSend * 0.85;
         g.connect(rs).connect(revBus);
       }
+      if (tr.dlySend > 0.01) {
+        const ds = off.createGain(); ds.gain.value = tr.dlySend * 0.85;
+        g.connect(ds).connect(dlyBus);
+      }
 
-      const startSec = Math.max(0, (tr.startBar - 1) * secPerBar + (tr.timingOffsetMs / 1000));
       src.start(startSec);
     }
 
     const rendered = await off.startRendering();
-    return encodeWav16(rendered);
+    // Measure Peak dB and Approx Integrated LUFS for user feedback
+    const chL = rendered.getChannelData(0);
+    const chR = rendered.numberOfChannels > 1 ? rendered.getChannelData(1) : chL;
+    let peak = 0, sumSq = 0;
+    const step = 4;
+    for (let i = 0; i < chL.length; i += step) {
+      const l = chL[i], r = chR[i];
+      const a = Math.max(Math.abs(l), Math.abs(r));
+      if (a > peak) peak = a;
+      sumSq += 0.5 * (l * l + r * r);
+    }
+    const rms = Math.sqrt(sumSq / Math.max(1, chL.length / step));
+    const peakDb = gainToDb(Math.max(1e-6, peak));
+    const approxLufs = gainToDb(Math.max(1e-6, rms)) - 0.691;
+    return { wavBuf: encodeWav24(rendered), peakDb, approxLufs, sampleRate: sr, bitDepth: 24 };
   }
 
   getCurrentPlayheadSec() {
@@ -977,6 +1021,37 @@ export function encodeWav16(audioBuffer) {
       const s = clamp(chs[c][i], -1, 1);
       v.setInt16(pos, s < 0 ? s * 0x8000 : s * 0x7fff, true);
       pos += 2;
+    }
+  }
+  return buf;
+}
+
+function encodeWav24(audioBuffer) {
+  const numCh = audioBuffer.numberOfChannels, sr = audioBuffer.sampleRate, len = audioBuffer.length;
+  const bytesPerSample = 3;
+  const dataBytes = len * numCh * bytesPerSample;
+  const buf = new ArrayBuffer(44 + dataBytes);
+  const v = new DataView(buf);
+  const writeStr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  writeStr(0, "RIFF"); v.setUint32(4, 36 + dataBytes, true); writeStr(8, "WAVE");
+  writeStr(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+  v.setUint16(22, numCh, true); v.setUint32(24, sr, true);
+  v.setUint32(28, sr * numCh * bytesPerSample, true);
+  v.setUint16(32, numCh * bytesPerSample, true); v.setUint16(34, 24, true);
+  writeStr(36, "data"); v.setUint32(40, dataBytes, true);
+
+  const chs = Array.from({ length: numCh }, (_, c) => audioBuffer.getChannelData(c));
+  let pos = 44;
+  for (let i = 0; i < len; i++) {
+    for (let c = 0; c < numCh; c++) {
+      const s = clamp(chs[c][i], -1, 1);
+      let iv = Math.round(s < 0 ? s * 0x800000 : s * 0x7fffff);
+      if (iv < -0x800000) iv = -0x800000;
+      if (iv > 0x7fffff) iv = 0x7fffff;
+      v.setUint8(pos, iv & 0xff);
+      v.setUint8(pos + 1, (iv >> 8) & 0xff);
+      v.setUint8(pos + 2, (iv >> 16) & 0xff);
+      pos += 3;
     }
   }
   return buf;

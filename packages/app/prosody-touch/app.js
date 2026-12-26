@@ -255,15 +255,93 @@ function exportMixToMac() {
 
 async function bounceStereoWav() {
   if (!engine.tracks.length) { toast("Load a session first before bouncing."); return; }
-  toast("Rendering offline 16-bit Stereo WAV mixdown…");
+  toast("Rendering offline 24-bit / 48 kHz Stereo WAV (with Reverb & Delay buses)…");
   try {
-    const wavBuf = await engine.renderStereoWavBounce();
+    const res = await engine.renderStereoWavBounce();
+    const wavBuf = res instanceof ArrayBuffer ? res : res.wavBuf;
     const safeName = engine.projectName.replace(/[^a-zA-Z0-9_-]+/g, "_").replace(/^_+|_+$/g, "") || "Prosody_Mix";
-    downloadBlob(new Blob([wavBuf], { type: "audio/wav" }), `${safeName}_StereoMix.wav`);
-    toast(`Bounced ${safeName}_StereoMix.wav — ready to share with your band!`);
+    downloadBlob(new Blob([wavBuf], { type: "audio/wav" }), `${safeName}_24bit_Mix.wav`);
+    const meta = res?.approxLufs !== undefined
+      ? ` (${res.approxLufs.toFixed(1)} LUFS, ${res.peakDb.toFixed(1)} dB Peak)`
+      : "";
+    toast(`Bounced 24-bit/48kHz ${safeName}_24bit_Mix.wav${meta} — ready to share!`);
   } catch (err) {
     toast(`WAV bounce failed: ${err.message}`);
   }
+}
+
+// ============================================================================
+// F7: INSTANT MIX SNAPSHOTS (A / B / C) WITH LOCALSTORAGE PERSISTENCE
+// ============================================================================
+const mixSnapshots = { A: null, B: null, C: null };
+let activeMixSlot = "A";
+
+function snapStorageKey() {
+  const safe = (engine.projectName || "default").replace(/[^a-zA-Z0-9_-]+/g, "_");
+  return `prosody_touch_snaps_${safe}`;
+}
+
+function persistMixSnapshots() {
+  try { localStorage.setItem(snapStorageKey(), JSON.stringify(mixSnapshots)); } catch {}
+}
+
+function loadMixSnapshotsForSession() {
+  mixSnapshots.A = null; mixSnapshots.B = null; mixSnapshots.C = null;
+  try {
+    const raw = localStorage.getItem(snapStorageKey());
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed.A) mixSnapshots.A = parsed.A;
+      if (parsed.B) mixSnapshots.B = parsed.B;
+      if (parsed.C) mixSnapshots.C = parsed.C;
+    }
+  } catch {}
+  if (!mixSnapshots.A && engine.tracks.length) {
+    mixSnapshots.A = snapshotMixState(engine);
+    persistMixSnapshots();
+  }
+  activeMixSlot = "A";
+  updateMixSnapshotButtons();
+}
+
+function updateMixSnapshotButtons() {
+  ["A", "B", "C"].forEach((slot) => {
+    const btn = document.getElementById(`btn-snap-${slot.toLowerCase()}`);
+    if (!btn) return;
+    btn.classList.toggle("saved", Boolean(mixSnapshots[slot]));
+    btn.classList.toggle("active", activeMixSlot === slot && Boolean(mixSnapshots[slot]));
+    btn.title = mixSnapshots[slot]
+      ? `Recall Mix Snapshot ${slot} (click Save to overwrite)`
+      : `Tap to save current mix into Snapshot ${slot}`;
+  });
+}
+
+function handleMixSnapshotTap(slot) {
+  if (!engine.tracks.length) { toast("Load a session first to use Mix A/B/C snapshots."); return; }
+  vibrate(12);
+  if (!mixSnapshots[slot]) {
+    mixSnapshots[slot] = snapshotMixState(engine);
+    activeMixSlot = slot;
+    persistMixSnapshots();
+    updateMixSnapshotButtons();
+    toast(`Saved current mix into Snapshot ${slot} — tap A / B / C to A/B compare!`);
+  } else {
+    pushUndoSnapshot();
+    restoreMixState(engine, mixSnapshots[slot]);
+    activeMixSlot = slot;
+    updateMixSnapshotButtons();
+    renderAllViews();
+    toast(`Recalled Mix Snapshot ${slot} (all faders, pans, 7-Band EQ, Strip & Aux Buses)`);
+  }
+}
+
+function overwriteActiveMixSnapshot() {
+  if (!engine.tracks.length) { toast("Load a session first."); return; }
+  vibrate(16);
+  mixSnapshots[activeMixSlot] = snapshotMixState(engine);
+  persistMixSnapshots();
+  updateMixSnapshotButtons();
+  toast(`Updated Mix Snapshot ${activeMixSlot} with current console settings.`);
 }
 
 // ============================================================================
@@ -275,6 +353,7 @@ function onSessionReady(msg) {
   undoStack.length = 0;
   redoStack.length = 0;
   updateUndoRedoButtons();
+  loadMixSnapshotsForSession();
   document.getElementById("song-subtitle").textContent = `${engine.projectName} · ${engine.tracks.length} tracks`;
   document.getElementById("lcd-bpm").textContent = `${Math.round(engine.bpm)} BPM`;
   document.getElementById("view-welcome").classList.add("hidden");
@@ -1678,6 +1757,13 @@ function boot() {
   };
   probeMacWifi();
   setInterval(probeMacWifi, 12000);
+
+  // F7: Wire Mix Snapshots A / B / C buttons
+  ["A", "B", "C"].forEach((slot) => {
+    document.getElementById(`btn-snap-${slot.toLowerCase()}`)?.addEventListener("click", () => handleMixSnapshotTap(slot));
+  });
+  document.getElementById("btn-snap-store")?.addEventListener("click", overwriteActiveMixSnapshot);
+  updateMixSnapshotButtons();
 
   renderAiDiagnostics();
   animationLoop();
