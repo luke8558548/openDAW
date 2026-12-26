@@ -1,4 +1,4 @@
-// Prosody Touch v3 — Pro Tablet DAW Controller
+// Prosody Touch v4.4 — Pro Tablet DAW Controller
 // 5 Integrated Views: ARRANGE Timeline + Inspector | PRO MIX CONSOLE + Aux Buses | STRIP & 7-BAND EQ | DUAL-WAVE TIMING | AI MIX COPILOT
 
 import { readZip, createZip } from "./zip.js";
@@ -235,7 +235,7 @@ function exportMixToMac() {
 
   const basePayload = {
     format: "tabletdaw-import/2",
-    app: "Prosody Touch v3",
+    app: "Prosody Touch v4.4",
     project: engine.projectName,
     tempo: engine.bpm,
     revision: `touch-mix-${Date.now()}`,
@@ -947,8 +947,8 @@ function renderMixer() {
     <div class="strip-body">
       <div class="strip-name-row"><span class="strip-name" style="color:#f3d08d">MASTER OUT</span></div>
       <div class="master-lufs-box">
-        <div id="master-lufs-val" class="master-lufs-val">-14.0 LUFS</div>
-        <div id="master-tp-val" class="master-lufs-sub">PEAK -1.2 dBTP</div>
+        <div id="master-lufs-val" class="master-lufs-val">-inf LUFS</div>
+        <div id="master-tp-val" class="master-lufs-sub">PEAK -inf dBTP</div>
       </div>
       <div class="strip-ms-row">
         <button id="btn-master-dim" class="ms-btn dim${engine.masterDim ? " active" : ""}">DIM</button>
@@ -1384,7 +1384,9 @@ function boot() {
     if (saved) macUrlEl.value = saved;
   }
   const getMacBase = () => {
-    let u = (macUrlEl?.value || "http://192.168.1.76:8766").trim().replace(/\/+$/, "");
+    let u = (macUrlEl?.value || "").trim();
+    if (!u) { if (macStatEl) macStatEl.textContent = "Enter your Mac IP first — Prosody Studio on the Mac shows its Wi-Fi address (port 8766)."; return null; }
+    u = u.replace(/\/+$/, "");
     if (!/^https?:\/\//i.test(u)) u = "http://" + u;
     if (!/:\d+$/.test(u)) u += ":8766";
     localStorage.setItem("prosody_mac_wifi_url", u);
@@ -1398,6 +1400,7 @@ function boot() {
 
   document.getElementById("btn-mac-pull")?.addEventListener("click", async () => {
     const base = getMacBase();
+    if (!base) return;
     if (macStatEl) macStatEl.textContent = `Pulling live session from ${base}…`;
     try {
       const resp = await fetch(`${base}/api/touch/export`, { cache: "no-store" });
@@ -1449,6 +1452,7 @@ function boot() {
 
   document.getElementById("btn-mac-push")?.addEventListener("click", async () => {
     const base = getMacBase();
+    if (!base) return;
     if (!engine.tracks.length) {
       if (macStatEl) macStatEl.textContent = "Load a session or pull from Mac first.";
       return;
@@ -1738,7 +1742,8 @@ function boot() {
   const wifiBtn = document.getElementById("btn-mac-wifi");
   const probeMacWifi = async () => {
     if (!wifiBtn) return;
-    const saved = localStorage.getItem("prosody_mac_wifi_url") || "http://192.168.1.76:8766";
+    const saved = localStorage.getItem("prosody_mac_wifi_url");
+    if (!saved) { wifiBtn.textContent = "⚡ Mac Wi-Fi"; wifiBtn.classList.remove("mac-live"); return; }
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 900);
