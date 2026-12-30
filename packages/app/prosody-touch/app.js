@@ -20,6 +20,11 @@ import {
   snapshotMixState,
   restoreMixState
 } from "./ai-mix.js";
+import {
+  saveSessionToIdb,
+  loadSessionSummaryFromIdb,
+  loadFullSessionFromIdb
+} from "./idb-autosave.js";
 
 const engine = new ProsodyMixEngine();
 let activeView = "arrange";
@@ -67,6 +72,53 @@ function pushUndoSnapshot() {
   if (undoStack.length > 30) undoStack.shift();
   redoStack.length = 0;
   updateUndoRedoButtons();
+  scheduleOfflineAutosave();
+}
+
+let autosaveTimer = null;
+function scheduleOfflineAutosave() {
+  if (!engine.tracks.length) return;
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(() => {
+    saveSessionToIdb(engine, snapshotMixState(engine), mixSnapshots).catch(() => {});
+  }, 2200);
+}
+
+async function resumeOfflineSession() {
+  const rec = await loadFullSessionFromIdb();
+  if (!rec) { toast("No auto-saved offline session found."); return; }
+  toast(`Restoring offline session "${rec.projectName}"…`);
+  const ctx = engine.ensureContext();
+  const rebuilt = rec.tracks.map((st, idx) => {
+    const chCount = Math.max(1, (st.channels || []).length);
+    const frameLen = chCount > 0 && st.channels[0] ? st.channels[0].length : 48000;
+    const ab = ctx.createBuffer(chCount, frameLen, st.sampleRate || 48000);
+    for (let c = 0; c < chCount; c++) {
+      if (st.channels[c]) ab.getChannelData(c).set(st.channels[c]);
+    }
+    return {
+      id: st.id || `track_${idx}`,
+      name: st.name || `Track ${idx + 1}`,
+      color: st.color || TRACK_PALETTE[idx % TRACK_PALETTE.length],
+      startBar: st.startBar || 1,
+      stackName: st.stackName || "",
+      groupId: st.groupId || 0,
+      buffer: ab
+    };
+  });
+  engine.loadTracks(rebuilt, {
+    projectName: rec.projectName || "Resumed Session",
+    bpm: rec.bpm || 120,
+    markers: rec.markers || []
+  });
+  if (rec.mixState) restoreMixState(engine, rec.mixState);
+  onSessionReady(`Resumed offline auto-saved session "${rec.projectName}" (${rebuilt.length} tracks)`);
+  if (rec.mixSnapshots) {
+    mixSnapshots.A = rec.mixSnapshots.A || mixSnapshots.A;
+    mixSnapshots.B = rec.mixSnapshots.B || null;
+    mixSnapshots.C = rec.mixSnapshots.C || null;
+    updateMixSnapshotButtons();
+  }
 }
 
 function updateUndoRedoButtons() {
@@ -202,6 +254,7 @@ async function handlePickedFiles(fileList) {
     tracks: loaded
   });
   onSessionReady(`Loaded ${loaded.length} audio stems ready to arrange & mix`);
+  scheduleOfflineAutosave();
 }
 
 function downloadBlob(blob, filename) {
@@ -1769,6 +1822,32 @@ function boot() {
   });
   document.getElementById("btn-snap-store")?.addEventListener("click", overwriteActiveMixSnapshot);
   updateMixSnapshotButtons();
+
+  // Wave G: Offline IndexedDB Auto-Save Resume Card & Tab-Hide Flush
+  document.getElementById("welcome-resume")?.addEventListener("click", resumeOfflineSession);
+  loadSessionSummaryFromIdb().then((sum) => {
+    if (!sum) return;
+    const btn = document.getElementById("welcome-resume");
+    const titleEl = document.getElementById("welcome-resume-title");
+    const subEl = document.getElementById("welcome-resume-sub");
+    if (btn && titleEl && subEl) {
+      const agoMin = Math.max(1, Math.round((Date.now() - sum.savedAt) / 60000));
+      const agoStr = agoMin < 60 ? `${agoMin}m ago` : `${Math.round(agoMin / 60)}h ago`;
+      titleEl.textContent = `Resume "${sum.projectName}"`;
+      subEl.textContent = `${sum.trackCount} tracks · ${Math.round(sum.bpm)} BPM · Auto-saved ${agoStr} (Offline IndexedDB)`;
+      btn.classList.remove("hidden");
+    }
+  }).catch(() => {});
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden" && engine.tracks.length) {
+      saveSessionToIdb(engine, snapshotMixState(engine), mixSnapshots).catch(() => {});
+    }
+  });
+  window.addEventListener("pagehide", () => {
+    if (engine.tracks.length) {
+      saveSessionToIdb(engine, snapshotMixState(engine), mixSnapshots).catch(() => {});
+    }
+  });
 
   renderAiDiagnostics();
   animationLoop();

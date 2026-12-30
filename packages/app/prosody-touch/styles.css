@@ -458,3 +458,7 @@ html, body {
 .snap-btn.active { background: rgba(207,172,119,0.28); border-color: var(--amber); color: var(--lcd); }
 .snap-store-btn { height: 24px; border-radius: 5px; border: 1px solid rgba(70,199,124,0.45); background: rgba(42,126,82,0.22); color: #b8f5d1; font-size: 10px; font-weight: 800; cursor: pointer; padding: 0 7px; }
 .snap-store-btn:active, .snap-btn:active { transform: scale(0.95); }
+
+/* Wave G: Offline IndexedDB Auto-Save Resume Hero Card */
+.hero-btn.resume { background: linear-gradient(135deg, rgba(42,126,82,0.38), rgba(24,58,41,0.72)); border-color: #46c77c; }
+.hero-btn.resume strong { color: #d8ffea; }

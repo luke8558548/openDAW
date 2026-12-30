@@ -1,5 +1,5 @@
-const CACHE = "prosody-touch-v4.4";
-const ASSETS = ["/", "/index.html", "/styles.css", "/zip.js", "/audio-engine.js", "/eq-canvas.js", "/ai-mix.js", "/app.js", "/manifest.webmanifest", "/favicon.svg", "/logo.png"];
+const CACHE = "prosody-touch-v4.5";
+const ASSETS = ["/", "/index.html", "/styles.css", "/zip.js", "/audio-engine.js", "/eq-canvas.js", "/ai-mix.js", "/idb-autosave.js", "/app.js", "/manifest.webmanifest", "/favicon.svg", "/logo.png"];
 
 self.addEventListener("install", (e) => {
   self.skipWaiting();
